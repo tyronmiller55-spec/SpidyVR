@@ -14176,9 +14176,11 @@ DWORD WINAPI run(void*) {
                                 bodyP = motion.anchor;
                                 bodyP.y = shownP.y;
                                 bodyYaw = hybrid_handoff::lookYaw(motion.headPose.orientation.rotate({0, 0, -1}));
-                                if (std::isfinite(motion.speed))
-                                    bodyV = motion.headPose.orientation.rotate({0, 0, -1}) * motion.speed;
                             }
+                            // Airborne velocity is the game's own swing / flight velocity
+                            // (docs/REFERENCE.md, the velocity lease; swingState.velocity).
+                            if (swingFresh && finite(swingState.velocity))
+                                bodyV = swingState.velocity;
                             Mat4 hm{};
                             if (game_fp::frame(hm)) {
                                 const Vec3 hb{hm[12], hm[13], hm[14]};
