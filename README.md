@@ -55,6 +55,8 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.7-na-beta3s** (test build, Nov 28; not CURRENT): Unified handoff (on, revision 29; off equals beta3r) pre-poses the incoming body to your headset and hands over in one frame; Quest Link sessions get an advice-only reminder to turn ASW off. [Checklist](docs/NA_BETA3.md#beta3s-unified-handoff-and-asw-advice).
+
 **0.8.7-na-beta3p** (CURRENT, Nov 26): the beta3 series - the 0xC00000FD crash fix, HEAD LEVEL as the default with Level keeps him with you, the smoothing clock fix, wall running back with sticky palms and wall fling any way, grip-held handstands, the web held in the fist; see the [checklist](docs/NA_BETA3.md).
 
 **0.8.7-na-beta2** (CURRENT before beta3p, Nov 21): point jumps play the game's whole jump sound set; Y+B finishers stay the

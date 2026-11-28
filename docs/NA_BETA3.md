@@ -860,6 +860,57 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3s: Unified handoff, and ASW advice on Quest Link
+
+The owner, Nov 28 (t67u): "my main issue is the jarring switch between Native Animation and SpidyVR. Absolutely
+none of the tons of settings are working, things are still jumping." He asked for one rebuilt handoff: the
+incoming body already at the headset's position, direction and velocity, a one-frame authority swap, momentum
+on the next frame, and release within a few frames. He also approved (t67u, after t66u) an advice line for
+turning Asynchronous Spacewarp off on Meta Quest Link.
+
+Settings revision **29** turns UNIFIED HANDOFF on once; a 0 chosen after it stays. Off equals beta3r (landing
+snap, place, glides, blends and the Smooth view comfort cap still run). The headset heading is never written.
+CURRENT is unchanged (beta3p). Package: `Spidy-0.8.7-na-beta3s-win64-<commit>.zip`.
+
+1. **UNIFIED HANDOFF** (`unified_handoff=1`, on). On a switch to SpidyVR, the tracking rig is pre-posed with
+   `adoptEyes` so the shown eyes already sit on the headset (not `lockToFeet`, which left a median 1.18 m gap
+   the old blend hid). On a switch back to Native Animation, the view stays with the headset (tracked) until
+   the animation body is under it, instead of a landing snap or a glide onto a head that is still off. Mid-air
+   anchor jumps are held to the eyes' existing path for that one frame, with no leftover offset (the beta3q cap
+   is not reopened). Momentum is not reset on the swap; control is released within a few frames. Classic
+   handoff rows that hid the gap (LANDING VIEW SNAP, HANDOFF PLACE, HANDOFF GLIDE, LANDING BLEND, AIR VIEW EASE,
+   HANDOFF ANGLE, TAKEOVER VIEW EASE / ONE HANDOFF BLEND, Smooth view handoff and its cap) are idle while this
+   is on; turn Unified off to use them.
+2. **Residual log.** Each switch writes `handoff residual:` lines to the session log (and the diag file):
+   direction, kind, phase, frame (0 is the swap, +1 is momentum, through +5), position metres, heading degrees,
+   speed m/s, the shown step the head did not make, and pass or miss. A load or cutscene farther than 3 m or
+   90 degrees is logged as a teleport and excluded from the pass bar (5 cm / 5° / 0.5 m/s at the swap; 2 cm /
+   1° on the shown step).
+3. **ASW advice (advice only).** When the OpenXR runtime is Meta's (Quest Link), the launcher Troubleshooting
+   group, `spidy-vr-start.log` and the start console say to set Oculus Debug Tool > (PC) Asynchronous Spacewarp
+   to Disabled. The game never writes that setting. The same advice is on the NA HELP troubleshooting pages.
+
+### beta3s checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console's version label
+   should read `0.8.7-na-beta3s`.
+2. **Quest Link.** Keep ASW Disabled in Oculus Debug Tool (Service > (PC) Asynchronous Spacewarp). The start log
+   should include `vr start: advice: on Meta Quest Link, set Oculus Debug Tool > (PC) Asynchronous Spacewarp =
+   Disabled`. Virtual Desktop and SteamVR sessions should not print that line.
+3. **Jump to SpidyVR.** From the ground, jump or web into the air. The view should stay 1:1 with the headset
+   (no hop, no 0.3 s glide). The log should show `unified handoff: G->T pre-pose` and `handoff residual: anim->vr`
+   lines at frame +0 through +5, preferably `pass`.
+4. **Land from a swing or a fall.** The view should not snap or slide onto a head a metre away. It should stay
+   with the headset and settle within a few frames. Look for `unified handoff: T->G swap` and
+   `handoff residual: vr->anim` (kind often `land`).
+5. **Mid-air.** A swing, a zip and SpidyVR's air should not jump the view. Mid-air `view jump:` lines should not
+   come from a comfort cap or a leftover offset.
+6. **Off check.** Set `unified_handoff=0` (or the launcher row Unified handoff). Play should feel like beta3r:
+   landing snap, glides and the Smooth view cap on a real landing switch all return. The classic sliders work
+   again. A 0 chosen after revision 29 stays off.
+7. **Logs to send.** A short session with a ground jump, a swing, a zip, a landing and one mid-air move, plus
+   `spidy-vr-start.log` and the session diag / console so the residual lines can be read.
+
 ## beta3r: Smooth view handoff, the cap only on a real landing switch
 
 The owner, Nov 27 (t161u), after beta3q: "my head takes too long to reseat and moves way too slow to even follow

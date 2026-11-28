@@ -3,6 +3,23 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3s (November 28, the owner's t67u unified handoff rework and t66u/t67u ASW advice;
+branch `feat/087-next`, on beta3r):** a test package
+([checklist](NA_BETA3.md#beta3s-unified-handoff-and-asw-advice)). Settings revision 29: UNIFIED HANDOFF comes on
+once; a 0 chosen after it stays, and that off path equals beta3r. CURRENT is unchanged (beta3p).
+
+- **Unified handoff** (`unified_handoff=1`). A switch to or from Native Animation pre-poses the incoming body
+  to the headset's position, heading and speed, swaps authority in one frame, keeps that momentum on the next
+  frame, and releases within a few frames. The shown eyes stay 1:1 with the headset (VR incoming uses
+  `adoptEyes` on the shown eyes, not a lock-to-feet that left a ~1.18 m gap). Mid-air anchor jumps (swings,
+  zips, SpidyVR's air) are held for one frame with no leftover offset — not the beta3q cap. Landing snap, place,
+  glides, takeover blends and the Smooth view comfort cap are idle while this is on (those rows still apply
+  when it is off). Each switch writes a `handoff residual:` line (position, heading, speed and the shown step
+  at the swap and the next few frames) to the session log. The headset heading is never written.
+- **ASW advice (advice only).** When the session uses Meta's runtime, the launcher, the start log and the start
+  console point to Oculus Debug Tool > (PC) Asynchronous Spacewarp = Disabled. The game never writes that
+  setting.
+
 **0.8.7-na-beta3r (November 28, the owner's t161u and his answer t162s1012 "Fix it: cap only real landing
 switches"; branch `feat/087-next`, on beta3q):** a test package
 ([checklist](NA_BETA3.md#beta3r-smooth-view-handoff-the-cap-only-on-a-real-landing-switch)). No new setting; revision

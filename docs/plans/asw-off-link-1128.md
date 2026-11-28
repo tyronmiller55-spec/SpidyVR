@@ -24,6 +24,6 @@ Install path: `C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugToo
 
 There is no verified OpenXR extension or registry read in this project for ASW. Do not invent a detector. A low-risk follow-up is a launcher/start-log *advice* line when the runtime is Oculus, not an automatic disable.
 
-## Proposal (not built)
+## Built (0.8.7-na-beta3s, the owner approved in t67u)
 
-When the OpenXR runtime name is Oculus / Meta Quest Link, print one start-up line (console and start log) telling the player to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at start or the picture warps. No new setting, no play-feel change, no new migration revision. Ship in a later build if the owner wants it.
+When the OpenXR runtime name is Oculus / Meta Quest Link, the launcher Troubleshooting group, `spidy-vr-start.log` and the start console tell the player to set Oculus Debug Tool > (PC) Asynchronous Spacewarp = Disabled. Advice only: the game never writes that setting. No new setting, no play-feel change, no new migration revision for this advice (Unified handoff is revision 29 in the same build).

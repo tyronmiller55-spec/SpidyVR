@@ -17,10 +17,10 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 ## 0. Start here (Nov 28)
 
 **Where things stand.** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
-**0.8.7-na-beta3r** (docs tip `8d09dce`; this handoff is one docs commit later). It is a test zip for the owner,
-**not** CURRENT. CURRENT (what testers get) is **beta3p**. The owner (t164u) is **now testing beta3r** after a
-beta3q regression that put his head off the body; he was told to turn `smooth_view_handoff=1` so the cap fix is
-actually on (the restore ini had it off). Wait for further play-feel reports before changing feel again.
+**0.8.7-na-beta3s** (Unified handoff, settings revision 29; off equals beta3r). It is a test zip for the owner,
+**not** CURRENT. CURRENT (what testers get) is **beta3p**. The owner (t67u) asked for a singular rebuilt handoff
+after a report; this is that rework, plus the approved ASW advice line. The Nov 28 beta3r session (~50 min, Link
+1.210, ASW off) is still the last long playtest of the classic stack.
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -30,7 +30,9 @@ fix: **beta3q** `a4bc15c` on Nov 27 (~12 min, median ~71 fps) and **beta3r** `8d
 72 fps), both on **Oculus 1.210.0**. In both, `GPU bridge started` came **before** `begin session`, then FOCUSED
 and a first headset submit around 2.3–2.6 s. The Nov 28 close is the known `0xC0000409` window-close, not a crash
 (the game log: "Quit request confirmed by user"). How to turn ASW off is in the README Troubleshooting table and
-`docs/NA_HELP.md`. A launcher warning is proposed, not yet built: we cannot read ASW state from OpenXR or our logs.
+`docs/NA_HELP.md`. beta3s also prints that advice in the launcher, the start log and the start console when the
+runtime is Meta's. Advice only: the game never writes the setting, and we still cannot read ASW state from OpenXR
+or our logs.
 
 ### 0.1 Repo, branch, how to build, CI, and zips
 
@@ -41,7 +43,8 @@ and a first headset submit around 2.3–2.6 s. The Nov 28 close is the known `0x
 - **Do not push** to `IlyaMez/SpidyVR` or add/push `tyronmiller55-spec/SpidyVR-builds`. Leave fork PRs **#1** and
   **#2** alone. Never force-push, never rewrite a branch, never edit workflow files.
 - **Local tests:** `/workspace/spidy-linux-tests` (`cmake --build . -j16`, then run each `spidy_*tests`). DXGI/MSVC
-  stubs are already set up. As of beta3r: 54 test programs, `body_follow` 46 checks, `view_step` 48 checks.
+  stubs are already set up. As of beta3s: 55 test programs, `unified_handoff` 24 checks, `defaults_off` 37,
+  `body_follow` 46 checks, `view_step` 48 checks.
   `src/game_xr.cpp` only builds on Windows CI.
 - **CI (always `publish=false`):** `gh` is signed in as `tyronmiller55-spec`.
   ```
@@ -54,7 +57,7 @@ and a first headset submit around 2.3–2.6 s. The Nov 28 close is the known `0x
   box; re-zip with Python (`zipfile.ZIP_DEFLATED`, compresslevel 9) walking that player-torso folder, and save as
   `/workspace/animated-hybrid-build/Spidy-0.8.7-na-beta3X-win64-<sha7>.zip`. Confirm 89 files and `testzip()` is
   None, then SHA-256. Zips go to the owner as **chat attachments**. He installs to a folder named after the sha7:
-  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3r`) before blaming a build.
+  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3s`) before blaming a build.
 - **Commit identity:** `Spidy contributor <contributor@example.invalid>` for both author and committer.
 - **Time:** the user is in America/Los_Angeles (Pacific, UTC-8 in November). CI timestamps ending in Z are UTC;
   subtract 8 hours.
@@ -67,6 +70,7 @@ and a first headset submit around 2.3–2.6 s. The Nov 28 close is the known `0x
 | beta3p (CURRENT) | `2a8dd95` smoothing clock fix, `186038c` Level keeps him with you, `bbbac4e` HEAD LEVEL default, docs `b426479` | [45896082078](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45896082078) (success) | `Spidy-0.8.7-na-beta3p-win64-b426479.zip` | 18,640,598 | `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f` |
 | beta3q | `73ec6d1` Body follows view, `5b6c662` View jump log, `1c0344c` Smooth view handoff, docs `a4bc15c` (later handoff docs `f52027c`) | [46010957792](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46010957792) (success, 54/54, Nov 27 5:53-5:56 AM PST); also 46008825506 (`73ec6d1`) and 46009995352 (`5b6c662`), both success | `Spidy-0.8.7-na-beta3q-win64-a4bc15c.zip` | 18,596,138 | `d17439a93d1f386db8f2867c3fadc2cd40e2e40dccbffad83013825a8b67ed80` |
 | beta3r | `1787c0a` cap only on a real landing switch, docs `8d09dce` | [46125462282](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46125462282) (success, 54/54, Nov 28 12:21-12:27 AM PST) | `Spidy-0.8.7-na-beta3r-win64-8d09dce.zip` | 18,600,019 | `876a18b014bb381d42a14b7218fee535b5b911201ccfe39a6478b2fbaccee2ec` |
+| beta3s | `ace33a7` Unified handoff, `6846833` ASW advice, docs this commit | CI after this commit (`publish=false`) | `Spidy-0.8.7-na-beta3s-win64-<sha7>.zip` | (after CI) | (after CI) |
 
 ### 0.3 CURRENT release state
 
@@ -78,7 +82,7 @@ asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 above). beta2 is retitl
 done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus
 `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on
 the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo
-description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p (beta3q, beta3r)
+description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p (beta3q, beta3r, beta3s)
 are test zips sent as chat attachments. Draft Discord posts for beta3p:
 [plans/discord-beta3p-posts.md](plans/discord-beta3p-posts.md); the owner posts them himself.
 
@@ -150,7 +154,7 @@ or `seat`. Outside that window the view is left as it is and any leftover offset
 unchanged. No new setting, no revision bump (still 28). Off still equals beta3p. Checklist:
 [NA_BETA3.md](NA_BETA3.md#beta3r-smooth-view-handoff-the-cap-only-on-a-real-landing-switch).
 
-**He is now testing beta3r with `smooth_view_handoff=1`** (t164u: "I'll give this a whirl"). He was told to flip
+**He tested beta3r with `smooth_view_handoff=1`** (t164u: "I'll give this a whirl"; t66u: play is smooth with ASW off). He was told to flip
 that one line in the restore ini (or the launcher row) and to keep `movement_defaults=28`. The other two beta3q
 switches stay off unless he turns them on. `view_jump_log=1` helps confirm mid-air jumps are no longer "held by the
 comfort cap." He was warned that when a switch ends, a leftover gap closes in one frame (should be a few
@@ -249,7 +253,7 @@ air spin owns it), and the measure + smoother + log just before "Slice C" (`hybr
 
 - **What:** the Native Animation (NA) line of SpidyVR (GPL-3.0), Ilya Mezerowsky's fan VR mod for Marvel's Spider-Man Remastered (PC). Insomniac's own animations drive the body on the ground; SpidyVR owns the air. Keep the Spidy launcher's identity and the credits to Ilya and upstream contributors.
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
-- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3r, docs `8d09dce`).
+- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3s, Unified handoff).
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
 - **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.7-na-beta3p** at **`b4264797406743020969c19bdc7ddb42f2e2b475`** (`b426479`, Nov 26; the owner, t153u: "Ok, this is fine. Let's update the CURRENT beta on git with this version"). Tag `CURRENT-NativeAnimationv0.8.7-beta3p` on main's merge `402506c` ([PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p), asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f`, 18,640,598 bytes, verified by download). beta2 (`1418992`, tag `CURRENT-NativeAnimationv0.8.7-beta2`) is retitled OLD and marked pre-release. How it was done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p are test zips sent as chat attachments.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.
@@ -539,10 +543,15 @@ Debug Tool, Service → **(PC) Asynchronous Spacewarp** = `Disabled` (Meta's PC 
 
 ## 9. Ranked next steps
 
+**Status, Nov 28 (later evening):** **beta3s** is the t67u Unified handoff rework (revision 29, on; off equals
+beta3r) plus the approved ASW advice line (launcher, start log, start console, NA HELP; advice only). CURRENT is
+unchanged. Next: the owner tests the zip (checklist in [NA_BETA3.md](NA_BETA3.md#beta3s-unified-handoff-and-asw-advice));
+send residual log lines from a jump, a swing, a landing and a mid-air move.
+
 **Status, Nov 28 (evening):** the owner (t66u) played **beta3r `8d09dce`** for ~50 minutes on Link 1.210 and closed
 normally. He reports play is smooth when **ASW is off** in Meta Quest Link. Logs are in `/workspace/logs-asw/`
 and section 8.5. There is no ASW state in the files; do not invent a detector. Player docs now tell Link users
-how to disable ASW in Oculus Debug Tool. A launcher advice line is proposed, not built. No new player build.
+how to disable ASW in Oculus Debug Tool. The launcher / start-log advice line shipped in beta3s.
 
 **Status, Nov 28 (afternoon):** this handoff. The owner (t164u) is testing beta3r with `smooth_view_handoff=1`. Wait
 for further play-feel reports (section 0.6) before any feel change.
@@ -586,7 +595,7 @@ sessions in section 8.5).
 - **beta3l crash evidence:** stale. The Nov 25 overflow was treated as fixed in beta3m; Nov 27–28 logs show long
   healthy beta3q/r sessions on Link 1.210 (section 8.5). No `.mdmp` in that batch.
 - **Crime Run** has not been played in a headset yet. A checklist is in `docs/CRIME_RUN.md`. Hold Crime Run play-feel and death/mission/load policy until that happens.
-- **Launcher ASW advice** (optional, ask first): when the OpenXR runtime is Oculus, print one start-log / console
+- **Launcher ASW advice** (shipped in beta3s, the owner approved in t67u): when the OpenXR runtime is Oculus, print one start-log / console
   line telling Link players to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at
   start or the picture warps. No auto-disable, no new setting, no play-feel change.
 

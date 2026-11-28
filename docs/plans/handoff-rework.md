@@ -1,10 +1,12 @@
 # Unified NA ↔ SpidyVR handoff (phase 1 report, Nov 28)
 
-Status: report only. The owner (t67u) gave permission to rework the handoff
-after a thorough report. **Do not implement until he says go.**
+Status: **implemented in 0.8.7-na-beta3s** (the owner said go after this report).
+Feature commit `ace33a7` (Unified handoff, settings revision **29**, on by default;
+off equals beta3r). ASW advice is a separate commit. Work branch `feat/087-next`.
+The Phase 1 measurements below still describe beta3r.
 
-Build under review: **0.8.7-na-beta3r** (`8d09dce`), settings revision **28**,
-`smooth_view_handoff=1` in the Nov 28 session. Work branch `feat/087-next`.
+Build under review when the report was written: **0.8.7-na-beta3r** (`8d09dce`),
+settings revision **28**, `smooth_view_handoff=1` in the Nov 28 session.
 
 The owner's ask (t67u): the switch between Native Animation and SpidyVR is
 still jarring; the many settings are not fixing it; the transition must be
