@@ -860,6 +860,45 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3t: the body stays with the headset
+
+The owner, Nov 28 (t69u), after beta3s: "Wow, that really feels like the fix we need. The body is
+severely disconnected at the moment, but everything feels infinitely smoother. Beautiful, see what
+you can do."
+
+The ~5 minute beta3s session (`81895d5`, Quest Link 1.210, UNIFIED HANDOFF on) closed normally at
+about 72 fps. The view stayed 1:1: 8,425 residual lines, but 8,341 were delayed prepares that never
+swapped (only 12 real swap frames, 47 passes). After a landing the machine stayed in prepare for as
+long as 42 s; a 1.1 m to 4.5 m head gap was logged while the residual said ~3 cm (level feet, Y
+wiped). The delay was the unmeasured headset speed (0) against a 15 m/s swing, and a hold that never
+released, so the animation body sat at the actor while the view stayed on the headset.
+
+This build, no new setting, revision still **29**. Off still equals beta3r. The heading is never
+written. Package: `Spidy-0.8.7-na-beta3t-win64-<commit>.zip`.
+
+1. The switch runs at once (the owner already flipped). Residual lines still say pass or miss.
+2. Speed is not a swap gate unless both velocities were measured.
+3. The residual is the 3D head versus the shown eyes, not level feet.
+4. Until that head is under the headset, the SpidyVR body stays drawn on it (bodyOn). The animation
+   body takes over only once the gap is small, so the view does not jump and he does not stay a
+   metre off.
+
+### beta3t checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console should
+   read `0.8.7-na-beta3t`. Keep ASW Disabled on Quest Link.
+2. **View.** Jumps, landings, swings and zips should stay as smooth as beta3s (1:1 with the headset,
+   no snap or long glide).
+3. **Body.** After a jump and after a land, Spider-Man should stay under your head, not a metre away.
+   A `unified handoff: the drawn body stays with the headset` line means the SpidyVR body is being
+   kept on you until the gap is small.
+4. **Residual.** `handoff residual:` should show a swap at frame +0 and release by +5, not thousands
+   of delayed prepares. A miss on the first frame is honest if the head was still off; it should
+   close, not grow for tens of seconds.
+5. **Off check.** `unified_handoff=0` plays as beta3r.
+6. **Logs to send.** A short session with a ground jump, a swing, a landing and one mid-air move,
+   plus `spidy-vr-start.log` and the session console / diag.
+
 ## beta3s: Unified handoff, and ASW advice on Quest Link
 
 The owner, Nov 28 (t67u): "my main issue is the jarring switch between Native Animation and SpidyVR. Absolutely

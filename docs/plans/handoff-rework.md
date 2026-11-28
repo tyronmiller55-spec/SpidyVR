@@ -1,8 +1,9 @@
 # Unified NA ↔ SpidyVR handoff (phase 1 report, Nov 28)
 
-Status: **implemented in 0.8.7-na-beta3s** (the owner said go after this report).
+Status: **implemented in 0.8.7-na-beta3s**, body-attach fix in **beta3t** (the owner,
+t69u: the view was infinitely smoother, the body was severely disconnected).
 Feature commit `ace33a7` (Unified handoff, settings revision **29**, on by default;
-off equals beta3r). ASW advice is a separate commit. Work branch `feat/087-next`.
+off equals beta3r); body-attach `aacd6c8`. Work branch `feat/087-next`.
 The Phase 1 measurements below still describe beta3r.
 
 Build under review when the report was written: **0.8.7-na-beta3r** (`8d09dce`),

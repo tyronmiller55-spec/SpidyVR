@@ -3,6 +3,19 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3t (November 28, after the owner's t69u playtest of beta3s; branch `feat/087-next`, on
+beta3s):** a test package
+([checklist](NA_BETA3.md#beta3t-the-body-stays-with-the-headset)). No new setting; revision stays 29.
+Off of UNIFIED HANDOFF still equals beta3r. CURRENT is unchanged (beta3p).
+
+- **Body stays with the headset.** beta3s made the view 1:1 and infinitely smoother, but the drawn body
+  was left a metre off. The swap had stayed in prepare for the rest of the stint (the log compared a
+  carried swing to an unmeasured headset speed of zero, and a 1 m head gap was hidden as a few
+  centimetres of level feet). The owner had already flipped, so the body drifted further away. This
+  build swaps at once, measures the head in 3D, and keeps the SpidyVR body drawn on the headset until
+  his head is already under it. Then the animation body can take over with no jump. Residual lines
+  still mark pass or miss.
+
 **0.8.7-na-beta3s (November 28, the owner's t67u unified handoff rework and t66u/t67u ASW advice;
 branch `feat/087-next`, on beta3r):** a test package
 ([checklist](NA_BETA3.md#beta3s-unified-handoff-and-asw-advice)). Settings revision 29: UNIFIED HANDOFF comes on
