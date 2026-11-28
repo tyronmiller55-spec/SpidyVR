@@ -1,4 +1,4 @@
-// UNIFIED HANDOFF (unified_handoff.hpp, beta3s): pre-pose math, residual, the
+// UNIFIED HANDOFF (unified_handoff.hpp, beta3t): pre-pose math, residual, the
 // prepare / swap / momentum / release machine, the pass bar, continuity hold,
 // and the session-log line. Off (bypassClassic(false)) leaves the classic stack.
 #include "spidy/unified_handoff.hpp"
@@ -97,6 +97,23 @@ int main() {
 
     // The log never looks like a view-yaw write (it reports heading error only).
     check(std::strstr(go.line, "heading") != nullptr, "the line names heading error");
+
+    // A carried swing versus an unknown headset velocity is not a delay (beta3s
+    // left the machine in prepare for the whole stint, and the body drifted off).
+    const Residual air = residual({0, 1, 0}, 0, {0, 0, 15}, {0, 1, 0}, 0, {});
+    check(near(air.speedMs, 15.f, .01f) && !air.speedKnown && readyToSwap(air) && passSwap(air),
+          "an unmeasured headset velocity does not delay a placed body");
+    const Residual airKnown = residual({0, 1, 0}, 0, {0, 0, 15}, {0, 1, 0}, 0, {}, 0, 0, true);
+    check(airKnown.speedKnown && readyToSwap(airKnown) && !passSwap(airKnown),
+          "when both speeds are known, a 15 m/s error is a miss but not a delay");
+
+    // The owner already flipped: swap this frame even if the body is still a
+    // metre off (the drawn body is kept with the headset; do not stay in prepare).
+    Machine now;
+    now.begin(Dir::vrToAnim, "land", gap, true);
+    const Tick forced = now.tick(gap);
+    check(forced.phase == Phase::swap && forced.frame == 0 && !forced.delayed && std::strstr(forced.line, "miss"),
+          "an already-flipped owner swaps at once and the residual still says miss");
 
     std::printf("%d checks\n", passed);
     return 0;

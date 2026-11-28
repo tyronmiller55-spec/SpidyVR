@@ -49,6 +49,7 @@ struct Residual {
     float speedMs = 0;  // speed error, m/s
     float shownM = 0;   // shown step the head did not make this frame, metres
     float shownDeg = 0; // the same, degrees
+    bool speedKnown = false; // both body and headset velocities were measured
     bool teleport = false;
 };
 
@@ -58,13 +59,14 @@ inline float headingErrorDeg(float fromYaw, float toYaw) {
 }
 
 inline Residual residual(Vec3 bodyPos, float bodyYaw, Vec3 bodyVel, Vec3 headsetPos, float headsetYaw, Vec3 headsetVel,
-                         float shownM = 0, float shownDeg = 0) {
+                         float shownM = 0, float shownDeg = 0, bool speedKnown = false) {
     Residual r;
     r.posM = length(bodyPos - headsetPos);
     r.yawDeg = headingErrorDeg(bodyYaw, headsetYaw);
     r.speedMs = length(bodyVel - headsetVel);
     r.shownM = shownM;
     r.shownDeg = shownDeg;
+    r.speedKnown = speedKnown;
     r.teleport = r.posM > teleportM || r.yawDeg > teleportDeg;
     if (!std::isfinite(r.posM)) r.posM = 0;
     if (!std::isfinite(r.yawDeg)) r.yawDeg = 0;
@@ -72,8 +74,14 @@ inline Residual residual(Vec3 bodyPos, float bodyYaw, Vec3 bodyVel, Vec3 headset
     return r;
 }
 
+// Position and heading only. Speed is not a swap gate unless both velocities
+// were measured (the headset velocity is often unknown, and comparing a
+// carried swing to zero kept the swap delayed for the whole stint).
+inline bool passPose(const Residual& r) {
+    return r.teleport || (r.posM <= passPosM && r.yawDeg <= passYawDeg);
+}
 inline bool passSwap(const Residual& r) {
-    return r.teleport || (r.posM <= passPosM && r.yawDeg <= passYawDeg && r.speedMs <= passSpeedMs);
+    return passPose(r) && (!r.speedKnown || r.speedMs <= passSpeedMs || r.teleport);
 }
 inline bool passShown(const Residual& r) {
     return r.teleport || (r.shownM <= shownPassM && r.shownDeg <= shownPassDeg);
@@ -100,9 +108,9 @@ inline RigPrepose preposeVr(Vec3 shownEyes, float headsetYaw, Vec3 trackedHead, 
     return p;
 }
 
-// Ready to swap: the incoming body is already within the pass bar, or this is a
-// real teleport (swap anyway, and the log excludes it).
-inline bool readyToSwap(const Residual& r) { return r.teleport || passSwap(r); }
+// Ready to swap on pose (and speed only when it was measured). A teleport is
+// swapped anyway and excluded from the pass bar.
+inline bool readyToSwap(const Residual& r) { return r.teleport || passPose(r); }
 
 // Mid-air anchor jump (not an owner switch, not a player cut, not a teleport):
 // keep the shown eyes on the path they were already on (previous shown + the
@@ -143,14 +151,17 @@ class Machine {
     // A switch is decided. `body` is the incoming owner's pose/velocity, already
     // pre-posed when possible. `delayed` if the swap is held because the body
     // is not yet on the headset (and this is not a teleport).
-    void begin(Dir dir, const char* kind, const Residual& atDecide) {
+    // `swapNow`: the owner already flipped this frame (the usual path). Do not
+    // stay in prepare for the rest of the stint; attach the drawn body instead.
+    // When false, a gap delays the swap until the body is on the headset.
+    void begin(Dir dir, const char* kind, const Residual& atDecide, bool swapNow = false) {
         reset();
         dir_ = dir;
         std::snprintf(kind_, sizeof(kind_), "%s", kind && kind[0] ? kind : "switch");
         decide_ = atDecide;
         phase_ = Phase::prepare;
         frame_ = -1; // prepare, then tick() advances to 0 (swap) when ready
-        if (readyToSwap(atDecide))
+        if (swapNow || readyToSwap(atDecide))
             goSwap_ = true;
         else
             delayed_ = true;

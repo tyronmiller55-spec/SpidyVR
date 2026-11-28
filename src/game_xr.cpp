@@ -12314,7 +12314,8 @@ DWORD WINAPI run(void*) {
                             animatedMovesYieldFeet = nowFeet;
                             // Hybrid T→G: do not wipe IK — beginReclaim already
                             // warmed the opposite edge; a quick re-jump stays warm.
-                            if (!cancelledPending && !(hybridOn && hybridBlend.active && !hybridBlend.toTraversal))
+                            if (!cancelledPending && !(hybridOn && hybridBlend.active && !hybridBlend.toTraversal) &&
+                                !(values.unifiedHandoff && unifiedHoldTracked))
                                 native_body::resyncAfterYield();
                             diag_log::writef(
                                 "animated moves: game anim drives body (%s) actor (%.1f, %.1f, %.1f)%s",
@@ -12464,8 +12465,15 @@ DWORD WINAPI run(void*) {
                                 native_body::beginReclaim();
                             sceneBodyHeld = sceneBody;
                         }
+                        // UNIFIED HANDOFF: while the view stays 1:1 with the headset and
+                        // the animation body is still off it, keep drawing the SpidyVR
+                        // body on the headset (bodyOn) so he does not sit a metre away.
+                        const bool unifiedKeepBody =
+                            values.unifiedHandoff && unifiedHoldTracked && values.body && !flatScreen && !sceneBody;
                         pose.flags =
-                            (flatScreen || !values.body || yieldAnim || sceneBody ? 0u : native_body::bodyOn) |
+                            (flatScreen || !values.body || (yieldAnim && !unifiedKeepBody) || sceneBody
+                                 ? 0u
+                                 : native_body::bodyOn) |
                             // SHOWTIME: outside, his head is shown (BODY: GAME POSE); the solver's hide policy stands down.
                             (showtimeMachine.out() && values.showtimeBody != showtime::bodyAsInPlay ? 0u : native_body::hideHead) |
                             native_body::handTurn |
@@ -14172,9 +14180,10 @@ DWORD WINAPI run(void*) {
                             Vec3 bodyP = shownP;
                             float bodyYaw = headYaw;
                             Vec3 bodyV{}, headV{};
-                            if (motion.active) {
-                                bodyP = motion.anchor;
-                                bodyP.y = shownP.y;
+                            // 3D head vs shown eyes (not feet with Y wiped): a 1 m head
+                            // gap was hidden as ~3 cm of level feet-to-eyes.
+                            if (motion.active && finite(motion.headPose.position)) {
+                                bodyP = motion.headPose.position;
                                 bodyYaw = hybrid_handoff::lookYaw(motion.headPose.orientation.rotate({0, 0, -1}));
                             }
                             // Airborne velocity is the game's own swing / flight velocity
@@ -14195,17 +14204,24 @@ DWORD WINAPI run(void*) {
                             if (hybridOwner.enterVr || hybridOwner.enterAnim) {
                                 const auto dir = hybridOwner.enterVr ? unified_handoff::Dir::animToVr
                                                                      : unified_handoff::Dir::vrToAnim;
-                                unifiedHandoff.begin(dir, viewStepSwitchName, rec);
+                                // The owner already flipped on this frame: swap now, and keep
+                                // the drawn body with the headset until the 3D gap is small.
+                                unifiedHandoff.begin(dir, viewStepSwitchName, rec, true);
+                                if (rec.posM > unified_handoff::passPosM && !rec.teleport)
+                                    diag_log::writef("unified handoff: the drawn body stays with the headset "
+                                                     "(gap %.2f m, heading %.1f deg)",
+                                                     rec.posM, rec.yawDeg);
                             }
                             if (unifiedHandoff.active()) {
                                 const auto tick = unifiedHandoff.tick(rec);
                                 if (tick.log)
                                     diag_log::write(tick.line);
-                                if (tick.released && unified_handoff::passSwap(rec) && unified_handoff::passShown(rec))
-                                    unifiedHoldTracked = false;
-                            } else if (unifiedHoldTracked && unified_handoff::passSwap(rec) && !rec.teleport) {
-                                unifiedHoldTracked = false;
                             }
+                            // Release the tracked-eye hold (and let the animation body take
+                            // over) only once his head is already under the headset, so the
+                            // view does not jump and he does not stay a metre off.
+                            if (unifiedHoldTracked && unified_handoff::passPose(rec) && !rec.teleport)
+                                unifiedHoldTracked = false;
                         } else if (!values.unifiedHandoff) {
                             unifiedHandoff.reset();
                             unifiedHoldTracked = false;
