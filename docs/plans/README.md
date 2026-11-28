@@ -12,4 +12,5 @@ Copies of the working plans and the owner's settings restore file. The box copie
 | [web-in-hand-1126.md](web-in-hand-1126.md) | Web in hand; A and B shipped in beta3o, wrist option C is held |
 | [smoothness-memory-1126-findings.md](smoothness-memory-1126-findings.md) | Why official 0.8.8 felt smoother, and low free RAM (SMPG-2) |
 | [crash-1126-beta3l-findings.md](crash-1126-beta3l-findings.md) | Link 1.210 stack overflow; fixed in beta3m |
+| [asw-off-link-1128.md](asw-off-link-1128.md) | Nov 28: beta3r played ~50 min on Link 1.210; owner says ASW must be off; how to disable it |
 | [discord-beta3p-posts.md](discord-beta3p-posts.md) | Draft Discord posts for the beta3p CURRENT; the owner posts them himself |

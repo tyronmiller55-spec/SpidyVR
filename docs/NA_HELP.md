@@ -86,6 +86,8 @@ Spidy chains its hooks in front of other mods (e.g. Manhattan Skies). If the SPI
 
 A 0xC0000409 at close is not a crash. A mid-play fault writes a .mdmp. Logs are in the reports folder: post the newest three files on Discord.
 
+On Meta Quest Link, turn Asynchronous Spacewarp (ASW) off if VR crashes at start or the picture warps. In Oculus Debug Tool (Service), set (PC) Asynchronous Spacewarp to Disabled, then restart the Oculus service if it does not stick.
+
 ## Every NA setting and its default
 
 ### NA · CORE

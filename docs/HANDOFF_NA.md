@@ -20,8 +20,17 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 **0.8.7-na-beta3r** (docs tip `8d09dce`; this handoff is one docs commit later). It is a test zip for the owner,
 **not** CURRENT. CURRENT (what testers get) is **beta3p**. The owner (t164u) is **now testing beta3r** after a
 beta3q regression that put his head off the body; he was told to turn `smooth_view_handoff=1` so the cap fix is
-actually on (the restore ini had it off). Wait for his headset report before changing play-feel again. The Nov
-25-26 Link 1.210 stack-overflow crash was fixed in beta3m (the owner: "No MDMP, game ran fine").
+actually on (the restore ini had it off). Wait for further play-feel reports before changing feel again.
+
+The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
+stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
+Asynchronous Spacewarp (ASW) is off in Meta Quest Link**. Logs from Drive Dev3 (`1mbsV8vQkAPf2R80pZolysPyB1MJXvmLA`)
+do **not** mention ASW (we have no automatic detection), but they confirm long, healthy sessions after the beta3m
+fix: **beta3q** `a4bc15c` on Nov 27 (~12 min, median ~71 fps) and **beta3r** `8d09dce` on Nov 28 (~50 min, median
+72 fps), both on **Oculus 1.210.0**. In both, `GPU bridge started` came **before** `begin session`, then FOCUSED
+and a first headset submit around 2.3–2.6 s. The Nov 28 close is the known `0xC0000409` window-close, not a crash
+(the game log: "Quit request confirmed by user"). How to turn ASW off is in the README Troubleshooting table and
+`docs/NA_HELP.md`. A launcher warning is proposed, not yet built: we cannot read ASW state from OpenXR or our logs.
 
 ### 0.1 Repo, branch, how to build, CI, and zips
 
@@ -509,10 +518,34 @@ Public search did not turn up a matching Meta 1.210 / OpenXR / D3D12 / NVIDIA st
 
 ---
 
+### 8.5 Status, Nov 28: smooth play, and ASW off
+
+The owner (t66u): "I got it working smoothly, it seems like ASW needs to be off in Meta Link." Logs pulled from
+Dev3 into `/workspace/logs-asw/` (newest files dated Nov 27–28; the Nov 25 crash dumps were not re-downloaded).
+
+| Session (Pacific) | Build | Result |
+| --- | --- | --- |
+| Nov 27, 5:54 PM | beta3q `a4bc15c` | Link dropped before VR (`XR_ERROR_FORM_FACTOR_UNAVAILABLE`) |
+| Nov 27, 5:55 PM | (no session) | No headset found |
+| Nov 27, 5:56 PM | beta3q `a4bc15c` | ~70 s, FOCUSED, first submit, up to 90 fps, Game closed |
+| Nov 27, 5:59 PM | beta3q `a4bc15c` | ~12.1 min, GPU bridge before begin session, first submit at 2.64 s, median ~71 fps, clean "Stopping VR" close |
+| Nov 28, 11:58 AM | **beta3r `8d09dce`** (folder `…-player-torso-8d09dce`, not beta3l `3baaecf`) | ~50.2 min, Oculus 1.210.0, 16 MB VR-thread stack in the start log, `GPU bridge started` at 0.86 s **before** `begin session` at 1.23 s, FOCUSED at 1.40 s, first submit at 2.33 s, then later focus/submit cycles (menus/loads). Median **72.0 fps** (mean 71.6, min 48.7 on a 5 s sample). Game log: user quit. Launcher: `0xC0000409` (non-crash). |
+
+**ASW is not visible in any of these logs** (console, diag, game, start log). We cannot prove from the files that
+ASW-on caused the Nov 25 `0xC00000FD` crashes, and those crash logs also never mentioned ASW. Treat the owner's
+report as the evidence that ASW should be **Disabled** for smooth Link 1.210 play. The official switch is Oculus
+Debug Tool, Service → **(PC) Asynchronous Spacewarp** = `Disabled` (Meta's PC debug-tool docs, updated Sep 28
+2026). Typical install path on this machine's runtime layout: `C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugTool.exe`; Meta also documents `C:\Program Files\Meta Horizon\Support\oculus-diagnostics\OculusDebugTool.exe`. Restart the Oculus service after changing it if the setting does not take. There is no verified OpenXR query or registry read in this project for ASW state — do not invent one.
+
 ## 9. Ranked next steps
 
+**Status, Nov 28 (evening):** the owner (t66u) played **beta3r `8d09dce`** for ~50 minutes on Link 1.210 and closed
+normally. He reports play is smooth when **ASW is off** in Meta Quest Link. Logs are in `/workspace/logs-asw/`
+and section 8.5. There is no ASW state in the files; do not invent a detector. Player docs now tell Link users
+how to disable ASW in Oculus Debug Tool. A launcher advice line is proposed, not built. No new player build.
+
 **Status, Nov 28 (afternoon):** this handoff. The owner (t164u) is testing beta3r with `smooth_view_handoff=1`. Wait
-for his report (section 0.6) before any further play-feel change.
+for further play-feel reports (section 0.6) before any feel change.
 
 **Status, Nov 28 (early morning):** beta3r is the owner's t162s1012 fix: the smooth view handoff cap holds only a real landing
 switch, never a swing, zip, reseat or SpidyVR's air (test zip, CI publish=false). No new setting.
@@ -528,8 +561,9 @@ fix, as a test zip (CI publish=false). Options B (dodge tilt) and C (animated-ro
 the held line in the fist and the rope grip, built as a test zip (CI publish=false).
 
 **Status, Nov 26:** beta3m fixed the crash (the owner: "No MDMP, game ran fine"). beta3n adds the owner's t141u and
-t146u requests (above) and is built as a test zip (CI publish=false). The list below is the older crash plan, kept
-for history.
+t146u requests (above) and is built as a test zip (CI publish=false). The numbered list below is the **Nov 26 crash plan, kept for history only.**
+Do not ask for a beta3l (`3baaecf`) retest: later builds already played on 1.210 (beta3m+, and the Nov 27–28
+sessions in section 8.5).
 
 1. **Get beta3l evidence first.** Ask the owner to install `Spidy-0.8.7-na-beta3l-win64-3baaecf.zip`, launch the **`3baaecf`** folder, not press Update, and if it dies, send the usual logs, `spidy-vr-start.log` from `reports\stereo-modules\<hash>\`, and a new `.mdmp`. Confirm the console build line. The last start-log line decides the next code change. Do not guess a beta3m without that.
 2. **Bisect the runtime vs our code.** Ask the owner to run **official 0.8.7** and/or **official 0.8.8** once on the same Link 1.210 + current NVIDIA driver (in a separate folder; do not use Update to overwrite NA). If official also dies, this is a Meta 1.210 / NVIDIA interop bug and a workaround or a runtime rollback is the path. If official runs, diff Ilya's start path (`cf0b279`) against ours and match the safe parts.
@@ -549,8 +583,12 @@ for history.
 ### Pending
 
 - **Audio:** 11 ElevenLabs jump sounds, owner-made on a paid account, to ship with the mod. Waiting on the owner to trim, tag, and say where each goes. Then design playback (bundled files), with a toggle ON by default and a new migration revision.
-- **beta3l crash evidence**, as above.
+- **beta3l crash evidence:** stale. The Nov 25 overflow was treated as fixed in beta3m; Nov 27–28 logs show long
+  healthy beta3q/r sessions on Link 1.210 (section 8.5). No `.mdmp` in that batch.
 - **Crime Run** has not been played in a headset yet. A checklist is in `docs/CRIME_RUN.md`. Hold Crime Run play-feel and death/mission/load policy until that happens.
+- **Launcher ASW advice** (optional, ask first): when the OpenXR runtime is Oculus, print one start-log / console
+  line telling Link players to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at
+  start or the picture warps. No auto-disable, no new setting, no play-feel change.
 
 ### Feel proposals (ask first; several were held for kick-on-thug logs)
 
@@ -567,7 +605,7 @@ The owner uploads logs here. Listing/download may need the Drive tools; some fol
 | Folder | Id | What |
 | --- | --- | --- |
 | **Dev - SpidyVR** (use this) | `1u9SaL0KgE734pYvyMiDgXppe-kpfsaqw` | Current log drop. Nov 27 beta3q sessions (`game-vr-20261127-175936` and earlier that evening) landed here. Also older Dev2-era logs. Search by folder id, not the name "Dev". |
-| Dev3 | `1mbsV8vQkAPf2R80pZolysPyB1MJXvmLA` | Nov 25 morning crash logs and dumps (beta3i / Crime Run port). The Nov 26 100519 beta3m session was here (`/workspace/drive-1127a`). |
+| Dev3 | `1mbsV8vQkAPf2R80pZolysPyB1MJXvmLA` | Nov 25 morning crash logs and dumps (beta3i / Crime Run port). The Nov 26 100519 beta3m session was here (`/workspace/drive-1127a`). On Nov 28 the owner also dropped the beta3r (`8d09dce`) ~50 min session and earlier Nov 27 beta3q files here (`/workspace/logs-asw/`). |
 | "Dev" (parent, mixed) | `1nSJCrB69eluLQ5opnSrFoiua5KSBwWkp` | Older handoff listing URL. As of Nov 27 this folder also holds unrelated art (DOTH etc.), not the latest SpidyVR logs. Do not assume new `game-vr-` files are here. |
 
 Attachments on this box sometimes appear late; `Path.exists()` on the exact hash path can succeed before `iterdir()` lists them. Copy into `/workspace` and parse. Chat dumps: `/home/box/agent-data/agents/<agent-id>/attachments/`.
