@@ -14090,8 +14090,8 @@ DWORD WINAPI run(void*) {
                         // leftover offset — not the beta3q cap that accumulated mid-swing.
                         if (values.unifiedHandoff) {
                             viewSmooth.reset();
-                            if (vs.measured && vs.anchorJump && !vf.playerCut && vs.metres < unified_handoff::teleportM &&
-                                vs.deg < unified_handoff::teleportDeg && vf.ok) {
+                            if (vs.measured && !vf.playerCut && vs.metres < unified_handoff::teleportM && vf.ok &&
+                                (vs.anchorJump || unifiedHoldTracked)) {
                                 const Vec3 hold = unified_handoff::continuityShown(vf.shown.position, vs.pos);
                                 const Vec3 shift = hold - vf.shown.position;
                                 if (finite(shift) && length(shift) > 1e-4f) {
@@ -14174,15 +14174,23 @@ DWORD WINAPI run(void*) {
                             Vec3 shownP = vf.ok ? vf.shown.position : Vec3{};
                             if (unifiedHeld)
                                 shownP = shownP + (unified_handoff::continuityShown(vf.shown.position, vs.pos) - vf.shown.position);
-                            const float headYaw = vf.ok ? hybrid_handoff::lookYaw(
-                                                              vf.shown.orientation.rotate({0, 0, -1}))
-                                                        : 0.f;
-                            Vec3 bodyP = shownP;
-                            float bodyYaw = headYaw;
-                            Vec3 bodyV{}, headV{};
-                            // 3D head vs shown eyes (not feet with Y wiped): a 1 m head
-                            // gap was hidden as ~3 cm of level feet-to-eyes.
+                            const float shownYaw = vf.ok ? hybrid_handoff::lookYaw(
+                                                               vf.shown.orientation.rotate({0, 0, -1}))
+                                                         : 0.f;
+                            // Residual is the incoming body vs the headset, not vs the shown
+                            // eyes: once the view is put on the animation head, body-vs-shown
+                            // collapses and a heading flip is hidden.
+                            Vec3 refP = shownP;
+                            float refYaw = shownYaw;
                             if (motion.active && finite(motion.headPose.position)) {
+                                refP = motion.headPose.position;
+                                refYaw = hybrid_handoff::lookYaw(motion.headPose.orientation.rotate({0, 0, -1}));
+                            }
+                            Vec3 bodyP = refP;
+                            float bodyYaw = refYaw;
+                            Vec3 bodyV{}, headV{};
+                            if (motion.active && finite(motion.headPose.position) &&
+                                hybridOwner.domain == hybrid_owner::Domain::vr) {
                                 bodyP = motion.headPose.position;
                                 bodyYaw = hybrid_handoff::lookYaw(motion.headPose.orientation.rotate({0, 0, -1}));
                             }
@@ -14190,15 +14198,20 @@ DWORD WINAPI run(void*) {
                             // (docs/REFERENCE.md, the velocity lease; swingState.velocity).
                             if (swingFresh && finite(swingState.velocity))
                                 bodyV = swingState.velocity;
+                            // T→G: the animation headbone, with actorLookYaw on row-2 forward
+                            // (hybrid_handoff.hpp: no invented π flip).
                             Mat4 hm{};
-                            if (game_fp::frame(hm)) {
+                            if (game_fp::frame(hm) && hybridOwner.domain != hybrid_owner::Domain::vr) {
                                 const Vec3 hb{hm[12], hm[13], hm[14]};
-                                if (finite(hb) && hybridOwner.domain != hybrid_owner::Domain::vr)
+                                if (finite(hb))
                                     bodyP = hb;
+                                const Vec3 ahead{hm[8], hm[9], hm[10]};
+                                if (std::hypot(ahead.x, ahead.z) > .2f)
+                                    bodyYaw = hybrid_handoff::actorLookYaw(ahead);
                             }
                             const float shownM = unifiedHeld ? 0.f : (smoothed || so.teleport ? so.shownM : vs.metres);
                             const float shownD = unifiedHeld ? 0.f : (smoothed || so.teleport ? so.shownDeg : vs.deg);
-                            const auto rec = unified_handoff::residual(bodyP, bodyYaw, bodyV, shownP, headYaw, headV,
+                            const auto rec = unified_handoff::residual(bodyP, bodyYaw, bodyV, refP, refYaw, headV,
                                                                        vs.measured ? shownM : 0.f,
                                                                        vs.measured ? shownD : 0.f);
                             if (hybridOwner.enterVr || hybridOwner.enterAnim) {
@@ -14217,10 +14230,14 @@ DWORD WINAPI run(void*) {
                                 if (tick.log)
                                     diag_log::write(tick.line);
                             }
-                            // Release the tracked-eye hold (and let the animation body take
-                            // over) only once his head is already under the headset, so the
-                            // view does not jump and he does not stay a metre off.
-                            if (unifiedHoldTracked && unified_handoff::passPose(rec) && !rec.teleport)
+                            // Release the tracked-eye hold only after the machine's few
+                            // frames (N..N+5) and only once his head is already under the
+                            // headset, with a real heading match. Clearing on the swap
+                            // frame (beta3t) let the first animation head-follow step
+                            // through as a 18–50 deg shown yaw pop. A heading-only miss
+                            // is not a teleport; keep the SpidyVR body drawn on you.
+                            if (unifiedHoldTracked && !unifiedHandoff.active() &&
+                                unified_handoff::passPose(rec) && !rec.teleport)
                                 unifiedHoldTracked = false;
                         } else if (!values.unifiedHandoff) {
                             unifiedHandoff.reset();

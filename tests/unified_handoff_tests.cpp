@@ -43,9 +43,16 @@ int main() {
     const float theOther = -179.f * pi / 180.f;
     check(headingErrorDeg(almost, theOther) < 3.f, "heading wraps across the cut");
 
-    // A 4 m / 90 deg cut is a teleport: swap is allowed, and the pass bar excludes it.
+    // A 4 m cut is a teleport: swap is allowed, and the pass bar excludes it.
     const Residual cut = residual({4, 0, 0}, 0, {}, {}, 0, {});
     check(cut.teleport && readyToSwap(cut) && passSwap(cut), "a real teleport is logged and excluded");
+
+    // beta3t logs: a 178 deg land heading with a 3 cm body was wrongly a teleport/pass.
+    const Residual spin = residual({0.03f, 0, 0}, 0, {}, {}, 178.f * pi / 180.f, {}, 0.15f, 48.f);
+    check(!spin.teleport && !passPose(spin) && !passShown(spin),
+          "a 178 deg heading with a 3 cm body is a miss, not a teleport");
+    const Residual shownCut = residual({0, 0, 0}, 0, {}, {}, 0, {}, 4.f, 10.f);
+    check(shownCut.teleport && readyToSwap(shownCut), "a 4 m shown jump is a teleport");
 
     // Pre-pose: with feet, the origin is lockedOrigin (the validated position lock).
     const Vec3 eyes{0, 1.6f, 0}, head{0, 0.1f, 0}, feet{0, 0, 0}, look{0, 0, -1};

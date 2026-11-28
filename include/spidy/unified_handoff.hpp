@@ -27,7 +27,9 @@ inline constexpr float passSpeedMs = .5f;
 inline constexpr float shownPassM = .02f; // shown motion the head did not make, N..N+5
 inline constexpr float shownPassDeg = 1.f;
 inline constexpr float teleportM = 3.f; // a load or cutscene: log and exclude
-inline constexpr float teleportDeg = 90.f;
+// A heading-only flip is not a teleport. beta3t treated yaw > 90 deg as one,
+// so a 178 deg land heading with a 3 cm body was logged "teleport, pass".
+inline constexpr float teleportDeg = 90.f; // kept for call sites that still compare a shown step
 
 enum class Dir : uint8_t { animToVr, vrToAnim };
 enum class Phase : uint8_t { idle, prepare, swap, momentum, release };
@@ -67,7 +69,7 @@ inline Residual residual(Vec3 bodyPos, float bodyYaw, Vec3 bodyVel, Vec3 headset
     r.shownM = shownM;
     r.shownDeg = shownDeg;
     r.speedKnown = speedKnown;
-    r.teleport = r.posM > teleportM || r.yawDeg > teleportDeg;
+    r.teleport = r.posM > teleportM || r.shownM > teleportM;
     if (!std::isfinite(r.posM)) r.posM = 0;
     if (!std::isfinite(r.yawDeg)) r.yawDeg = 0;
     if (!std::isfinite(r.speedMs)) r.speedMs = 0;
