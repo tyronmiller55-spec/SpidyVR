@@ -1264,6 +1264,12 @@ DWORD WINAPI run(void*) {
             }
             runtime.initialize(device.Get(), queue, config.eyeSize, config.renderScale);
         }
+        // ASW advice (the owner, Nov 28 t66u/t67u): Meta Link's Asynchronous Spacewarp
+        // can break a session. Advice only; the game never writes that setting.
+        if (xr_connect::metaRuntime(runtime.runtimeName().c_str()))
+            diag_log::durable("vr start: advice: on Meta Quest Link, set Oculus Debug Tool > "
+                              "(PC) Asynchronous Spacewarp = Disabled (advice only; the game does "
+                              "not change it)");
         connecting = false;
         D3D12Renderer overlay;
         overlay.initialize(device.Get(), queue);

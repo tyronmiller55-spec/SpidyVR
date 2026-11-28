@@ -490,6 +490,22 @@ def accepted(result):
                 result.get('game_entries_restored') and result.get('xr_stop') == 0 and result.get('bridge_stop') == 0)
 
 
+ASW_ADVICE = (
+    'On Meta Quest Link, set Asynchronous Spacewarp to Disabled in Oculus Debug Tool '
+    '(Service > (PC) Asynchronous Spacewarp). This is advice only; the game does not change that setting.'
+)
+
+
+def asw_advice_line(runtime_name):
+    """A start-console line when this session's runtime is Meta's (Quest Link). None otherwise.
+
+    Advice only: the game never writes the Oculus Debug Tool setting.
+    """
+    if re.search(r'oculus|meta quest|meta horizon', runtime_name or '', re.I):
+        return ASW_ADVICE
+    return None
+
+
 def preflight(requested):
     """The session's OpenXR runtime, once it has a headset: the one asked for, or by default ('auto') the one
     the headset is connected to (xr_runtime.detect). No session is started. Returns (manifest, what the
@@ -507,6 +523,9 @@ def preflight(requested):
         runtime = xr_runtime.name(manifest)
         print(f'VR runtime: {runtime} ({manifest}), found automatically.', flush=True)
     print(said, flush=True)
+    advice = asw_advice_line(runtime)
+    if advice:
+        print(advice, flush=True)
     headset = next((line[len('Headset available: '):].split(';')[0] for line in said.splitlines()
                     if line.startswith('Headset available: ')), None)
     eye = re.search(r'^Recommended eye 0: (\d+)x(\d+)', said, re.M)
