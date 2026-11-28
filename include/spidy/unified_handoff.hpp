@@ -1,0 +1,219 @@
+#pragma once
+// UNIFIED HANDOFF (0.8.7-na-beta3s, settings revision 29; the owner, Nov 28 t67u;
+// plan docs/plans/handoff-rework.md): pre-pose the incoming body to the headset's
+// position, heading and velocity, swap authority in one frame, inject momentum on
+// the next frame, and release within a few frames. Never writes view yaw. Off
+// equals beta3r (landing snap, place, glides, blends and the comfort cap still
+// run). Portable, pure.
+//
+// Pre-pose uses the already-validated placement math in hybrid_handoff.hpp
+// (lockedOrigin, adoptEyesOrigin, adoptEyesRigYaw). Actor-transform writes are
+// not invented here: if the incoming animation body cannot be placed safely,
+// delay the swap (Machine::ready stays false) rather than snapping the view.
+#include "spidy/hybrid_handoff.hpp"
+#include "spidy/math.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace spidy::unified_handoff {
+
+inline constexpr float pi = 3.14159265f;
+inline constexpr int releaseFrames = 5; // telemetry on N .. N+5, then release
+inline constexpr float passPosM = .05f; // body residual at the swap frame
+inline constexpr float passYawDeg = 5.f;
+inline constexpr float passSpeedMs = .5f;
+inline constexpr float shownPassM = .02f; // shown motion the head did not make, N..N+5
+inline constexpr float shownPassDeg = 1.f;
+inline constexpr float teleportM = 3.f; // a load or cutscene: log and exclude
+inline constexpr float teleportDeg = 90.f;
+
+enum class Dir : uint8_t { animToVr, vrToAnim };
+enum class Phase : uint8_t { idle, prepare, swap, momentum, release };
+
+inline const char* dirName(Dir d) { return d == Dir::animToVr ? "anim->vr" : "vr->anim"; }
+inline const char* phaseName(Phase p) {
+    switch (p) {
+    case Phase::prepare: return "prepare";
+    case Phase::swap: return "swap";
+    case Phase::momentum: return "momentum";
+    case Phase::release: return "release";
+    default: return "idle";
+    }
+}
+
+struct Residual {
+    float posM = 0;     // incoming body vs headset / shown eyes, metres
+    float yawDeg = 0;   // heading error, degrees (measured only; never written to the view)
+    float speedMs = 0;  // speed error, m/s
+    float shownM = 0;   // shown step the head did not make this frame, metres
+    float shownDeg = 0; // the same, degrees
+    bool teleport = false;
+};
+
+// Heading residual in degrees, absolute, from two world look yaws (radians).
+inline float headingErrorDeg(float fromYaw, float toYaw) {
+    return std::abs(hybrid_handoff::wrapPi(toYaw - fromYaw) * 180.f / pi);
+}
+
+inline Residual residual(Vec3 bodyPos, float bodyYaw, Vec3 bodyVel, Vec3 headsetPos, float headsetYaw, Vec3 headsetVel,
+                         float shownM = 0, float shownDeg = 0) {
+    Residual r;
+    r.posM = length(bodyPos - headsetPos);
+    r.yawDeg = headingErrorDeg(bodyYaw, headsetYaw);
+    r.speedMs = length(bodyVel - headsetVel);
+    r.shownM = shownM;
+    r.shownDeg = shownDeg;
+    r.teleport = r.posM > teleportM || r.yawDeg > teleportDeg;
+    if (!std::isfinite(r.posM)) r.posM = 0;
+    if (!std::isfinite(r.yawDeg)) r.yawDeg = 0;
+    if (!std::isfinite(r.speedMs)) r.speedMs = 0;
+    return r;
+}
+
+inline bool passSwap(const Residual& r) {
+    return r.teleport || (r.posM <= passPosM && r.yawDeg <= passYawDeg && r.speedMs <= passSpeedMs);
+}
+inline bool passShown(const Residual& r) {
+    return r.teleport || (r.shownM <= shownPassM && r.shownDeg <= shownPassDeg);
+}
+
+// The incoming VR rig's origin and yaw so tracked eyes already sit on the
+// current shown eyes, heading continuing the headset look. Position lock over
+// the feet when they are known; otherwise adoptEyesOrigin. Never writes view yaw.
+struct RigPrepose {
+    Vec3 origin{};
+    float yaw = 0;
+    bool locked = false;
+};
+inline RigPrepose preposeVr(Vec3 shownEyes, float headsetYaw, Vec3 trackedHead, Vec3 feet, bool feetOk,
+                            Vec3 trackedLook) {
+    RigPrepose p;
+    p.yaw = hybrid_handoff::adoptEyesRigYaw(headsetYaw, trackedLook);
+    if (feetOk && finite(feet)) {
+        p.origin = hybrid_handoff::lockedOrigin(feet, p.yaw, trackedHead);
+        p.locked = true;
+    } else {
+        p.origin = hybrid_handoff::adoptEyesOrigin(shownEyes, headsetYaw, p.yaw, trackedHead, {}, {});
+    }
+    return p;
+}
+
+// Ready to swap: the incoming body is already within the pass bar, or this is a
+// real teleport (swap anyway, and the log excludes it).
+inline bool readyToSwap(const Residual& r) { return r.teleport || passSwap(r); }
+
+// Mid-air anchor jump (not an owner switch, not a player cut, not a teleport):
+// keep the shown eyes on the path they were already on (previous shown + the
+// headset + the last anchor travel). This is a one-frame continuity hold with
+// no leftover offset — not the beta3q comfort cap, which accumulated mid-swing.
+inline Vec3 continuityShown(Vec3 shown, Vec3 leftover) { return shown - leftover; }
+
+// When Unified is on, the classic view-hiding stack (landing snap, place,
+// glides, takeover blends, the comfort cap on a switch) is bypassed.
+inline bool bypassClassic(bool unifiedOn) { return unifiedOn; }
+
+// A one-line session-log account. `out` must hold at least 256 bytes.
+inline void formatResidual(char* out, size_t size, Dir dir, const char* kind, Phase phase, int frame, bool delayed,
+                           const Residual& r, bool passed) {
+    std::snprintf(out, size,
+                  "handoff residual: %s %s %s frame %+d%s, pos %.3f m, heading %.1f deg, speed %.2f m/s, "
+                  "shown %.3f m %.1f deg%s, %s",
+                  dirName(dir), kind && kind[0] ? kind : "switch", phaseName(phase), frame, delayed ? ", delayed" : "",
+                  r.posM, r.yawDeg, r.speedMs, r.shownM, r.shownDeg, r.teleport ? ", teleport" : "",
+                  passed ? "pass" : "miss");
+}
+
+struct Tick {
+    Phase phase = Phase::idle;
+    int frame = -1; // 0 = swap (N), 1 = momentum (N+1), ...
+    bool log = false;
+    bool injectMomentum = false;
+    bool released = false;
+    bool delayed = false;
+    Residual residual{};
+    char line[320]{};
+};
+
+class Machine {
+  public:
+    void reset() { *this = {}; }
+
+    // A switch is decided. `body` is the incoming owner's pose/velocity, already
+    // pre-posed when possible. `delayed` if the swap is held because the body
+    // is not yet on the headset (and this is not a teleport).
+    void begin(Dir dir, const char* kind, const Residual& atDecide) {
+        reset();
+        dir_ = dir;
+        std::snprintf(kind_, sizeof(kind_), "%s", kind && kind[0] ? kind : "switch");
+        decide_ = atDecide;
+        phase_ = Phase::prepare;
+        frame_ = -1; // prepare, then tick() advances to 0 (swap) when ready
+        if (readyToSwap(atDecide))
+            goSwap_ = true;
+        else
+            delayed_ = true;
+    }
+
+    // Call once a frame after begin, with the live residual (body vs headset,
+    // plus this frame's shown step). Returns whether to log and/or inject.
+    Tick tick(const Residual& now) {
+        Tick t;
+        if (phase_ == Phase::idle)
+            return t;
+        if (phase_ == Phase::prepare) {
+            if (!goSwap_ && readyToSwap(now))
+                goSwap_ = true;
+            if (!goSwap_) {
+                delayed_ = true;
+                t.phase = Phase::prepare;
+                t.delayed = true;
+                t.residual = now;
+                t.log = true;
+                t.frame = -1;
+                const bool ok = readyToSwap(now) && passShown(now);
+                formatResidual(t.line, sizeof(t.line), dir_, kind_, Phase::prepare, -1, true, now, ok);
+                return t;
+            }
+            phase_ = Phase::swap;
+            frame_ = 0;
+        } else {
+            frame_++;
+            if (frame_ == 1)
+                phase_ = Phase::momentum;
+            else if (frame_ >= 2)
+                phase_ = Phase::release;
+        }
+        t.phase = phase_;
+        t.frame = frame_;
+        t.residual = now;
+        t.delayed = delayed_;
+        t.injectMomentum = (phase_ == Phase::momentum);
+        t.log = true;
+        const bool ok = (frame_ == 0 ? passSwap(now) : true) && passShown(now);
+        formatResidual(t.line, sizeof(t.line), dir_, kind_, phase_, frame_, delayed_, now, ok);
+        if (frame_ >= releaseFrames) {
+            t.released = true;
+            phase_ = Phase::idle;
+        }
+        return t;
+    }
+
+    bool active() const { return phase_ != Phase::idle; }
+    Phase phase() const { return phase_; }
+    Dir dir() const { return dir_; }
+    const char* kind() const { return kind_; }
+    bool delayed() const { return delayed_; }
+    const Residual& decide() const { return decide_; }
+
+  private:
+    Dir dir_ = Dir::animToVr;
+    char kind_[48]{"switch"};
+    Phase phase_ = Phase::idle;
+    int frame_ = -1;
+    bool goSwap_ = false, delayed_ = false;
+    Residual decide_{};
+};
+
+} // namespace spidy::unified_handoff

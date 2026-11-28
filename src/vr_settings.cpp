@@ -2363,6 +2363,15 @@ const std::array<Screen, categoryCount>& screens() {
 }
 const char* inactiveReason(Item item, const Values& v) {
     switch (item) {
+    case Item::handoffPlace:
+    case Item::handoffGlideSpeed:
+    case Item::handoffGlideLongest:
+    case Item::landingBlend:
+    case Item::airViewEase:
+    case Item::handoffAngle:
+        if (v.unifiedHandoff)
+            return "UNIFIED HANDOFF is on: this classic handoff row is idle (turn Unified off to use it).";
+        return nullptr;
     case Item::rearSnap:
         return v.movementMode != 0 ? "Set MOVEMENT MODE to HYBRID to use the rear snap." : nullptr;
     case Item::directionalFlips:
@@ -3383,6 +3392,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_handoff_speed_cm_s", nullptr, &Values::smoothViewHandoffSpeedCmS},
     {"smooth_view_cap_mm", nullptr, &Values::smoothViewCapMm},
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
+    {"unified_handoff", &Values::unifiedHandoff, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
     {"kick_lunge", &Values::kickLunge, nullptr},
@@ -3742,6 +3752,13 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // SMOOTH VIEW HANDOFF comes on once.
         v.smoothViewHandoff = true;
         // BETA3Q MIGRATION END
+    }
+    if (seen < 29) {
+        // Revision 29 (0.8.7-na-beta3s; the owner, Nov 28 t67u): UNIFIED HANDOFF comes on once (a new
+        // key); a 0 chosen after this revision stays. Off equals beta3r (the classic snap / place /
+        // glide / comfort-cap stack).
+        v.unifiedHandoff = true;
+        // BETA3S MIGRATION END
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

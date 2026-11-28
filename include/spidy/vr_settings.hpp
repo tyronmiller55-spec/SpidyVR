@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 28; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 29; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -433,6 +433,13 @@ struct Values {
     // (the offset is on the eyes drawn, not the heading). Off: the view as beta3p.
     bool smoothViewHandoff = true;
     int smoothViewHandoffMs = 300, smoothViewHandoffSpeedCmS = 150, smoothViewCapMm = 20, smoothViewCapCdeg = 100;
+    // UNIFIED HANDOFF (0.8.7-na-beta3s, settings revision 29; the owner, Nov 28 t67u;
+    // plan docs/plans/handoff-rework.md; unified_handoff.hpp): pre-pose the incoming body to the
+    // headset's position, heading and velocity, swap authority in one frame, inject momentum on
+    // the next, and release within a few frames. Never writes view yaw. On, the classic view-hiding
+    // stack (landing snap, place, glides, takeover blends, the comfort cap on a switch) is idle.
+    // Off equals beta3r. Default: on.
+    bool unifiedHandoff = true;
     // SMOOTHING (the tab's SMOOTHING; Off|Low|Medium|High|Max, default Off):
     // ease the view toward the headset's look. Translation stays current, so
     // leaning and travel do not trail. Not a Settings / Command field.
@@ -1616,7 +1623,7 @@ std::string tabOnlyText(const Values&);
 // key, or whose value is no whole number, is passed over.
 Values withTabOnly(Values, std::string_view text);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 28;
+inline constexpr int movementDefaultsRevision = 29;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a

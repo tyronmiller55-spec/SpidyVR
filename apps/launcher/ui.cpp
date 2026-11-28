@@ -1837,10 +1837,21 @@ void App::nativeAnimation(ImVec2 origin, ImVec2 size) {
                        tabChanged = true;
                    }
                });
+        option("Unified handoff",
+               "A switch to or from Native Animation pre-poses the incoming body to your headset's position, "
+               "heading and speed, then hands over in one frame and keeps that momentum. Your heading is never "
+               "moved. Off: the beta3r handoff (snap, glide and the comfort cap). Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.unifiedHandoff;
+                   if (toggle("##unifiedhandoff", &on)) {
+                       tabOnly_.unifiedHandoff = on;
+                       tabChanged = true;
+                   }
+               });
         option("Smooth view handoff",
-               "When the view changes hands (a landing, a jump, a switch to or from the animation), it glides over "
-               "about 0.3 s instead of jumping, and no more than 2 cm or 1 degree your head didn't make reaches your "
-               "eyes in a frame while it does. Your heading is never moved. Off: as beta3p. Default: on.",
+               "When Unified handoff is off: the view glides over about 0.3 s instead of jumping, and no more than "
+               "2 cm or 1 degree your head didn't make reaches your eyes in a frame while it does. Your heading is "
+               "never moved. Off: as beta3p. Default: on. Idle while Unified handoff is on.",
                S(42), [&] {
                    bool on = tabOnly_.smoothViewHandoff;
                    if (toggle("##smoothviewhandoff", &on)) {

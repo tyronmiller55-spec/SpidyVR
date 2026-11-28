@@ -38,6 +38,7 @@
 #include "spidy/level_head_lock.hpp"
 #include "spidy/body_follow.hpp"
 #include "spidy/view_step.hpp"
+#include "spidy/unified_handoff.hpp"
 #include "spidy/game_joints.hpp"
 #include "spidy/web_aim.hpp"
 #include "spidy/game_grab.hpp"
@@ -1779,6 +1780,10 @@ DWORD WINAPI run(void*) {
         int64_t viewStepSwitchNs = -1;
         const char* viewStepSwitchName = "none";
         float viewStepLastTurn = 0;
+        // UNIFIED HANDOFF (unified_handoff.hpp, revision 29): the prepare / swap / momentum /
+        // release machine, and a hold on tracked eyes until the incoming body is under the headset.
+        unified_handoff::Machine unifiedHandoff{};
+        bool unifiedHoldTracked = false;
         // FACING CHECK (facing_check.hpp): armed on each ownership event, a forced
         // hero turn waiting for the next frame's walk stick.
         facing_check::Check facingCheck{};
@@ -11555,7 +11560,12 @@ DWORD WINAPI run(void*) {
                                 // POSITION LOCK: one authority, the actor's feet. The tracking
                                 // origin goes over them (look yaw kept); the anim head's offset
                                 // is not baked into the VR stint. The eye blend covers the move.
-                                if (validTrackedPose(frame.head)) {
+                                // UNIFIED HANDOFF: keep the shown eyes 1:1 (adoptEyes) instead; the
+                                // lock-to-feet step is what the blend used to hide.
+                                if (values.unifiedHandoff && validTrackedPose(frame.head) && eyesOk) {
+                                    rig.adoptEyes(worldEyes, worldYaw, frame.head);
+                                    diag_log::write("unified handoff: G->T pre-pose, the shown eyes stay with the headset");
+                                } else if (validTrackedPose(frame.head)) {
                                     const Vec3 lockFeet{body[12], body[13], body[14]};
                                     if (finite(lockFeet)) {
                                         const float discarded = rig.lockToFeet(
@@ -11710,6 +11720,14 @@ DWORD WINAPI run(void*) {
                                 hybridBlend.fromEyes = worldEyes;
                                 hybridBlend.fromYaw = worldYaw;
                                 hybridBlend.fromValid = eyesOk;
+                                if (values.unifiedHandoff) {
+                                    hybridBlend.durNs = 0;
+                                    hybridBlend.angleNs = 0;
+                                    hybridBlend.placed = true;
+                                    hybridBlend.posFollowsEase = false;
+                                    unifiedHoldTracked = true;
+                                    diag_log::write("unified handoff: G->T swap, no view glide");
+                                }
                                 // Prefer anim-head orientation (game_fp) so the
                                 // blend settles pitch/roll out of Full head follow.
                                 Quat animOri = Quat::yaw(worldYaw);
@@ -11839,7 +11857,7 @@ DWORD WINAPI run(void*) {
                                         // LANDING VIEW SNAP (H1): within landing_view_snap_cm at once, the
                                         // rest over landing_view_snap_ms; off, the glide and place as in
                                         // beta2.
-                                        const bool snap = values.landingViewSnap;
+                                        const bool snap = values.landingViewSnap && !values.unifiedHandoff;
                                         const auto plan =
                                             snap ? hybrid_handoff::landingSnap(gap, values.landingViewSnapCm,
                                                                                values.landingViewSnapMs)
@@ -12017,6 +12035,13 @@ DWORD WINAPI run(void*) {
                                     }
                                     hybridBlend.fromAnchor = hybridShown.anchor;
                                     hybridBlend.fromValid = true;
+                                }
+                                if (values.unifiedHandoff) {
+                                    hybridBlend.durNs = 0;
+                                    hybridBlend.angleNs = 0;
+                                    hybridBlend.placed = true;
+                                    unifiedHoldTracked = true;
+                                    diag_log::write("unified handoff: T->G swap, the shown eyes stay with the headset");
                                 }
                                 hybridBlend.delayArmsClear = false;
                                 hybridBlend.delayModelYaw = true; // MODEL YAW after H
@@ -13239,7 +13264,8 @@ DWORD WINAPI run(void*) {
                     // like finishers (stereo_probe::resolveScene → game_fp::frame).
                     // animHeadMode is the user choice (Full may include air pitch/roll).
                     const bool headFollowEyes =
-                        animHeadFollowNow && animHeadMode != animated_moves::HeadFollow::off && !flatScreen;
+                        animHeadFollowNow && animHeadMode != animated_moves::HeadFollow::off && !flatScreen &&
+                        !unifiedHoldTracked;
                     const int64_t eyeBlendNow =
                         frame.predictedDisplayTime > 0
                             ? frame.predictedDisplayTime
@@ -14018,7 +14044,7 @@ DWORD WINAPI run(void*) {
                         const bool onHeadEyes = eyes.anchored == 2 || eyes.anchored == 4;
                         view_step::Frame vf;
                         vf.dt = frame.seconds;
-                        vf.ok = (values.viewJumpLog || values.smoothViewHandoff) && eyes.enabled == 1 && !flatScreen && !showtimeMachine.out() &&
+                        vf.ok = (values.viewJumpLog || values.smoothViewHandoff || values.unifiedHandoff) && eyes.enabled == 1 && !flatScreen && !showtimeMachine.out() &&
                                 (onHeadEyes ? haveAnimHead : eyes.anchored == 1 && motion.active);
                         if (vf.ok) {
                             vf.shown = animated_view::fromNative(onHeadEyes ? native_eyes::onHead(eyes.eyes[0].world, animHeadNow)
@@ -14044,7 +14070,28 @@ DWORD WINAPI run(void*) {
                         // a leftover offset is dropped. On the eyes drawn only: never the heading.
                         view_step::Smoother::Out so{};
                         bool smoothed = false;
-                        if (!values.smoothViewHandoff || !vf.ok || vf.playerCut) {
+                        bool unifiedHeld = false;
+                        // UNIFIED HANDOFF: no comfort cap or spring (off equals beta3r, which still uses them).
+                        // Mid-air anchor jumps are held to the eyes' existing path for this one frame, with no
+                        // leftover offset — not the beta3q cap that accumulated mid-swing.
+                        if (values.unifiedHandoff) {
+                            viewSmooth.reset();
+                            if (vs.measured && vs.anchorJump && !vf.playerCut && vs.metres < unified_handoff::teleportM &&
+                                vs.deg < unified_handoff::teleportDeg && vf.ok) {
+                                const Vec3 hold = unified_handoff::continuityShown(vf.shown.position, vs.pos);
+                                const Vec3 shift = hold - vf.shown.position;
+                                if (finite(shift) && length(shift) > 1e-4f) {
+                                    for (unsigned i = 0; i < 2; ++i) {
+                                        eyes.eyes[i].world[12] += shift.x;
+                                        eyes.eyes[i].world[13] += shift.y;
+                                        eyes.eyes[i].world[14] += shift.z;
+                                    }
+                                    unifiedHeld = true;
+                                    so.shownM = 0;
+                                    so.shownDeg = 0;
+                                }
+                            }
+                        } else if (!values.smoothViewHandoff || !vf.ok || vf.playerCut) {
                             viewSmooth.reset();
                         } else {
                             const view_step::Params sp = view_step::paramsOf(
@@ -14107,6 +14154,53 @@ DWORD WINAPI run(void*) {
                                              view_step::causeName(viewJumps.worstCause), viewJumps.capped,
                                              viewJumps.total);
                             viewJumps.clear();
+                        }
+                        // UNIFIED HANDOFF residual: one line on the swap and the next few frames (and while delayed).
+                        if (values.unifiedHandoff && !flatScreen && !showtimeMachine.out()) {
+                            Vec3 shownP = vf.ok ? vf.shown.position : Vec3{};
+                            if (unifiedHeld)
+                                shownP = shownP + (unified_handoff::continuityShown(vf.shown.position, vs.pos) - vf.shown.position);
+                            const float headYaw = vf.ok ? hybrid_handoff::lookYaw(
+                                                              vf.shown.orientation.rotate({0, 0, -1}))
+                                                        : 0.f;
+                            Vec3 bodyP = shownP;
+                            float bodyYaw = headYaw;
+                            Vec3 bodyV{}, headV{};
+                            if (motion.active) {
+                                bodyP = motion.anchor;
+                                bodyP.y = shownP.y;
+                                bodyYaw = hybrid_handoff::lookYaw(motion.headPose.orientation.rotate({0, 0, -1}));
+                                if (std::isfinite(motion.speed))
+                                    bodyV = motion.headPose.orientation.rotate({0, 0, -1}) * motion.speed;
+                            }
+                            Mat4 hm{};
+                            if (game_fp::frame(hm)) {
+                                const Vec3 hb{hm[12], hm[13], hm[14]};
+                                if (finite(hb) && hybridOwner.domain != hybrid_owner::Domain::vr)
+                                    bodyP = hb;
+                            }
+                            const float shownM = unifiedHeld ? 0.f : (smoothed || so.teleport ? so.shownM : vs.metres);
+                            const float shownD = unifiedHeld ? 0.f : (smoothed || so.teleport ? so.shownDeg : vs.deg);
+                            const auto rec = unified_handoff::residual(bodyP, bodyYaw, bodyV, shownP, headYaw, headV,
+                                                                       vs.measured ? shownM : 0.f,
+                                                                       vs.measured ? shownD : 0.f);
+                            if (hybridOwner.enterVr || hybridOwner.enterAnim) {
+                                const auto dir = hybridOwner.enterVr ? unified_handoff::Dir::animToVr
+                                                                     : unified_handoff::Dir::vrToAnim;
+                                unifiedHandoff.begin(dir, viewStepSwitchName, rec);
+                            }
+                            if (unifiedHandoff.active()) {
+                                const auto tick = unifiedHandoff.tick(rec);
+                                if (tick.log)
+                                    diag_log::write(tick.line);
+                                if (tick.released && unified_handoff::passSwap(rec) && unified_handoff::passShown(rec))
+                                    unifiedHoldTracked = false;
+                            } else if (unifiedHoldTracked && unified_handoff::passSwap(rec) && !rec.teleport) {
+                                unifiedHoldTracked = false;
+                            }
+                        } else if (!values.unifiedHandoff) {
+                            unifiedHandoff.reset();
+                            unifiedHoldTracked = false;
                         }
                         viewStepCause = 0;
                     }

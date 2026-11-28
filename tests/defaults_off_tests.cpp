@@ -5,7 +5,7 @@
 // revision 25 (beta3n) turns WALL RUN PUSH, WALL FLING ANY WAY, STICKY PALMS and
 // GRIP HOLDS THE HANDSTAND on once, and revision 26 (beta3o) WALL SLIDE POSE and
 // GRIP LOCKS THE WALL JUMP and ROPE GRIP, and revision 27 (beta3p) LEVEL KEEPS HIM WITH YOU and HEAD LEVEL
-// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW.
+// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW, and revision 29 (beta3s) UNIFIED HANDOFF.
 #include "spidy/vr_settings.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -27,7 +27,7 @@ void check(bool ok, const char* what) {
 }
 
 int main() {
-    check(movementDefaultsRevision == 28, "this tree is not at revision 28");
+    check(movementDefaultsRevision == 29, "this tree is not at revision 29");
     check(!Values{}.crimeRun && Values{}.crimeStartScore == 20000 && Values{}.crimeHud && Values{}.crimeRealCrimes,
           "Crime Run's defaults (off, 20,000, HUD, real crimes)");
     const std::string onlyRev = "movement_defaults=23\n";
@@ -68,7 +68,7 @@ int main() {
 
     const std::string text = tabOnlyText(Values{});
     check(text.find("crime_run=0\n") != std::string::npos, "the defaults' text did not carry crime_run=0");
-    check(text.find("movement_defaults=28\n") != std::string::npos, "the defaults' text did not carry movement_defaults=28");
+    check(text.find("movement_defaults=29\n") != std::string::npos, "the defaults' text did not carry movement_defaults=29");
 
     // Revision 25 (beta3n): the walls' feel comes on once; a 0 chosen after it stays; off is beta3m's wall.
     const std::string rev24 = "movement_defaults=24\nwall_run_push=0\nwall_fling_any_way=0\nsticky_palms=0\nhandstand_grip_hold=0\n";
@@ -118,6 +118,13 @@ int main() {
     const std::string kept28 = "movement_defaults=28\nbody_follows_view=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept28), kept28).bodyFollowsView,
           "a 0 chosen after revision 28 was overwritten");
+    check(Values{}.unifiedHandoff, "UNIFIED HANDOFF's default (on)");
+    const std::string rev28 = "movement_defaults=28\nunified_handoff=0\n";
+    check(withMovementDefaults(withTabOnly({}, rev28), rev28).unifiedHandoff,
+          "revision 29 did not turn UNIFIED HANDOFF on once");
+    const std::string kept29 = "movement_defaults=29\nunified_handoff=0\n";
+    check(!withMovementDefaults(withTabOnly({}, kept29), kept29).unifiedHandoff,
+          "a 0 chosen after revision 29 was overwritten");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;
