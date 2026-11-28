@@ -874,7 +874,7 @@ wiped). The delay was the unmeasured headset speed (0) against a 15 m/s swing, a
 released, so the animation body sat at the actor while the view stayed on the headset.
 
 This build, no new setting, revision still **29**. Off still equals beta3r. The heading is never
-written. Package: `Spidy-0.8.7-na-beta3t-win64-<commit>.zip`.
+written. Package: `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip` (CI [46199177979](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46199177979), SHA-256 `54cba1c59f20c9ec30c866b634a3125fc3d7b3008531aefbdd422724146d6c4b`).
 
 1. The switch runs at once (the owner already flipped). Residual lines still say pass or miss.
 2. Speed is not a swap gate unless both velocities were measured.
