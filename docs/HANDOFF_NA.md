@@ -1,46 +1,79 @@
 # SpidyVR Native Animation handoff (as of 2026-11-28, Pacific time)
 
-Written the morning of Friday, November 27, 2026 (America/Los_Angeles), so a fresh assistant can resume this work
-cold, with no prior history: the previous assistant ran out of capacity (the owner, t159u). Section 0 is the whole
-current state; sections 1-10 are the detailed reference and history (some of it, like the beta3l crash plan, is
+Written the afternoon of Saturday, November 28, 2026 (America/Los_Angeles), so a fresh assistant — a copy of the
+previous one, with no chat memory — can resume this work cold (the owner, t164u). Section 0 is the whole current
+state. Sections 1-10 are the detailed reference and earlier history (some of it, like the beta3l crash plan, is
 resolved and kept for history). Also read [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
 [CRIME_RUN.md](CRIME_RUN.md), [HANDOFF_CRIME_RUN.md](HANDOFF_CRIME_RUN.md), [REFERENCE.md](REFERENCE.md),
-[VALIDATION.md](VALIDATION.md), [CHANGELOG.md](CHANGELOG.md), [NA_HELP.md](NA_HELP.md) and [AGENTS.md](../AGENTS.md).
+[VALIDATION.md](VALIDATION.md), [CHANGELOG.md](CHANGELOG.md), [NA_HELP.md](NA_HELP.md), [AGENTS.md](../AGENTS.md),
+and the committed plans in [plans/](plans/).
+
+**Box files can vanish.** A box replacement loses `/workspace/plans/` and `/workspace/drive-*`. Anything needed to
+continue this work lives in this file and in `docs/plans/`. The box copy of this handoff is
+`/workspace/plans/HANDOFF-1128.md` when the box is still this one.
 
 ---
 
 ## 0. Start here (Nov 28)
 
 **Where things stand.** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
-**0.8.7-na-beta3r** (the cap fix; docs tip on this commit), built as a test zip for the owner; it is **not**
-CURRENT. CURRENT (what testers get) is **beta3p**. beta3q's comfort cap broke the head/body connection (t161u; see
-`/workspace/plans/beta3q-regression-1127.md`); the owner chose Option A (t162s1012). The Nov 25-26 Link 1.210
-stack-overflow crash was fixed in beta3m (the owner: "No MDMP, game ran fine").
+**0.8.7-na-beta3r** (docs tip `8d09dce`; this handoff is one docs commit later). It is a test zip for the owner,
+**not** CURRENT. CURRENT (what testers get) is **beta3p**. The owner (t164u) is **now testing beta3r** after a
+beta3q regression that put his head off the body; he was told to turn `smooth_view_handoff=1` so the cap fix is
+actually on (the restore ini had it off). Wait for his headset report before changing play-feel again. The Nov
+25-26 Link 1.210 stack-overflow crash was fixed in beta3m (the owner: "No MDMP, game ran fine").
 
-### 0.1 Builds (all CI runs `publish=false`, Release workflow on `feat/087-next`)
+### 0.1 Repo, branch, how to build, CI, and zips
+
+- **Work repo / fork (push here only):** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR).
+  Branch **`feat/087-next`**. On the box the checkout is `/workspace/SpidyVR` and `origin` is this fork.
+- **Release repo (CURRENT only, and only when the owner asks):**
+  [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation).
+- **Do not push** to `IlyaMez/SpidyVR` or add/push `tyronmiller55-spec/SpidyVR-builds`. Leave fork PRs **#1** and
+  **#2** alone. Never force-push, never rewrite a branch, never edit workflow files.
+- **Local tests:** `/workspace/spidy-linux-tests` (`cmake --build . -j16`, then run each `spidy_*tests`). DXGI/MSVC
+  stubs are already set up. As of beta3r: 54 test programs, `body_follow` 46 checks, `view_step` 48 checks.
+  `src/game_xr.cpp` only builds on Windows CI.
+- **CI (always `publish=false`):** `gh` is signed in as `tyronmiller55-spec`.
+  ```
+  gh workflow run release.yml -R tyronmiller55-spec/SpidyVR --ref feat/087-next -f publish=false
+  gh run list -R tyronmiller55-spec/SpidyVR -L 1
+  gh run watch <id> -R tyronmiller55-spec/SpidyVR --exit-status
+  ```
+  The artifact is named `Spidy-0.8.7-win64.zip`. `gh run download <id>` unpacks it to a folder
+  `Spidy-0.8.7-player-torso-<sha7>/` (often nested under `Spidy-0.8.7-win64.zip/`). There is no `zip` binary on the
+  box; re-zip with Python (`zipfile.ZIP_DEFLATED`, compresslevel 9) walking that player-torso folder, and save as
+  `/workspace/animated-hybrid-build/Spidy-0.8.7-na-beta3X-win64-<sha7>.zip`. Confirm 89 files and `testzip()` is
+  None, then SHA-256. Zips go to the owner as **chat attachments**. He installs to a folder named after the sha7:
+  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3r`) before blaming a build.
+- **Commit identity:** `Spidy contributor <contributor@example.invalid>` for both author and committer.
+- **Time:** the user is in America/Los_Angeles (Pacific, UTC-8 in November). CI timestamps ending in Z are UTC;
+  subtract 8 hours.
+
+### 0.2 Builds (all CI runs `publish=false`, Release workflow on `feat/087-next`)
 
 | Build | Commits (feature..docs) | CI run | Zip (box: `/workspace/animated-hybrid-build/`) | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
 | beta3o | `46d3589` wall slide pose, `29996b0` grip jump lock, `bb9796e` line in the fist, `193ea31` rope grip, docs `7a68938` | [45887550836](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45887550836) (success) | `Spidy-0.8.7-na-beta3o-win64-7a68938.zip` | 18,638,875 | `f6c6cdeb5e9c9f6d3e0b528317e9539722b19bdb1348eec32c49a3a761a5b8ae` |
 | beta3p (CURRENT) | `2a8dd95` smoothing clock fix, `186038c` Level keeps him with you, `bbbac4e` HEAD LEVEL default, docs `b426479` | [45896082078](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45896082078) (success) | `Spidy-0.8.7-na-beta3p-win64-b426479.zip` | 18,640,598 | `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f` |
-| beta3q | `73ec6d1` Body follows view, `5b6c662` View jump log, `1c0344c` Smooth view handoff, docs `a4bc15c` | [46010957792](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46010957792) (success, 54/54 ctest, Nov 27 5:53-5:56 AM PST); also 46008825506 (`73ec6d1`) and 46009995352 (`5b6c662`), both success | `Spidy-0.8.7-na-beta3q-win64-a4bc15c.zip` | 18,596,138 | `d17439a93d1f386db8f2867c3fadc2cd40e2e40dccbffad83013825a8b67ed80` |
-| beta3r | `1787c0a` Smooth view handoff cap only on a real landing switch, docs (this commit) | CI `publish=false` on this tip; zip `Spidy-0.8.7-na-beta3r-win64-<docs-sha>.zip` | (after the run) |  |  |
+| beta3q | `73ec6d1` Body follows view, `5b6c662` View jump log, `1c0344c` Smooth view handoff, docs `a4bc15c` (later handoff docs `f52027c`) | [46010957792](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46010957792) (success, 54/54, Nov 27 5:53-5:56 AM PST); also 46008825506 (`73ec6d1`) and 46009995352 (`5b6c662`), both success | `Spidy-0.8.7-na-beta3q-win64-a4bc15c.zip` | 18,596,138 | `d17439a93d1f386db8f2867c3fadc2cd40e2e40dccbffad83013825a8b67ed80` |
+| beta3r | `1787c0a` cap only on a real landing switch, docs `8d09dce` | [46125462282](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46125462282) (success, 54/54, Nov 28 12:21-12:27 AM PST) | `Spidy-0.8.7-na-beta3r-win64-8d09dce.zip` | 18,600,019 | `876a18b014bb381d42a14b7218fee535b5b911201ccfe39a6478b2fbaccee2ec` |
 
-The CI artifact is `Spidy-0.8.7-win64.zip`; `gh run download` unpacks it to a folder
-`Spidy-0.8.7-player-torso-<sha7>/`, which is re-zipped as the named zip above (89 files). Zips go to the owner as chat
-attachments. The owner installs to a folder named after the sha7: always confirm the folder sha7 and the console's
-version label (`0.8.7-na-beta3r`) before blaming a build for anything.
-
-### 0.2 CURRENT release state
+### 0.3 CURRENT release state
 
 [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation):
 CURRENT is **0.8.7-na-beta3p** (`b426479`), merged by [PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)
-(merge `402506c`), tag **`CURRENT-NativeAnimationv0.8.7-beta3p`**, release asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip`
-(SHA-256 above). beta2 is retitled OLD and pre-release. Update CURRENT only when the owner asks (the recipe is in
-section 1). Discord posts for beta3p were drafted in `/workspace/plans/discord-beta3p-posts.md`; the owner posts
-them himself.
+(merge `402506c`), tag **`CURRENT-NativeAnimationv0.8.7-beta3p`**,
+[release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p),
+asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 above). beta2 is retitled OLD and pre-release. How it was
+done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus
+`.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on
+the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo
+description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p (beta3q, beta3r)
+are test zips sent as chat attachments. Draft Discord posts for beta3p:
+[plans/discord-beta3p-posts.md](plans/discord-beta3p-posts.md); the owner posts them himself.
 
-### 0.3 Standing rules (all of them; break none without the owner's explicit words)
+### 0.4 Standing rules (all of them; break none without the owner's explicit words)
 
 - **Owner sign-off (t141u):** no feature, visual, overlay, setting or behavior he did not explicitly ask for.
   Propose, then build only what he picks. Ask before any play-feel change.
@@ -62,21 +95,89 @@ them himself.
 - **Tell the owner not to press the launcher's Update button**: it installs official 0.8.8 over NA.
 - Do not start until the owner asks: R2 enemy limb zones, trigger-squeeze cancel, tumble-roll, any IlyaMez PR.
 
-### 0.4 beta3q: what's in it, its settings, and what to ask the owner to test
+### 0.5 The beta3q regression, the restore ini, and beta3r (what just happened)
 
-Built from the owner's answer t158s981 ("Build body follows view, Build smooth view handoff with comfort cap, Add
-the view jump log"), plans `/workspace/plans/never-behind-body-1127.md` (Option B) and
-`/workspace/plans/handoff-blend-1127.md` (O1 + O4). Revision 28 turns each switch on once; with all three off it
-plays as beta3p. Details and the checklist: [NA_BETA3.md](NA_BETA3.md#beta3q-body-follows-view-smooth-view-handoff-the-view-jump-log).
+On Nov 27 the owner tested beta3q (`a4bc15c`) and reported (t161u) that his head took too long to reseat, moved too
+slowly to follow the body, and was off the body about half the time; nothing he set could fix it. He asked for his
+settings back to last beta (beta3p).
 
-| `spidy_vr.ini` key | Default | Range | Launcher row (Native Animation) |
+**Logs** (still worth keeping): Drive folder **Dev - SpidyVR**
+(`1u9SaL0KgE734pYvyMiDgXppe-kpfsaqw`), not Dev3. The usual listing URL in older notes
+(`1nSJCrB69eluLQ5opnSrFoiua5KSBwWkp`) is a parent "Dev" folder of other work; look in **Dev - SpidyVR**. Downloaded
+to `/workspace/drive-1127b` (may vanish with the box). Four sessions, all `0.8.7-na-beta3q` `a4bc15c` from
+`C:\Games\Spidy-0.8.7-player-torso-a4bc15c`, 27 Nov 2026 Pacific: 17:54 short launch, 17:55 no headset, 17:56 first
+play (~70 s), **17:59 the 687 s test** (`game-vr-20261127-175936-diag.log`). No `spidy_vr.ini`, start log, or
+OVRServer files were uploaded.
+
+**Cause:** Smooth view handoff's comfort cap (2 cm and 1° per frame, commit `1c0344c`) treated a 0.4 m rig/anchor
+step (`anchorCut`) and a head-seat reseat (`seat`) as a handoff, so it also capped swings, zips, SpidyVR's air and
+reseats (which already have their own 165 ms glide). What it held back piled up as an offset (up to 2 m). In the
+17:59 session: 2,451 frames over 2 cm/1°; 986 detail lines said "the comfort cap held it"; 298 of those were more
+than 0.6 s after the last switch, almost all "anchor jump", 259 in SpidyVR's air. Head-seat pull reports averaged
+0.49 m off the neck over 10 s, worst 1.51 m. Full write-up: [plans/beta3q-regression-1127.md](plans/beta3q-regression-1127.md).
+
+**Why his sliders did nothing:** he changed settings **142 times** (old Camera / Handoff / Head-seat rows) and they
+applied live. He never changed `smooth_view_handoff` or its ini-only tunables (they stayed 1 / 300 / 150 / 20 mm /
+1°). Body follows view did not move the view. The jump log only recorded this.
+
+**Restore ini:** [plans/spidy_vr-beta3p-restore.ini](plans/spidy_vr-beta3p-restore.ini) (also
+`/workspace/plans/spidy_vr-beta3p-restore.ini` on this box). It is his tab-only settings from the **start** of the
+17:56 and 17:59 sessions (identical), before those 142 tweaks, with the three new switches **off** so beta3q/r plays
+as beta3p: `body_follows_view=0`, `smooth_view_handoff=0`, `view_jump_log=0`, and `movement_defaults=28` (required,
+or the next launch turns the switches back on). `animated_head=2` (FULL) is what both evening launches already had;
+beta3p's shipped default is LEVEL.
+
+**Path:** `%APPDATA%\Spidy\spidy_vr.ini`, which is Roaming and hidden by default:
+`C:\Users\<you>\AppData\Roaming\Spidy\spidy_vr.ini` (`tabOnlyPath` in `src/game_xr.cpp`,
+`apps/launcher/system.cpp`). In Explorer, paste `%APPDATA%\Spidy` into the address bar. If Windows says the folder
+does not exist, the launcher has not saved on that Windows account yet: create a `Spidy` folder there and drop the
+file in. Quit the game and the launcher first. Back up the existing ini. This is **not** in the game folder; never
+edit the game folder. Do not press the launcher's Update button.
+
+**The fix (beta3r, `1787c0a`, docs `8d09dce`):** the owner's widget t162s1012, "Fix it: cap only real landing
+switches" (Option A). `view_step::capWindowBits` / `capWindow` include only a real handoff (owner switch, source
+change, landing snap or place, blend or its end, latch, guard, or the first 0.6 s after a switch) — not `anchorCut`
+or `seat`. Outside that window the view is left as it is and any leftover offset is dropped. The spring is
+unchanged. No new setting, no revision bump (still 28). Off still equals beta3p. Checklist:
+[NA_BETA3.md](NA_BETA3.md#beta3r-smooth-view-handoff-the-cap-only-on-a-real-landing-switch).
+
+**He is now testing beta3r with `smooth_view_handoff=1`** (t164u: "I'll give this a whirl"). He was told to flip
+that one line in the restore ini (or the launcher row) and to keep `movement_defaults=28`. The other two beta3q
+switches stay off unless he turns them on. `view_jump_log=1` helps confirm mid-air jumps are no longer "held by the
+comfort cap." He was warned that when a switch ends, a leftover gap closes in one frame (should be a few
+centimetres).
+
+### 0.6 What to ask the owner after the beta3r test
+
+Do not build a follow-up until he answers and signs off.
+
+1. **Head on the body.** During swings, zips, wall runs and reseats, does the view stay on his neck? No more half-
+   metre lag?
+2. **Reseat.** Does the head sit back on the neck in its usual short glide (~165 ms), not a crawl?
+3. **A pop after landing.** When a landing or jump switch ends, is there a small one-frame snap? (Known risk of
+   dropping leftover offset.)
+4. **Landings and jumps.** Does the handoff still glide, with no one-frame hop at the start of the switch?
+5. **Body follows view.** Only if he turned that switch on: does he still never look behind the body on the ground,
+   and does the left stick win?
+6. **Jump log.** If `view_jump_log=1`, mid-swing / mid-zip `view jump:` lines should not say "the comfort cap held
+   it" unless a real handoff is under way. Ask him to send the session logs to Drive (**Dev - SpidyVR**).
+7. **Headset drops.** If Link drops again, ask for the game-vr logs **and** Oculus OVRServer logs
+   (`%LOCALAPPDATA%\Oculus\OVRServer_P*.txt`, `OVRServerMgr*.txt` around each drop, plus the clock times).
+
+### 0.7 beta3q settings (still in the build; revision 28)
+
+Built from t158s981, plans [never-behind-body-1127.md](plans/never-behind-body-1127.md) (Option B) and
+[handoff-blend-1127.md](plans/handoff-blend-1127.md) (O1 + O4). With all three switches off it plays as beta3p.
+Defaults below are the *shipped* defaults (revision 28 turns each on once). The owner's restore ini has them off.
+
+| `spidy_vr.ini` key | Shipped default | Range | Launcher row (Native Animation) |
 | --- | --- | --- | --- |
 | `body_follows_view` | 1 | 0/1 | Body follows view |
 | `body_follow_fights` | 0 | 0/1 | Body follows in fights |
 | `body_follow_soft_deg` | 60 | 20 to the hard line | ini only |
 | `body_follow_soft_ms` | 400 | 0-3000 | ini only |
 | `body_follow_hard_deg` | 100 | 60-170 | ini only |
-| `smooth_view_handoff` | 1 | 0/1 | Smooth view handoff |
+| `smooth_view_handoff` | 1 (owner's test ini should be 1; restore file is 0) | 0/1 | Smooth view handoff |
 | `smooth_view_handoff_ms` | 300 | 100-1000 | ini only |
 | `smooth_view_handoff_speed_cm_s` | 150 | 20-1000 | ini only |
 | `smooth_view_cap_mm` | 20 | 5-200 | ini only |
@@ -85,71 +186,53 @@ plays as beta3p. Details and the checklist: [NA_BETA3.md](NA_BETA3.md#beta3q-bod
 
 Fixed (not settings): re-arm under 80 degrees, done under 12, drawn-body catch at 90 (eased 0.25 s); the cap's
 handoff window is 0.6 s after a switch; a teleport over 3 m / 90 degrees passes through; the offset is held to
-2 m / 60 degrees.
+2 m / 60 degrees. After beta3r the cap does not apply to an anchor jump or a reseat, and a leftover offset is
+dropped outside a real handoff.
 
-Code map: `include/spidy/body_follow.hpp` (Follow, Catch, merged; test `tests/body_follow_tests.cpp`, 46 checks),
-`include/spidy/view_step.hpp` (Measure, Smoother, JumpLog, appliedNative, offHead; test `tests/view_step_tests.cpp`,
-42 checks). In `src/game_xr.cpp`: the Follow sits in the TURN-IN-PLACE block (it forces `view_yaw_lock::TurnInPlace`'s
-walk-stick turn; no facing write), the Catch in the landing-body block (`native_body::setYieldTilt`, pose only, not
-while the air spin owns it), and the measure + smoother + log just before "Slice C" (`hybridShown`), on the XR
-thread. Cause bits are set at the landing view snap / handoff place, blend end, latch, reseat and view guard.
+Code map: `include/spidy/body_follow.hpp` (Follow, Catch, merged; test 46 checks), `include/spidy/view_step.hpp`
+(Measure, Smoother, JumpLog, `capWindowBits` / `capWindow`, appliedNative, offHead; test 48 checks). In
+`src/game_xr.cpp`: the Follow sits in the TURN-IN-PLACE block (it forces `view_yaw_lock::TurnInPlace`'s walk-stick
+turn; no facing write), the Catch in the landing-body block (`native_body::setYieldTilt`, pose only, not while the
+air spin owns it), and the measure + smoother + log just before "Slice C" (`hybridShown`), on the XR thread.
 
-**Ask the owner to test** (the NA_BETA3 beta3q checklist): never seeing his back on the ground (soft 60 degrees /
-0.4 s and hard 100 degrees turns), the left stick winning, the drawn torso turning during locked moves, dodges and
-zips; nothing on walls, in Showtime or the air; landings and jumps gliding with no one-frame hop; flips, tumbles,
-zips and wall runs unchanged; each switch off plays as beta3p; and **send a log** of landings, jumps and a fight
-(`view jump:` and `body follow:` lines).
+### 0.8 Open items (none started unless noted; each needs the owner's ask)
 
-**Known risks:** the Follow can't turn him while the game blocks the turn (it waits and logs why; the drawn body
-covers it); the comfort cap slows a handoff's view by design (a long blend could feel floaty: raise
-`smooth_view_cap_mm` / `_cdeg` or lower `smooth_view_handoff_ms`); the measure's anchor for tracked eyes is the
-rig, so a fast SpidyVR rig move outside a handoff is measured but never capped. None of this is headset-verified.
-
-### 0.4b beta3r: the cap fix (Nov 28)
-
-The owner's t162s1012: cap only real landing switches. `view_step::capWindowBits` / `capWindow` no longer include
-`anchorCut` or `seat`. Outside a real handoff the smoother drops any leftover offset. No new setting, no revision
-bump (still 28). The restore ini at `/workspace/plans/spidy_vr-beta3p-restore.ini` has `smooth_view_handoff=0`; to
-test the fix, change that line to `smooth_view_handoff=1` (or turn on the launcher row) and keep
-`movement_defaults=28`. Do not turn the other two beta3q switches back on unless he asks. Details:
-[NA_BETA3.md](NA_BETA3.md#beta3r-smooth-view-handoff-the-cap-only-on-a-real-landing-switch).
-
-### 0.5 Open items (none started unless noted; each needs the owner's ask)
-
-1. **Headset disconnects:** waiting on the owner's **beta3p game-vr logs** and **Oculus OVRServer logs**
-   (`%LOCALAPPDATA%\Oculus\OVRServer_P*.txt`, `OVRServerMgr*.txt` around each drop, plus the drop times). beta3m's
-   session showed the runtime's own stop sequence (FOCUSED->VISIBLE->SYNCHRONIZED->STOPPING, no LOSS_PENDING): most
-   likely Link/USB/runtime. See `/workspace/plans/handoff-blend-1127.md` section 4.
-2. **Kicks:** built and on, almost no hit proof (beta3f 0/26, beta3g 0/8, Nov 18 one hit). The owner said he would do
-   a **kicks test on real thugs** next. Then proposals **S3** (ground stance), **S4** (wider cone for enemies
-   behind), **S5** (animation pass 2) - all held until that test.
-3. **Jump grunt:** wire the game sound `dab33491` as the jump grunt once movement is final (and turn the default
+1. **beta3r headset report** (now): the questions in 0.6. Do not change the cap again until he answers.
+2. **Headset disconnects:** still waiting on **Oculus OVRServer logs** around each drop (and game-vr logs if a
+   drop happens on beta3r). beta3m showed the runtime's own stop sequence (FOCUSED->VISIBLE->SYNCHRONIZED->STOPPING,
+   no LOSS_PENDING): most likely Link/USB/runtime. See [plans/handoff-blend-1127.md](plans/handoff-blend-1127.md)
+   section 4. He was asked for beta3p logs earlier; the Nov 27 drop was the beta3q regression session, not a
+   disconnect package.
+3. **Kicks:** built and on, almost no hit proof (beta3f 0/26, beta3g 0/8, Nov 18 one hit). The owner said he would
+   do a **kicks test on real thugs** next. Then proposals **S3** (ground stance), **S4** (wider cone for enemies
+   behind), **S5** (animation pass 2) — all held until that test.
+4. **Jump grunt:** wire the game sound `dab33491` as the jump grunt once movement is final (and turn the default
    sound trace off).
-4. **SMPG-2, memory and 0.8.8 smoothness:** `/workspace/plans/smoothness-memory-1126-findings.md`. Waiting on the
-   0.8.8 session's `game-vr-20261126-094136.json` / `-summary.json` and a 3-5 min beta3m+ session on the same swing
-   route; low free RAM (10-12 of 15.5 GB in use before launch) affects both builds.
-5. **Wall slide pose** (beta3o, `wall_slide_pose`): an approximation of the owner's picture; awaiting his headset
+5. **SMPG-2, memory and 0.8.8 smoothness:** [plans/smoothness-memory-1126-findings.md](plans/smoothness-memory-1126-findings.md).
+   Waiting on the 0.8.8 session's `game-vr-20261126-094136.json` / `-summary.json` and a 3-5 min session on the same
+   swing route; low free RAM (10-12 of 15.5 GB in use before launch) affects both builds.
+6. **Wall slide pose** (beta3o, `wall_slide_pose`): an approximation of the owner's picture; awaiting his headset
    verdict to tune the one pose table.
-6. **Handstand point jump:** open owner request; check `docs/HANDSTAND.md` and `docs/POINT_JUMP.md` and ask the owner
-   what he wants before building.
-7. **Wrist option C** (the wrist and elbow along the rope, from `/workspace/plans/web-in-hand-1126.md`): held by the
-   owner; A and B shipped in beta3o.
-8. **Audio clips:** 11 owner-made ElevenLabs jump sounds; waiting on him to trim, tag and say where each goes, then a
-   bundled-playback build with its own toggle and a revision.
-9. **Crime Run:** never played in a headset; checklist in `docs/CRIME_RUN.md`. Ships OFF.
-10. **On hold until the owner asks:** R2 enemy limb zones; any IlyaMez PR (leg-control `6028730`, point-jump
+7. **Handstand point jump:** an open owner request with no build brief on file. Read `docs/HANDSTAND.md` and
+   `docs/POINT_JUMP.md` and **ask him what he wants** before building anything.
+8. **Wrist option C** (the wrist and elbow along the rope, from [plans/web-in-hand-1126.md](plans/web-in-hand-1126.md)):
+   held by the owner; A and B shipped in beta3o.
+9. **Audio clips:** 11 owner-made ElevenLabs jump sounds; waiting on him to trim, tag and say where each goes, then
+   a bundled-playback build with its own toggle and a revision.
+10. **Crime Run:** never played in a headset; checklist in `docs/CRIME_RUN.md`. Ships OFF.
+11. **On hold until the owner asks:** R2 enemy limb zones; any IlyaMez PR (leg-control `6028730`, point-jump
     `6d752df` waited on Ilya's yes on Discord); trigger-squeeze cancel; tumble-roll.
-11. Not built from the beta3p plan: Option B (dodge tilt) and C (animated-rotation reprojection).
+12. Not built from the beta3p plan: Option B (dodge tilt) and C (animated-rotation reprojection).
 
-### 0.6 Box and tools
+### 0.9 Box paths (may vanish) and in-repo copies
 
-- Repo checkout: `/workspace/SpidyVR` (remote `origin` here is the fork). Local Linux test build:
-  `/workspace/spidy-linux-tests` (`cmake --build . -j16`, then run each `spidy_*tests`; DXGI/MSVC stubs are already
-  set up). `game_xr.cpp` only builds on Windows CI.
-- CI: `gh workflow run release.yml -R tyronmiller55-spec/SpidyVR --ref feat/087-next -f publish=false`, then
-  `gh run download <id>`. `gh` is signed in as `tyronmiller55-spec`.
-- Plans and findings: `/workspace/plans/`. This handoff's box copy: `/workspace/plans/HANDOFF-1127.md`.
-- Box clock is Pacific; CI times are UTC (subtract 8 hours).
+- Repo: `/workspace/SpidyVR`. Linux tests: `/workspace/spidy-linux-tests`. Zips:
+  `/workspace/animated-hybrid-build/`.
+- Drive downloads of the Nov 27 sessions: `/workspace/drive-1127b`. Older logs: `/workspace/drive-1127a` and
+  `drive-1126*`.
+- Working plans on the box: `/workspace/plans/`. **In-repo copies (trust these if the box is empty):**
+  [docs/plans/](plans/).
+- This handoff: `docs/HANDOFF_NA.md` on `feat/087-next`; box mirror `/workspace/plans/HANDOFF-1128.md`.
 
 ---
 
@@ -157,7 +240,7 @@ test the fix, change that line to `smooth_view_handoff=1` (or turn on the launch
 
 - **What:** the Native Animation (NA) line of SpidyVR (GPL-3.0), Ilya Mezerowsky's fan VR mod for Marvel's Spider-Man Remastered (PC). Insomniac's own animations drive the body on the ground; SpidyVR owns the air. Keep the Spidy launcher's identity and the credits to Ilya and upstream contributors.
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
-- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; beta3q docs `a4bc15c`).
+- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3r, docs `8d09dce`).
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
 - **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.7-na-beta3p** at **`b4264797406743020969c19bdc7ddb42f2e2b475`** (`b426479`, Nov 26; the owner, t153u: "Ok, this is fine. Let's update the CURRENT beta on git with this version"). Tag `CURRENT-NativeAnimationv0.8.7-beta3p` on main's merge `402506c` ([PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p), asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f`, 18,640,598 bytes, verified by download). beta2 (`1418992`, tag `CURRENT-NativeAnimationv0.8.7-beta2`) is retitled OLD and marked pre-release. How it was done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p are test zips sent as chat attachments.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.
@@ -428,14 +511,17 @@ Public search did not turn up a matching Meta 1.210 / OpenXR / D3D12 / NVIDIA st
 
 ## 9. Ranked next steps
 
-**Status, Nov 28:** beta3r is the owner's t162s1012 fix: the smooth view handoff cap holds only a real landing
+**Status, Nov 28 (afternoon):** this handoff. The owner (t164u) is testing beta3r with `smooth_view_handoff=1`. Wait
+for his report (section 0.6) before any further play-feel change.
+
+**Status, Nov 28 (early morning):** beta3r is the owner's t162s1012 fix: the smooth view handoff cap holds only a real landing
 switch, never a swing, zip, reseat or SpidyVR's air (test zip, CI publish=false). No new setting.
 
 **Status, Nov 27:** beta3q builds the owner's t158s981 answer: body follows view, smooth view handoff with the
 comfort cap, and the view jump log, as a test zip (CI publish=false).
 
 **Status, Nov 26 (evening):** beta3p builds the owner's t151u answer: Option A of
-`plans/level-head-cohesion-1126.md` (Level keeps him with you), HEAD LEVEL as the default and the smoothing clock
+[plans/level-head-cohesion-1126.md](plans/level-head-cohesion-1126.md) (Level keeps him with you), HEAD LEVEL as the default and the smoothing clock
 fix, as a test zip (CI publish=false). Options B (dodge tilt) and C (animated-rotation reprojection) are not built.
 
 **Status, Nov 26 (later):** beta3o adds the owner's t147u-t149u (above): the wall slide pose, the grip jump lock,
@@ -480,9 +566,9 @@ The owner uploads logs here. Listing/download may need the Drive tools; some fol
 
 | Folder | Id | What |
 | --- | --- | --- |
-| Owner log drop (handoff listing URL) | `1nSJCrB69eluLQ5opnSrFoiua5KSBwWkp` | Usual `game-vr-<date>-<time>-{diag,game,console}.log` and summaries |
-| Dev2 | `1u9SaL0KgE734pYvyMiDgXppe-kpfsaqw` | Nov 23–24 beta3g webs/kicks (not Crime Run). Healthy 71–72 fps, mod time << 0.1 ms/frame |
-| Dev3 | `1mbsV8vQkAPf2R80pZolysPyB1MJXvmLA` | Nov 25 morning crash logs and dumps (beta3i / Crime Run port). Afternoon sessions were often attached in chat instead |
+| **Dev - SpidyVR** (use this) | `1u9SaL0KgE734pYvyMiDgXppe-kpfsaqw` | Current log drop. Nov 27 beta3q sessions (`game-vr-20261127-175936` and earlier that evening) landed here. Also older Dev2-era logs. Search by folder id, not the name "Dev". |
+| Dev3 | `1mbsV8vQkAPf2R80pZolysPyB1MJXvmLA` | Nov 25 morning crash logs and dumps (beta3i / Crime Run port). The Nov 26 100519 beta3m session was here (`/workspace/drive-1127a`). |
+| "Dev" (parent, mixed) | `1nSJCrB69eluLQ5opnSrFoiua5KSBwWkp` | Older handoff listing URL. As of Nov 27 this folder also holds unrelated art (DOTH etc.), not the latest SpidyVR logs. Do not assume new `game-vr-` files are here. |
 
 Attachments on this box sometimes appear late; `Path.exists()` on the exact hash path can succeed before `iterdir()` lists them. Copy into `/workspace` and parse. Chat dumps: `/home/box/agent-data/agents/<agent-id>/attachments/`.
 
@@ -491,4 +577,4 @@ Attachments on this box sometimes appear late; `Path.exists()` on the exact hash
 - Confirm every headset test's **folder sha7 and version label** before attributing a crash to a build. The 2:41–2:43 PM "How about now?" batch was still beta3k `990d384`.
 - Do not push to `origin` (IlyaMez). Do not force-push. Do not touch CURRENT. Do not edit workflows.
 - Discord: draft only.
-- This document's box copy is `/workspace/plans/HANDOFF-1127.md` (older: `/workspace/SPIDYVR_NA_HANDOFF.md`). The in-repo copy is `docs/HANDOFF_NA.md` on `feat/087-next`.
+- This document's box copy is `/workspace/plans/HANDOFF-1128.md` (older: `/workspace/plans/HANDOFF-1127.md`, `/workspace/SPIDYVR_NA_HANDOFF.md`). The in-repo copy is `docs/HANDOFF_NA.md` on `feat/087-next`.
