@@ -55,6 +55,8 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).
+
 **0.8.7-na-beta3t** (test build, Nov 28; not CURRENT): after beta3s made the view 1:1, this keeps the drawn body with the headset so he is not left a metre off. Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3t-the-body-stays-with-the-headset).
 
 **0.8.7-na-beta3s** (test build, Nov 28; not CURRENT): Unified handoff (on, revision 29; off equals beta3r) pre-poses the incoming body to your headset and hands over in one frame; Quest Link sessions get an advice-only reminder to turn ASW off. [Checklist](docs/NA_BETA3.md#beta3s-unified-handoff-and-asw-advice).

@@ -1,6 +1,6 @@
 # Unified NA ↔ SpidyVR handoff (phase 1 report, Nov 28)
 
-Status: **implemented in 0.8.7-na-beta3s**, body-attach fix in **beta3t** (the owner,
+Status: **implemented in 0.8.7-na-beta3s**, body-attach fix in **beta3t**, polish in **beta3u** (the owner,
 t69u: the view was infinitely smoother, the body was severely disconnected).
 Feature commit `ace33a7` (Unified handoff, settings revision **29**, on by default;
 off equals beta3r); body-attach `aacd6c8`. Work branch `feat/087-next`.

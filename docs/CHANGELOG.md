@@ -3,6 +3,23 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3u (November 28, after the owner's t70u playtest of beta3t; branch `feat/087-next`, on
+beta3t):** a test package built **locally** (no GitHub Actions minutes).
+([checklist](NA_BETA3.md#beta3u-handoff-polish-after-beta3t)). No new setting; revision stays 29.
+Off of UNIFIED HANDOFF still equals beta3r. CURRENT is unchanged (beta3p).
+
+- **Handoff polish.** beta3t attached the body and felt fantastic, with leftover pops. A 178 deg
+  heading with a 3 cm body was logged as a teleport and passed; a heading flip is now a miss, and
+  only a 3 m position or shown jump is a teleport. The tracked-eye hold stays on through the
+  machine's few frames (N..N+5) so the first animation head-follow step cannot come through as a
+  18–50 deg view yaw pop. Residual is the animation headbone vs the headset (actorLookYaw on
+  row-2 forward). While the hold is on, a leftover position step is held to the eyes' path, same
+  as mid-air continuity. The heading is never written.
+
+- **Local Windows test zips.** `/workspace/spidy-local-build.sh <label>` builds the player zip on
+  this box (clang-cl + lld-link + xwin). CI is only for a CURRENT publish. See
+  [DEVELOPMENT-local-build.md](DEVELOPMENT-local-build.md).
+
 **0.8.7-na-beta3t (November 28, after the owner's t69u playtest of beta3s; branch `feat/087-next`, on
 beta3s):** a test package
 ([checklist](NA_BETA3.md#beta3t-the-body-stays-with-the-headset)). No new setting; revision stays 29.

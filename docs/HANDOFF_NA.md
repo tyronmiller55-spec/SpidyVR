@@ -17,10 +17,9 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 ## 0. Start here (Nov 28)
 
 **Where things stand.** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
-**0.8.7-na-beta3t** (the body stays with the headset after the beta3s unified handoff). It is a test zip for the
-owner, **not** CURRENT. CURRENT is **beta3p**. The owner (t69u) said beta3s felt like the fix, infinitely smoother,
-but the body was severely disconnected. beta3t keeps the drawn body on the headset until the head gap is small.
-Off of UNIFIED HANDOFF still equals beta3r.
+**0.8.7-na-beta3u** (handoff polish after the beta3t playtest). It is a **local** test zip (clang-cl + xwin; no
+GitHub Actions minutes). CURRENT is still **beta3p**. CI runs only when we publish CURRENT (and only if the owner
+asks). Off of UNIFIED HANDOFF still equals beta3r.
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -46,7 +45,13 @@ or our logs.
   stubs are already set up. As of beta3s: 55 test programs, `unified_handoff` 24 checks, `defaults_off` 37,
   `body_follow` 46 checks, `view_step` 48 checks.
   `src/game_xr.cpp` only builds on Windows CI.
-- **CI (always `publish=false`):** `gh` is signed in as `tyronmiller55-spec`.
+- **Test zips are local, not Actions.** From 28 November 2026 (t70u) do not start GitHub Actions
+  for a test build. `/workspace/spidy-local-build.sh <label>` writes the player zip (see
+  [DEVELOPMENT-local-build.md](DEVELOPMENT-local-build.md)). The Release workflow starts only on a
+  `vX.Y.Z` tag or on `workflow_dispatch`; a push to `feat/087-next` does not start it. Run Actions
+  only when publishing CURRENT, and only if the owner asks (`publish=false` still, unless they ask
+  to publish).
+- **CI (CURRENT only, and only if asked; always `publish=false` unless told otherwise):** `gh` is signed in as `tyronmiller55-spec`.
   ```
   gh workflow run release.yml -R tyronmiller55-spec/SpidyVR --ref feat/087-next -f publish=false
   gh run list -R tyronmiller55-spec/SpidyVR -L 1
@@ -57,7 +62,7 @@ or our logs.
   box; re-zip with Python (`zipfile.ZIP_DEFLATED`, compresslevel 9) walking that player-torso folder, and save as
   `/workspace/animated-hybrid-build/Spidy-0.8.7-na-beta3X-win64-<sha7>.zip`. Confirm 89 files and `testzip()` is
   None, then SHA-256. Zips go to the owner as **chat attachments**. He installs to a folder named after the sha7:
-  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3t`) before blaming a build.
+  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3u`) before blaming a build.
 - **Commit identity:** `Spidy contributor <contributor@example.invalid>` for both author and committer.
 - **Time:** the user is in America/Los_Angeles (Pacific, UTC-8 in November). CI timestamps ending in Z are UTC;
   subtract 8 hours.
@@ -72,6 +77,7 @@ or our logs.
 | beta3r | `1787c0a` cap only on a real landing switch, docs `8d09dce` | [46125462282](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46125462282) (success, 54/54, Nov 28 12:21-12:27 AM PST) | `Spidy-0.8.7-na-beta3r-win64-8d09dce.zip` | 18,600,019 | `876a18b014bb381d42a14b7218fee535b5b911201ccfe39a6478b2fbaccee2ec` |
 | beta3s | `ace33a7` Unified handoff, `6846833` ASW advice, docs `81895d5` | [46197048191](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46197048191) (`publish=false`, success) | `Spidy-0.8.7-na-beta3s-win64-81895d5.zip` | 18,600,197 | `765ffc807fa7db6480db35e2c41b5c7d906eae6c6d4847ae6c389b06d3e06ac9` |
 | beta3t | `aacd6c8` body stays with the headset, docs `abbe2e2` | [46199177979](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46199177979) (`publish=false`, success) | `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip` | 18,600,293 | `54cba1c59f20c9ec30c866b634a3125fc3d7b3008531aefbdd422724146d6c4b` |
+| beta3u | polish + local-build docs (this commit) | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-<sha7>.zip` | (after the local zip) | (after the local zip) |
 
 ### 0.3 CURRENT release state
 
@@ -254,7 +260,7 @@ air spin owns it), and the measure + smoother + log just before "Slice C" (`hybr
 
 - **What:** the Native Animation (NA) line of SpidyVR (GPL-3.0), Ilya Mezerowsky's fan VR mod for Marvel's Spider-Man Remastered (PC). Insomniac's own animations drive the body on the ground; SpidyVR owns the air. Keep the Spidy launcher's identity and the credits to Ilya and upstream contributors.
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
-- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3t, body stays with the headset).
+- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3u, handoff polish; local zips).
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
 - **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.7-na-beta3p** at **`b4264797406743020969c19bdc7ddb42f2e2b475`** (`b426479`, Nov 26; the owner, t153u: "Ok, this is fine. Let's update the CURRENT beta on git with this version"). Tag `CURRENT-NativeAnimationv0.8.7-beta3p` on main's merge `402506c` ([PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p), asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f`, 18,640,598 bytes, verified by download). beta2 (`1418992`, tag `CURRENT-NativeAnimationv0.8.7-beta2`) is retitled OLD and marked pre-release. How it was done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p are test zips sent as chat attachments.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.

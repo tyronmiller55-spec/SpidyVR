@@ -860,6 +860,48 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3u: handoff polish after beta3t
+
+The owner, Nov 28 (t70u), after beta3t: "AMAZING. There's still a ton of polish but, this feels
+fantastic. We need to do some polish passes on that handoff but, let's not use up our minutes on
+Git, find a way for us to test without using our time up, and let's only test when we push to
+CURRENT."
+
+The ~16 minute beta3t session (`abbe2e2`, Quest Link 1.210, UNIFIED HANDOFF on, ASW off) closed
+normally (force-close 0xC0000409 after a clean run) at about 72 fps. 1,859 residual lines, **0
+delayed prepares** (the beta3t attach fix held). 333 swaps. All 186 "teleport" lines had a body
+gap of 3 m or less (161 of them under 20 cm): they were heading flips, median 125 deg, wrongly
+passed. On a land, the swap frame often already had a 21 cm shown step (median; max 7.6 m), and
+the next frame a 18 deg shown yaw pop (median; p90 51 deg). 167 landings logged a game-facing gap
+from the view of median 64 deg (62 over 90 deg). Headbone at the edge was already close (dPos
+median 1 cm, dAng median 1 deg).
+
+This build, no new setting, revision still **29**. Off still equals beta3r. The heading is never
+written. Test zips come from `/workspace/spidy-local-build.sh beta3u` (no GitHub Actions).
+
+1. A heading-only flip is a miss, not a teleport. A teleport is a 3 m position or shown jump.
+2. The tracked-eye hold stays on through frames N..N+5, then clears only if the animation head is
+   already under the headset with a real heading match.
+3. Residual is the animation headbone vs the headset (actorLookYaw on row-2 forward).
+4. While the hold is on, leftover position steps are held to the eyes' path (same continuity as
+   mid-air, also on a land or jump switch).
+
+### beta3u checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console
+   should read `0.8.7-na-beta3u`. Keep ASW Disabled on Quest Link.
+2. **View.** Jumps, landings, swings and zips should stay as smooth as beta3t, without the leftover
+   pop a frame after a land or a jump.
+3. **Body.** He should stay under your head after a jump and after a land. If a landing clip faces
+   away from you, the SpidyVR body may stay drawn on you until the game turns him; that is the
+   attach tradeoff, not a metre of empty air.
+4. **Residual.** `handoff residual:` should still swap at +0 and release by +5, with **no** delayed
+   prepares. A 178 deg heading with a 3 cm body should say miss, not "teleport, pass". Shown yaw
+   on momentum +1 should not sit at 18–50 deg on ordinary lands.
+5. **Off check.** `unified_handoff=0` plays as beta3r.
+6. **Logs to send.** A short session with a ground jump, a swing, a landing and one mid-air move,
+   plus `spidy-vr-start.log` and the session console / diag.
+
 ## beta3t: the body stays with the headset
 
 The owner, Nov 28 (t69u), after beta3s: "Wow, that really feels like the fix we need. The body is
