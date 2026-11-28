@@ -77,7 +77,7 @@ or our logs.
 | beta3r | `1787c0a` cap only on a real landing switch, docs `8d09dce` | [46125462282](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46125462282) (success, 54/54, Nov 28 12:21-12:27 AM PST) | `Spidy-0.8.7-na-beta3r-win64-8d09dce.zip` | 18,600,019 | `876a18b014bb381d42a14b7218fee535b5b911201ccfe39a6478b2fbaccee2ec` |
 | beta3s | `ace33a7` Unified handoff, `6846833` ASW advice, docs `81895d5` | [46197048191](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46197048191) (`publish=false`, success) | `Spidy-0.8.7-na-beta3s-win64-81895d5.zip` | 18,600,197 | `765ffc807fa7db6480db35e2c41b5c7d906eae6c6d4847ae6c389b06d3e06ac9` |
 | beta3t | `aacd6c8` body stays with the headset, docs `abbe2e2` | [46199177979](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46199177979) (`publish=false`, success) | `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip` | 18,600,293 | `54cba1c59f20c9ec30c866b634a3125fc3d7b3008531aefbdd422724146d6c4b` |
-| beta3u | polish + local-build docs (this commit) | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-<sha7>.zip` | (after the local zip) | (after the local zip) |
+| beta3u | `0748f12` handoff polish, docs `eb2794b` | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-eb2794b.zip` | 19,439,158 | `197fff0269c24d93efce8389c211686b7cdecb685adc27b83527d0135467759f` |
 
 ### 0.3 CURRENT release state
 
