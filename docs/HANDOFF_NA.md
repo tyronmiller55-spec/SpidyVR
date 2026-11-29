@@ -78,7 +78,7 @@ or our logs.
 | beta3s | `ace33a7` Unified handoff, `6846833` ASW advice, docs `81895d5` | [46197048191](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46197048191) (`publish=false`, success) | `Spidy-0.8.7-na-beta3s-win64-81895d5.zip` | 18,600,197 | `765ffc807fa7db6480db35e2c41b5c7d906eae6c6d4847ae6c389b06d3e06ac9` |
 | beta3t | `aacd6c8` body stays with the headset, docs `abbe2e2` | [46199177979](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46199177979) (`publish=false`, success) | `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip` | 18,600,293 | `54cba1c59f20c9ec30c866b634a3125fc3d7b3008531aefbdd422724146d6c4b` |
 | beta3u | `0748f12` handoff polish, docs `eb2794b` | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-eb2794b.zip` | 19,439,158 | `197fff0269c24d93efce8389c211686b7cdecb685adc27b83527d0135467759f` |
-| beta3v | `55c2618` hanging-line pull stays on the arc, docs `TBD` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-TBD.zip` | TBD | `TBD` |
+| beta3v | `55c2618` hanging-line pull stays on the arc, docs `a228ab7` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-a228ab7.zip` | 19,440,532 | `015c84bffe7923af59f27804d76776b20258ac96c29921c9bb8ba884eb118b4a` |
 
 ### 0.3 CURRENT release state
 
