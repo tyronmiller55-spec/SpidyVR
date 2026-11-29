@@ -27,7 +27,7 @@ game's own thugs to take down - each on a timer. You start at 20,000 points: sto
 misses take them away; hit zero and the run is lost, stop 20 crimes and it is won, with ranks from Rookie to Amazing
 on the way. No enemies are spawned and the game itself is unchanged. [docs/CRIME_RUN.md](docs/CRIME_RUN.md).
 
-Windows package: **Spidy-0.8.8-na-beta4-win64-<commit>.zip** (version **0.8.8-na-beta4**). Extract into a
+Windows package: **Spidy-0.8.8-na-beta4-win64-4155d10.zip** (version **0.8.8-na-beta4**). Extract into a
 writable folder outside the game install. Never copy the mod into the game's folder.
 
 **0.8.7-na-beta3** (test build, Nov 21; not CURRENT): cleaner handoffs - his head is read before his body is
@@ -55,13 +55,15 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.8-na-beta4** (CURRENT, Nov 29): official Spidy 0.8.8 plus the Native Animation line through beta3x. Unified handoff (on; off equals beta3r), the body stays with the headset, smoother landings and mid-air cuts, physics webs that no longer fight a taut line, and an advice-only ASW tip on Meta's runtime. [Checklist](docs/NA_BETA4.md).
+
 **0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).
 
 **0.8.7-na-beta3t** (test build, Nov 28; not CURRENT): after beta3s made the view 1:1, this keeps the drawn body with the headset so he is not left a metre off. Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3t-the-body-stays-with-the-headset).
 
 **0.8.7-na-beta3s** (test build, Nov 28; not CURRENT): Unified handoff (on, revision 29; off equals beta3r) pre-poses the incoming body to your headset and hands over in one frame; Quest Link sessions get an advice-only reminder to turn ASW off. [Checklist](docs/NA_BETA3.md#beta3s-unified-handoff-and-asw-advice).
 
-**0.8.7-na-beta3p** (CURRENT, Nov 26): the beta3 series - the 0xC00000FD crash fix, HEAD LEVEL as the default with Level keeps him with you, the smoothing clock fix, wall running back with sticky palms and wall fling any way, grip-held handstands, the web held in the fist; see the [checklist](docs/NA_BETA3.md).
+**0.8.7-na-beta3p** (previous CURRENT, Nov 26): the beta3 series - the 0xC00000FD crash fix, HEAD LEVEL as the default with Level keeps him with you, the smoothing clock fix, wall running back with sticky palms and wall fling any way, grip-held handstands, the web held in the fist; see the [checklist](docs/NA_BETA3.md).
 
 **0.8.7-na-beta2** (CURRENT before beta3p, Nov 21): point jumps play the game's whole jump sound set; Y+B finishers stay the
 game's own and a grip no longer cancels one; **air dodge on B** in SpidyVR's air (the left stick picks the way;

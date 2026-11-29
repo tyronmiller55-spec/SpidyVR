@@ -74,7 +74,7 @@ or our logs.
 | Build | Commits (feature..docs) | CI run | Zip (box: `/workspace/animated-hybrid-build/`) | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
 | beta3o | `46d3589` wall slide pose, `29996b0` grip jump lock, `bb9796e` line in the fist, `193ea31` rope grip, docs `7a68938` | [45887550836](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45887550836) (success) | `Spidy-0.8.7-na-beta3o-win64-7a68938.zip` | 18,638,875 | `f6c6cdeb5e9c9f6d3e0b528317e9539722b19bdb1348eec32c49a3a761a5b8ae` |
-| beta3p (CURRENT) | `2a8dd95` smoothing clock fix, `186038c` Level keeps him with you, `bbbac4e` HEAD LEVEL default, docs `b426479` | [45896082078](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45896082078) (success) | `Spidy-0.8.7-na-beta3p-win64-b426479.zip` | 18,640,598 | `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f` |
+| beta3p (previous CURRENT) | `2a8dd95` smoothing clock fix, `186038c` Level keeps him with you, `bbbac4e` HEAD LEVEL default, docs `b426479` | [45896082078](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/45896082078) (success) | `Spidy-0.8.7-na-beta3p-win64-b426479.zip` | 18,640,598 | `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f` |
 | beta3q | `73ec6d1` Body follows view, `5b6c662` View jump log, `1c0344c` Smooth view handoff, docs `a4bc15c` (later handoff docs `f52027c`) | [46010957792](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46010957792) (success, 54/54, Nov 27 5:53-5:56 AM PST); also 46008825506 (`73ec6d1`) and 46009995352 (`5b6c662`), both success | `Spidy-0.8.7-na-beta3q-win64-a4bc15c.zip` | 18,596,138 | `d17439a93d1f386db8f2867c3fadc2cd40e2e40dccbffad83013825a8b67ed80` |
 | beta3r | `1787c0a` cap only on a real landing switch, docs `8d09dce` | [46125462282](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46125462282) (success, 54/54, Nov 28 12:21-12:27 AM PST) | `Spidy-0.8.7-na-beta3r-win64-8d09dce.zip` | 18,600,019 | `876a18b014bb381d42a14b7218fee535b5b911201ccfe39a6478b2fbaccee2ec` |
 | beta3s | `ace33a7` Unified handoff, `6846833` ASW advice, docs `81895d5` | [46197048191](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46197048191) (`publish=false`, success) | `Spidy-0.8.7-na-beta3s-win64-81895d5.zip` | 18,600,197 | `765ffc807fa7db6480db35e2c41b5c7d906eae6c6d4847ae6c389b06d3e06ac9` |
@@ -84,22 +84,25 @@ or our logs.
 | beta3v2 | same game as beta3v (`55c2618`), SxS manifest `dd768a7`, docs `f5604e8` | local `/workspace/spidy-local-build.sh beta3v2` (no Actions) | `Spidy-0.8.7-na-beta3v2-win64-f5604e8.zip` | 19,440,484 | `a4098d2513ff8420c4564162e0548909455ecc7338824a83a57305758036b48a` |
 | beta3w | hanging-line pull eases off `cdd42eb`, docs `901b039` | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-901b039.zip` | 19,440,972 | `2c894812e65fb261f04fb4510f99b717710b39ce3d1d3bd9a645fd042db81a4f` |
 | beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs `2389c77` | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-2389c77.zip` | 19,441,056 | `a0508f9d55a427fcfb09e616ffef412fbd6b91d7a545c49939e231b743016112` |
-| beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, docs *after this commit* | CI on `feat/088-na-beta4` (`publish=false`) plus the NativeAnimation CURRENT release | `Spidy-0.8.8-na-beta4-win64-<docs-sha7>.zip` | *after pack* | *after pack* |
+| beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, Showtime/comfort vignette split `012cd83`, adopt-after-cut `2d8623e`, pack tip `4155d10` | [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113) (`publish=false`, success) plus NativeAnimation [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9) | `Spidy-0.8.8-na-beta4-win64-4155d10.zip` | 19,168,019 | `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6` |
 
 ### 0.3 CURRENT release state
 
 [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation):
-As of November 29, CURRENT is **0.8.8-na-beta4** (see the beta4 row in 0.2; the release URL is filled after
-the NativeAnimation publish). The previous CURRENT was **0.8.7-na-beta3p** (`b426479`), merged by [PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)
-(merge `402506c`), tag **`CURRENT-NativeAnimationv0.8.7-beta3p`**,
-[release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p),
-asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 above). beta2 is retitled OLD and pre-release. How it was
-done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus
+As of November 29, CURRENT is **0.8.8-na-beta4** (`4155d10`), merged by
+[PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)
+(merge `0d0719d`), tag **`CURRENT-NativeAnimationv0.8.8-beta4`**,
+[release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4),
+asset `Spidy-0.8.8-na-beta4-win64-4155d10.zip` (SHA-256 `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6`,
+19,168,019 bytes, CI [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113)
+with `publish=false`). The previous CURRENT was **0.8.7-na-beta3p** (`b426479`), merged by
+[PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)
+(merge `402506c`); that release is retitled OLD and marked pre-release, as is beta2. How it was
+done (same as beta3p / beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus
 `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on
 the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo
-description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p (beta3q, beta3r, beta3s)
-are test zips sent as chat attachments. Draft Discord posts for beta3p:
-[plans/discord-beta3p-posts.md](plans/discord-beta3p-posts.md); the owner posts them himself.
+description names the CURRENT. Update CURRENT **only when the owner asks**. Draft Discord posts for beta4:
+[plans/discord-beta4-posts.md](plans/discord-beta4-posts.md); the owner posts them himself.
 
 ### 0.4 Standing rules (all of them; break none without the owner's explicit words)
 
@@ -270,7 +273,7 @@ air spin owns it), and the measure + smoother + log just before "Slice C" (`hybr
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
 - **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/088-na-beta4`** (see section 0; CURRENT is 0.8.8-na-beta4). `feat/087-next` stays at beta3x.
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
-- **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.7-na-beta3p** at **`b4264797406743020969c19bdc7ddb42f2e2b475`** (`b426479`, Nov 26; the owner, t153u: "Ok, this is fine. Let's update the CURRENT beta on git with this version"). Tag `CURRENT-NativeAnimationv0.8.7-beta3p` on main's merge `402506c` ([PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p), asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f`, 18,640,598 bytes, verified by download). beta2 (`1418992`, tag `CURRENT-NativeAnimationv0.8.7-beta2`) is retitled OLD and marked pre-release. How it was done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p are test zips sent as chat attachments.
+- **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.8-na-beta4** at **`4155d1019f9e7d4350a76daae4f4929bc3cf9045`** (`4155d10`, Nov 29; the owner, t76u: "That's it. You did it. That's CURRENT, let's rebase to 0.8.8"). Tag `CURRENT-NativeAnimationv0.8.8-beta4` on main's merge `0d0719d` ([PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4), asset `Spidy-0.8.8-na-beta4-win64-4155d10.zip` (SHA-256 `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6`, 19,168,019 bytes, verified from the CI artifact). beta3p (`b426479`, tag `CURRENT-NativeAnimationv0.8.7-beta3p`) is retitled OLD and marked pre-release. How it was done (same as beta3p / beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.
 - **`gh` on the box** is signed in as `tyronmiller55-spec`. The GitHub login lacks the `workflow` scope, so **never edit workflow files**.
 
