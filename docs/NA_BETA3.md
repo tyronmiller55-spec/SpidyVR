@@ -860,7 +860,45 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3v: hanging-line pull does not fight the taut web
+
+The owner, Nov 28 (t71u), after beta3u: "One more thing: I added physics based webs. When I swing,
+there's a jitter between my location, and where I would be without the web physics. Or, at least
+that's what it seems. Take a look at swinging from my last session."
+
+The last session in Drive was still **beta3t** (`abbe2e2`; no newer logs than
+`game-vr-20261128-151604`). Rope physics was on: `swing_rope_physics=1` at 50%, weight 100%,
+drag 50%, `swing_rope_stable=1`, `swing_rope_load_taut=1`, `swing_line_full_length=1`,
+`elastic_web=3`. 203 swings, 100 with a hanging-line pull (median most-pull 0.27 m/s², max 2.89,
+61.2 s of pulling, most slack median 3.1 m). The hanging slack's pull (up to 6 m/s² a hand) was
+added as a world-space acceleration and the body was moved, then the taut / elastic constraint
+took the radial part back. That is two authorities on the same axis. View-jump rates during
+pulled vs no-pull swings were similar (5.6 vs 6.6 per second, mostly mid-air anchor leftovers of
+median ~0.5 m, already known, cap off in the air); the location jitter the owner felt is the
+hanging pull fighting the swing path, on the order of a decimetre of sag that could flicker
+(2.89 m/s² against elastic stiffness 24 is about 12 cm).
+
+This build, no new setting, revision still **29**. The hanging line still pulls along the arc
+(trailing drag and the coil's fling). While a game web is taut it keeps the radial; a slack web
+still gets the full pull. Off of ROPE PHYSICS ON THE SWING still applies no pull. Off of UNIFIED
+HANDOFF still equals beta3r. The heading is never written. Test zips come from
+`/workspace/spidy-local-build.sh beta3v` (no GitHub Actions).
+
+### beta3v checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console
+   should read `0.8.7-na-beta3v`. Keep ASW Disabled on Quest Link.
+2. **Swings with rope physics on** (the same sliders as before are fine). The view should stay as
+   smooth as beta3u. The body should not jitter between the path with the hanging-line pull and
+   the path without. You should still feel trailing drag and a coil's fling along the arc.
+3. **Off check.** `swing_rope_physics=0` should swing as if the hanging line does not pull.
+   `unified_handoff=0` still plays as beta3r.
+4. **Logs to send.** A few long swings (catch, hang slack, reel, let go) with rope physics on,
+   plus `spidy-vr-start.log` and the session console / diag. Let-go lines still report most pull
+   and pulling time.
+
 ## beta3u: handoff polish after beta3t
+
 
 The owner, Nov 28 (t70u), after beta3t: "AMAZING. There's still a ton of polish but, this feels
 fantastic. We need to do some polish passes on that handoff but, let's not use up our minutes on

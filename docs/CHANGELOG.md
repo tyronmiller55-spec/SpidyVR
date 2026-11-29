@@ -3,6 +3,21 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3v (November 28, after the owner's t71u note on physics-based webs; branch `feat/087-next`, on
+beta3u):** a test package built **locally** (no GitHub Actions minutes).
+([checklist](NA_BETA3.md#beta3v-hanging-line-pull-does-not-fight-the-taut-web)). No new setting; revision stays 29.
+Off of UNIFIED HANDOFF still equals beta3r. Off of ROPE PHYSICS ON THE SWING still applies no pull. CURRENT is
+unchanged (beta3p).
+
+- **Hanging-line pull stays on the swing's arc.** The hanging slack's weight, fling and drag still pull
+  you (`swing_rope_physics`, as in the beta3t session: on at 50%, weight 100%, drag 50%, stable steps and
+  taut under load on, elastic web 3). A taut game web already owns the line toward its anchor (the taut /
+  elastic constraint). Adding the hanging pull on that same axis left the body jittering between the path
+  with rope physics and the path without. This build drops only the radial part while the web is taut; a
+  slack web still gets the full pull. 100 of 203 swings in the beta3t session had a measured pull (median
+  0.27 m/s², max 2.89, 61 s of pulling). Mid-air view-anchor leftovers (about 5–6 per second of swing,
+  median about 0.5 m, cap off in the air) are a separate, already-known polish item and are not this fix.
+
 **0.8.7-na-beta3u (November 28, after the owner's t70u playtest of beta3t; branch `feat/087-next`, on
 beta3t):** a test package built **locally** (no GitHub Actions minutes).
 ([checklist](NA_BETA3.md#beta3u-handoff-polish-after-beta3t)). No new setting; revision stays 29.
