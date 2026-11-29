@@ -122,6 +122,17 @@ int main() {
     check(forced.phase == Phase::swap && forced.frame == 0 && !forced.delayed && std::strstr(forced.line, "miss"),
           "an already-flipped owner swaps at once and the residual still says miss");
 
+    // T→G hold (beta3w, t75u): a 40 cm body residual with a matching heading
+    // must not keep the tracked-eye hold; a heading miss may, until 200 ms.
+    const Residual drifted = residual({0.4f, 1, 0}, 0, {0, 0, 5}, {0, 1, 0}, 0, {0, 0, 5});
+    check(drifted.posM > passPosM && passHeading(drifted) && !passPose(drifted),
+          "a drifted body with a matching heading fails passPose but passes heading");
+    check(vrToAnimHoldDone(drifted, 0.08f), "T→G hold ends on heading, not on a growing body residual");
+    const Residual yawed = residual({0, 1, 0}, 0, {}, {0, 1, 0}, 20.f * pi / 180.f, {});
+    check(!passHeading(yawed) && !vrToAnimHoldDone(yawed, 0.08f),
+          "a 20 deg heading miss keeps the T→G hold at 80 ms");
+    check(vrToAnimHoldDone(yawed, holdMaxSeconds), "the T→G hold ends at 200 ms even if heading is still off");
+
     std::printf("%d checks\n", passed);
     return 0;
 }

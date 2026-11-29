@@ -151,15 +151,18 @@ class Measure {
         // The headset's own change, in the world as last shown.
         const Quat map = unit(prev_.shown.orientation * prev_.tracked.orientation.conjugate());
         const Vec3 headset = map.rotate(f.tracked.position - prev_.tracked.position);
-        bool cut = f.source != prev_.source || !f.anchorOk || !prev_.anchorOk || !finitePose(f.anchor) ||
-                   !finitePose(prev_.anchor);
+        const bool sourceCut = f.source != prev_.source || !f.anchorOk || !prev_.anchorOk || !finitePose(f.anchor) ||
+                               !finitePose(prev_.anchor);
+        bool cut = sourceCut;
         Pose expected{};
         Vec3 anchorStep{};
+        Vec3 actualAnchorStep{};
         if (!cut) {
             const Pose rel = compose(inverse(prev_.anchor), prev_.shown);
             const Pose dT = compose(inverse(prev_.tracked), f.tracked);
             expected = compose(f.anchor, compose(rel, dT));
             anchorStep = expected.position - prev_.shown.position - headset;
+            actualAnchorStep = anchorStep;
             const float scale = lastDt_ > 1e-4f ? std::clamp(dt / lastDt_, 0.f, 2.f) : 1.f;
             if (length(anchorStep - lastAnchorStep_ * scale) > anchorCutM) {
                 cut = true;
@@ -194,7 +197,14 @@ class Measure {
             s = Step{};
         s.metres = length(s.pos);
         s.deg = length(s.rot) / degrees;
-        lastAnchorStep_ = finite(anchorStep) ? anchorStep : Vec3{};
+        // A one-frame cut must not freeze the travel reference: the next pendulum
+        // step would then look like another jump (beta3w, t75u). Leftover is still
+        // measured against last frame's travel; we then adopt the travel that
+        // actually happened.
+        if (!sourceCut && finite(actualAnchorStep))
+            lastAnchorStep_ = actualAnchorStep;
+        else
+            lastAnchorStep_ = finite(anchorStep) ? anchorStep : Vec3{};
         lastDt_ = dt;
         prev_ = f;
         return s;

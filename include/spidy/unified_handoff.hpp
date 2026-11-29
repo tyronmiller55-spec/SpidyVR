@@ -21,6 +21,12 @@ namespace spidy::unified_handoff {
 
 inline constexpr float pi = 3.14159265f;
 inline constexpr int releaseFrames = 5; // telemetry on N .. N+5, then release
+// T→G tracked-eye hold: never wait on a growing body residual. The swap is
+// already aligned (beta3w land +0 median 3 cm); holding the eyes on the
+// headset while the animation runs is the head drift (t75u). Heading may keep
+// the hold a little longer, at most holdMaxSeconds, so a first-frame yaw pop
+// still cannot come through. G→T already passes pose at +5 and is unchanged.
+inline constexpr float holdMaxSeconds = .2f;
 inline constexpr float passPosM = .05f; // body residual at the swap frame
 inline constexpr float passYawDeg = 5.f;
 inline constexpr float passSpeedMs = .5f;
@@ -87,6 +93,18 @@ inline bool passSwap(const Residual& r) {
 }
 inline bool passShown(const Residual& r) {
     return r.teleport || (r.shownM <= shownPassM && r.shownDeg <= shownPassDeg);
+}
+inline bool passHeading(const Residual& r) {
+    return r.teleport || r.yawDeg <= passYawDeg;
+}
+// The T→G tracked-eye hold is done: the machine has finished and the heading
+// matches, or the hold has reached holdMaxSeconds. Position is not a gate.
+inline bool vrToAnimHoldDone(const Residual& r, float heldSeconds) {
+    if (r.teleport)
+        return true;
+    if (heldSeconds >= holdMaxSeconds)
+        return true;
+    return passHeading(r);
 }
 
 // The incoming VR rig's origin and yaw so tracked eyes already sit on the

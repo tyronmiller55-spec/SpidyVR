@@ -898,8 +898,10 @@ struct HybridOwner {
         if (domain == Domain::vr) {
             // LANDING BLEND-IN: the impact is about to happen: the game has the body for its landing (never in a fight, a zip, a
             // hold or a handstand).
+            // A web already out must not hand back: the next frame's web
+            // takeover bounced T→G then G→T in 16 ms mid-swing (beta3w, t75u).
             if (f.landHandBack && !fighting && zipNs < 0 && !cancelHeldAir && !f.handSupport && !f.pointJumpHold &&
-                !f.strike && nowNs - sinceNs >= minDwellNs) {
+                !f.strike && !f.webRising && !f.state.webbed && nowNs - sinceNs >= minDwellNs) {
                 handedBack_ = true;
                 lostNs_ = -1;
                 goAnim(nowNs, EnterAnim::predicted);

@@ -1790,6 +1790,7 @@ DWORD WINAPI run(void*) {
         // release machine, and a hold on tracked eyes until the incoming body is under the headset.
         unified_handoff::Machine unifiedHandoff{};
         bool unifiedHoldTracked = false;
+        int64_t unifiedHoldStartNs = -1;
         // FACING CHECK (facing_check.hpp): armed on each ownership event, a forced
         // hero turn waiting for the next frame's walk stick.
         facing_check::Check facingCheck{};
@@ -11326,7 +11327,10 @@ DWORD WINAPI run(void*) {
                             landingOut = landingTracker.update(lbi, lbp);
                             landingOutAt = frame.predictedDisplayTime;
                             hybridFrame.landEta = landingOut.predicting ? landingOut.tti : NAN;
-                            hybridFrame.landHandBack = landingOut.handBack;
+                            // UNIFIED HANDOFF: predicted landing hands the body to the animation
+                            // ~190 ms before touchdown, and mid-swing it bounced back in 16 ms
+                            // (beta3w, t75u). The landing is the touchdown handoff.
+                            hybridFrame.landHandBack = values.unifiedHandoff ? false : landingOut.handBack;
                             if (const auto& r = landingTracker.report(); r.valid && std::isfinite(r.firstTti)) {
                                 ++landingReports;
                                 diag_log::writef(
@@ -11751,6 +11755,7 @@ DWORD WINAPI run(void*) {
                                     hybridBlend.placed = true;
                                     hybridBlend.posFollowsEase = false;
                                     unifiedHoldTracked = true;
+                                    unifiedHoldStartNs = frame.predictedDisplayTime;
                                     diag_log::write("unified handoff: G->T swap, no view glide");
                                 }
                                 // Prefer anim-head orientation (game_fp) so the
@@ -12066,6 +12071,7 @@ DWORD WINAPI run(void*) {
                                     hybridBlend.angleNs = 0;
                                     hybridBlend.placed = true;
                                     unifiedHoldTracked = true;
+                                    unifiedHoldStartNs = frame.predictedDisplayTime;
                                     diag_log::write("unified handoff: T->G swap, the shown eyes stay with the headset");
                                 }
                                 hybridBlend.delayArmsClear = false;
@@ -14105,12 +14111,13 @@ DWORD WINAPI run(void*) {
                         bool smoothed = false;
                         bool unifiedHeld = false;
                         // UNIFIED HANDOFF: no comfort cap or spring (off equals beta3r, which still uses them).
-                        // Mid-air anchor jumps are held to the eyes' existing path for this one frame, with no
-                        // leftover offset — not the beta3q cap that accumulated mid-swing.
+                        // The tracked-eye hold still keeps the shown eyes on the headset's path. Mid-air
+                        // anchor jumps are not held here: applying continuity every cut, while the measure
+                        // had frozen its travel reference, fought the swing path (beta3w, t75u).
                         if (values.unifiedHandoff) {
                             viewSmooth.reset();
                             if (vs.measured && !vf.playerCut && vs.metres < unified_handoff::teleportM && vf.ok &&
-                                (vs.anchorJump || unifiedHoldTracked)) {
+                                unifiedHoldTracked) {
                                 const Vec3 hold = unified_handoff::continuityShown(vf.shown.position, vs.pos);
                                 const Vec3 shift = hold - vf.shown.position;
                                 if (finite(shift) && length(shift) > 1e-4f) {
@@ -14250,17 +14257,28 @@ DWORD WINAPI run(void*) {
                                     diag_log::write(tick.line);
                             }
                             // Release the tracked-eye hold only after the machine's few
-                            // frames (N..N+5) and only once his head is already under the
-                            // headset, with a real heading match. Clearing on the swap
-                            // frame (beta3t) let the first animation head-follow step
-                            // through as a 18–50 deg shown yaw pop. A heading-only miss
-                            // is not a teleport; keep the SpidyVR body drawn on you.
-                            if (unifiedHoldTracked && !unifiedHandoff.active() &&
-                                unified_handoff::passPose(rec) && !rec.teleport)
-                                unifiedHoldTracked = false;
+                            // frames (N..N+5). G→T still waits for a pose match (it already
+                            // passes at +5). T→G must not wait on position: the swap is
+                            // already aligned, and holding the eyes on the headset while
+                            // the animation runs is the head drift and the delayed landing
+                            // (beta3w, t75u). Heading may keep the T→G hold a little
+                            // longer, at most 200 ms.
+                            if (unifiedHoldTracked && !unifiedHandoff.active() && !rec.teleport) {
+                                const float held =
+                                    unifiedHoldStartNs >= 0 && eyeBlendNow > unifiedHoldStartNs
+                                        ? static_cast<float>(eyeBlendNow - unifiedHoldStartNs) * 1e-9f
+                                        : 0.f;
+                                const bool toAnim = hybridOwner.domain != hybrid_owner::Domain::vr;
+                                if (toAnim ? unified_handoff::vrToAnimHoldDone(rec, held)
+                                           : unified_handoff::passPose(rec)) {
+                                    unifiedHoldTracked = false;
+                                    unifiedHoldStartNs = -1;
+                                }
+                            }
                         } else if (!values.unifiedHandoff) {
                             unifiedHandoff.reset();
                             unifiedHoldTracked = false;
+                            unifiedHoldStartNs = -1;
                         }
                         viewStepCause = 0;
                     }

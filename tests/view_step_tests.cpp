@@ -119,6 +119,11 @@ int main() {
         const Pose jumped{{1.f, 0, 0}, {}};
         s = m.step(frameAt(0, jumped, compose(jumped, h), h));
         check(s.cut && s.anchorJump && near(s.metres, 1.f, 2e-3f), "an anchor jump of 1 m: a cut, 1 m left over");
+        // The next ordinary step must not be another cut: the travel reference
+        // adopts the jump, it does not stay frozen at the pre-cut velocity.
+        const Pose next{{1.02f, 0, 0}, {}};
+        s = m.step(frameAt(0, next, compose(next, h), h));
+        check(!s.anchorJump && s.metres < 0.1f, "the frame after a 1 m cut is ordinary travel, not another jump");
     }
     // The player's own turn applied on the view (not via the anchor) is not a step; a cut is not measured.
     {
