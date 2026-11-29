@@ -860,6 +860,56 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3x: mid-air view fights, a hold that never ended, and early predicted landings
+
+The owner, Nov 29 (t75u), after beta3w: "Logs are in. Lot's of jitter, head drift, and delayed
+landings but, the general motion is smoother than ever."
+
+The new Drive sessions are **0.8.7-na-beta3w** (`901b039`). The main playtest is
+`game-vr-20261129-103446` (~13 min, last diag 792 s, FOCUSED at 1.62 s, GPU bridge before begin
+session, ASW advice printed, Oculus 1.210.0). A short start at `103352` is the same build. Settings
+match the earlier jitter study: `swing_rope_physics=1` at 50%, weight 100%, drag 50%, stable and taut
+under load on, `swing_line_full_length=1`, `elastic_web=3`, `unified_handoff=1`, revision 29.
+
+The hanging-line snap from t74u is gone (1081 `rope residual:` lines, 427 slack 5 cm crossings, pull
+at a crossing median 0.00 m/s², max 0.47). The jitter that was left is mid-air: 194 swings, 1145
+anchor jumps during a swing (6.2/s, median 0.567 m — the same as beta3v2). A one-frame 0.4 m cut froze
+the travel reference, and a continuity hold on every later cut fought the swing path. 17 of 37
+predicted-landing T→G swaps bounced back to VR within 400 ms (median 16 ms), 7 of those mid-web.
+
+Head drift is the T→G tracked-eye hold never ending. Land +0 was already a pass (pos median 3.4 cm,
+heading 2.1°); by +5 the animation had run (pos 0.42 m, heading 6.7°). Settled vr→anim head gap median
+1.26–1.46 m, because the hold waited on `passPose` (pos ≤ 5 cm). Shown stayed 0.000 during the
+six-frame window (the view lock itself worked).
+
+Delayed landings are the same hold, plus predicted landing 188 ms *before* touchdown (23 of 37
+predicted T→G; 13 with no touch within 2 s). Example: G→T 28.000, predicted T→G 28.391 at 5.56 m/s
+still rising, touchdown 28.563.
+
+This build, no new setting, revision still **29**. After a one-frame cut the travel reference adopts
+the travel that actually happened. Mid-air cuts are logged; the view follows the swing, not a stale
+path. With UNIFIED HANDOFF on, a landing waits for touchdown. A web already out never predicts, even
+with the toggle off. The T→G hold ends on a heading match or at 200 ms, not on a growing body residual.
+G→T is unchanged. Off of UNIFIED HANDOFF still equals beta3r (except the mid-web predicted bounce,
+which is a bug either way). Off of ROPE PHYSICS ON THE SWING still applies no pull. The heading is
+never written. Test zips come from `/workspace/spidy-local-build.sh beta3x` (no GitHub Actions).
+
+### beta3x checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console
+   should read `0.8.7-na-beta3x`. Keep ASW Disabled on Quest Link. Unzip into a new folder.
+2. **Swings.** Long swings (catch, hang some slack, reel, let go) with rope physics on. The mid-swing
+   flicker between "where I am" and "where I would be without the web" should be gone or much softer,
+   and the drag and fling should still be there. Mid-air view pops of about half a metre should be
+   rare, not several per second.
+3. **Landings and jumps.** A jump from the ground, a landing from a swing or a fall. The view should
+   stay 1:1 with your head, the body should stay with you, and the landing should happen as you
+   touch down — no long wait, no body left a metre away, no heading pop a frame later.
+4. **Off check.** `unified_handoff=0` still plays as beta3r, except a web already out no longer
+   predicts a landing mid-swing. `swing_rope_physics=0` still applies no hanging-line pull.
+5. **Logs to send.** The session console / diag and `spidy-vr-start.log`. Look for `handoff residual`,
+   `rope residual:`, and whether mid-swing `anchor jump` lines drop far below the beta3w 6/s rate.
+
 ## beta3w: hanging-line pull eases off when the web goes taut
 
 The owner, Nov 29 (t74u), after beta3v2: "Ok, ran some tests. Feels better, but the jitter is still

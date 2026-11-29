@@ -3,6 +3,31 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3x (November 29, after the owner's t75u "Lot's of jitter, head drift, and delayed
+landings but, the general motion is smoother than ever"; branch `feat/087-next`, on beta3w):** a test
+package built **locally** (no GitHub Actions minutes).
+([checklist](NA_BETA3.md#beta3x-mid-air-view-fights-a-hold-that-never-ended-and-early-predicted-landings)).
+No new setting; revision stays 29. Off of UNIFIED HANDOFF still equals beta3r. Off of ROPE PHYSICS ON
+THE SWING still applies no pull. CURRENT is unchanged (beta3p).
+
+- **Mid-air view fights, a landing hold that never ended, and early predicted landings.** The Nov 29
+  beta3w session (`103446`, `901b039`, ~13 min, 72 fps, same rope and handoff settings as beta3t) had
+  the hanging-line snap gone: 1081 `rope residual:` lines, 427 slack 5 cm crossings, pull at a
+  crossing median 0.00 m/s² (max 0.47). The jitter that was left was mid-air view continuity. During
+  194 swings there were 1145 anchor jumps (6.2/s, median 0.567 m, p90 0.908, max 2.53), the same rate
+  as beta3v2. A one-frame 0.4 m cut froze the travel reference, and `continuityShown` then held the
+  eyes to that stale path on every later cut, so the swing and the view fought. This build adopts the
+  travel that actually happened after a cut, and it only holds the eyes to a path while the tracked-eye
+  hold is on, not on every mid-air jump. 17 of 37 predicted-landing T→G swaps bounced back to VR
+  within 400 ms (median 16 ms), 7 of those while a web was out at 25–32 m/s. With UNIFIED HANDOFF on,
+  predicted landing is off (the landing is the touchdown). A web already out never predicts, even
+  with the toggle off. After a T→G the swap was already aligned (land +0 pos median 3.4 cm, heading
+  2.1°), but the hold waited for `passPose` (pos ≤ 5 cm). The animation then ran and the gap grew
+  (land +5 pos median 0.42 m; settled vr→anim head gap median 1.26–1.46 m), so the hold never ended.
+  That is the head drift and the delayed landing. 23 of 37 predicted T→G swaps were 188 ms *before*
+  touchdown. The T→G hold now ends on a heading match, or at 200 ms, not on a growing body residual.
+  G→T is unchanged (it already passed at +5). The heading is never written.
+
 **0.8.7-na-beta3w (November 29, after the owner's t74u "Feels better, but the jitter is still there";
 branch `feat/087-next`, on beta3v2):** a test package built **locally** (no GitHub Actions minutes).
 ([checklist](NA_BETA3.md#beta3w-hanging-line-pull-eases-off-when-the-web-goes-taut)). No new setting; revision stays 29.
