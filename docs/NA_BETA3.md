@@ -860,7 +860,30 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3v2: the local launcher loads on Windows
+
+The owner, Nov 28 (t73u), after the beta3v zip: "App didn't load. Says the side-by-side
+configuration is incorrect."
+
+That is Windows SxS error 14001. The beta3v and beta3u zips were local clang-cl / lld-link
+builds. CMake's `vs_link_exe` asked lld-link to embed `apps/launcher/launcher.manifest`
+(`/MANIFEST:EMBED` + `/MANIFESTINPUT`) without `/MANIFESTUAC:NO`. lld-link merged its own
+default UAC fragment into that file and wrote
+`<requestedExecutionLevel ms_asmv1:level="asInvoker" ms_asmv1:uiAccess="false"/>`. Windows
+does not accept those prefixed attributes. The CI beta3t launcher (MSVC `mt.exe`) was fine:
+one valid manifest, `level="asInvoker"`. Imports were not the cause (both launchers are `/MT`,
+no VCRUNTIME).
+
+This build is the same game code as beta3v (`55c2618`), rebuilt with `/MANIFESTUAC:NO` on
+local links that already have a user manifest, and a pack-time check
+(`tools/check_pe_manifests.py`) that fails the zip if a shipped PE has a broken manifest or
+a CRT import the last CI zip does not. No new setting; revision still **29**. The console
+should read `0.8.7-na-beta3v2`. Leave the launcher's Update button alone. Keep ASW Disabled.
+Test as for beta3v (long swings with rope physics on; the hanging-line pull fix is in this
+zip too).
+
 ## beta3v: hanging-line pull does not fight the taut web
+
 
 The owner, Nov 28 (t71u), after beta3u: "One more thing: I added physics based webs. When I swing,
 there's a jitter between my location, and where I would be without the web physics. Or, at least

@@ -3,6 +3,18 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3v2 (November 28, after the owner's t73u "side-by-side configuration is incorrect";
+branch `feat/087-next`, same game code as beta3v):** a local test package (no GitHub Actions minutes).
+The hanging-line pull fix is unchanged. CURRENT is still beta3p.
+
+- **Local launcher loads on Windows.** beta3v (and beta3u) were local clang-cl zips. CMake's
+  `vs_link_exe` embeds `launcher.manifest` with `/MANIFEST:EMBED` and `/MANIFESTINPUT`, but not
+  `/MANIFESTUAC:NO`. lld-link then merged its default UAC fragment and wrote
+  `requestedExecutionLevel` attributes as `ms_asmv1:level` / `ms_asmv1:uiAccess`. Windows SxS
+  rejected that (error 14001). The local build now passes `/MANIFESTUAC:NO` so the repo manifest
+  is the only one, and the pack step fails if a shipped PE has a broken manifest or an unexpected
+  CRT import (checked against the last CI zip).
+
 **0.8.7-na-beta3v (November 28, after the owner's t71u note on physics-based webs; branch `feat/087-next`, on
 beta3u):** a test package built **locally** (no GitHub Actions minutes).
 ([checklist](NA_BETA3.md#beta3v-hanging-line-pull-does-not-fight-the-taut-web)). No new setting; revision stays 29.

@@ -20,6 +20,16 @@ Run CI only when we publish CURRENT, and only if the owner asks.
 - **Static CRT (`/MT`).** OpenXR's older CMake still defaults to `-MD`; the script
   rewrites those flags in the Ninja files after every configure so the loader
   matches our binaries.
+- **SxS manifest (`/MANIFESTUAC:NO`).** CMake's `vs_link_exe` embeds
+  `apps/launcher/launcher.manifest` with `/MANIFEST:EMBED` and `/MANIFESTINPUT`,
+  but not `/MANIFESTUAC:NO`. lld-link then merged its default UAC fragment and
+  wrote `ms_asmv1:level` / `ms_asmv1:uiAccess` on `requestedExecutionLevel`,
+  which Windows rejects as a side-by-side configuration error (14001). The
+  script points every `lld-link` at `tools/lld-link-uac-no.py`, which adds
+  `/MANIFESTUAC:NO` when a user manifest is present. After packing,
+  `tools/check_pe_manifests.py` fails the build if a shipped PE has a broken
+  manifest or a CRT import the last CI zip (default
+  `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip`) does not.
 - **WinRT headers:** on a case-sensitive filesystem, the script adds Pascal.Case
   symlinks (`Windows.Media.Control.h`) next to the SDK's lowercase names.
 
