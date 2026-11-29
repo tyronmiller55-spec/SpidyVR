@@ -1,11 +1,11 @@
 # SpidyVR Native Animation
 
-A modified community build on **Ilya Mezerowsky's SpidyVR 0.8.7**.
+A modified community build on **Ilya Mezerowsky's SpidyVR 0.8.8**.
 Insomniac's original animation suite keeps playing while SpidyVR controls,
 your headset and controller-tracked arms are layered over it. Inspired by
 **vrfloofy's first-person mod**. GPL-3.0; not an official Marvel or Insomniac product.
 
-The testers' **CURRENT** build is **0.8.7-na-beta3p** (`b426479`, Nov 26), from the Releases page of
+The testers' **CURRENT** build is **0.8.8-na-beta4**, from the Releases page of
 [SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/latest).
 Open **Spidy Launcher.exe** and select **Native Animation**, between Options and
 Controls. The headset has the same settings under the **NA ·** tabs. New
@@ -27,7 +27,7 @@ game's own thugs to take down - each on a timer. You start at 20,000 points: sto
 misses take them away; hit zero and the run is lost, stop 20 crimes and it is won, with ranks from Rookie to Amazing
 on the way. No enemies are spawned and the game itself is unchanged. [docs/CRIME_RUN.md](docs/CRIME_RUN.md).
 
-Windows package: **Spidy-0.8.7-na-beta2-win64-<commit>.zip** (version **0.8.7-na-beta2**). Extract into a
+Windows package: **Spidy-0.8.8-na-beta4-win64-<commit>.zip** (version **0.8.8-na-beta4**). Extract into a
 writable folder outside the game install. Never copy the mod into the game's folder.
 
 **0.8.7-na-beta3** (test build, Nov 21; not CURRENT): cleaner handoffs - his head is read before his body is

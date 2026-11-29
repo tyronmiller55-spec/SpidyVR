@@ -3,6 +3,29 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.8-na-beta4 (November 29, after the owner's t76u: "That's it. You did it. That's CURRENT,
+let's rebase to 0.8.8"; branch `feat/088-na-beta4`, on official 0.8.8 `cf0b279` plus the NA line
+through beta3x):** Native Animation Beta 4, and the new CURRENT. Built from official 0.8.8 (first-time
+VR setup and a comfort vignette) with every NA change through the November 29 beta3x playtest. The
+CI zip is the one with the bHaptics key; local test zips still compile that key off.
+([checklist](NA_BETA4.md)). Settings revision stays 29. Off of UNIFIED HANDOFF still equals beta3r
+(except a web already out no longer predicts a landing mid-swing). Off of ROPE PHYSICS ON THE SWING
+still applies no pull.
+
+- **This is Current, on official 0.8.8.** The November 29 beta3x session (`2389c77`, Quest Link 1.210,
+  UNIFIED HANDOFF on, ASW off, ~11.5 minutes, median 72 fps) closed on a normal window close. The
+  owner called it the smoothest and most exhilarating 13 minutes he had played, locked in the whole
+  time, and asked for it as CURRENT on 0.8.8. Official 0.8.8's first-time VR setup and comfort
+  vignette are in. The version label is `0.8.8-na-beta4`, so the launcher does not offer official
+  0.8.8 as an update. A later official Spidy (0.8.9 or newer) would still show as an update, and
+  that button would replace Native Animation with official Spidy.
+- **Since the previous CURRENT (0.8.7-na-beta3p):** unified handoff (the incoming body is posed to
+  the headset, the swap is one frame, momentum on the next, release within a few frames; off equals
+  beta3r), the body stays with the headset, mid-air view fights and a landing hold that never ended
+  are fixed, predicted landings no longer fire early or mid-swing, physics webs pull along the arc
+  without fighting the taut web, web grip / punch fists / web in hand, the Meta 1.210 stack-overflow
+  crash is fixed, and an advice-only ASW tip shows on Meta's runtime.
+
 **0.8.7-na-beta3x (November 29, after the owner's t75u "Lot's of jitter, head drift, and delayed
 landings but, the general motion is smoother than ever"; branch `feat/087-next`, on beta3w):** a test
 package built **locally** (no GitHub Actions minutes).
