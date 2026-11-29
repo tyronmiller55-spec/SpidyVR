@@ -15567,7 +15567,7 @@ DWORD WINAPI run(void*) {
                         grade.ripple = saved->slow.ripple;
                         grade.rippleStrength = saved->slow.entering ? 1.f : .7f;
                         grade.entering = saved->slow.entering;
-                        grade.vignette = saved->scene || saved->flatScreen ? 0.f : saved->vignette;
+                        grade.comfort = saved->scene || saved->flatScreen ? 0.f : saved->vignette;
                         for (unsigned eye = 0; eye < 2; ++eye) {
                             const auto& f = rendered.fovs[eye];
                             grade.tangents[eye] = {std::tan(f.left), std::tan(f.right), std::tan(f.up),
@@ -15589,8 +15589,8 @@ DWORD WINAPI run(void*) {
                         if (!bare)
                             overlay.renderViews(overlayViews, vertices, true, false, translucent, &grade,
                                                 &phonePicture);
-                        else if (grade.vignette > .002f || grade.fade > .002f)
-                            // SHOWTIME: the fade and the vignette (and slow motion's look) over a bare view.
+                        else if (grade.vignette > .002f || grade.fade > .002f || grade.vignetted())
+                            // SHOWTIME or the comfort vignette (and slow motion's look) over a bare view.
                         {
                             const std::vector<Vertex> none;
                             overlay.renderViews(overlayViews, none, true, false, none, &grade, nullptr);

@@ -607,7 +607,7 @@ int main(int argc, char** argv) {
             // as they were, nothing recoloured. Open, it changes nothing.
             grade.amount = 0;
             grade.ripple = -1;
-            grade.vignette = .9f;
+            grade.comfort = .9f;
             overlay.renderViews(pairedViews, wall, true);
             overlay.renderViews(pairedViews, {}, true, true, {}, &grade);
             for (unsigned eye = 0; eye < 2; ++eye) {
@@ -625,7 +625,7 @@ int main(int argc, char** argv) {
             if (argc >= 2)
                 saveBmp(std::filesystem::path(argv[1]) / "comfort-vignette.bmp", overlay.readback(copied[0].Get()),
                         width, height);
-            grade.vignette = 0;
+            grade.comfort = 0;
             overlay.renderViews(pairedViews, wall, true);
             overlay.renderViews(pairedViews, {}, true, true, {}, &grade);
             for (unsigned eye = 0; eye < 2; ++eye)

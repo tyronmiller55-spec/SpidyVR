@@ -925,7 +925,7 @@ void D3D12Renderer::recordVignette(const ViewTarget& target, D3D12_CPU_DESCRIPTO
     };
     // Closed all the way, dark from 0.45 of the way to an edge and black from 0.8; open, the cover starts
     // past the corners.
-    const float closed = std::isfinite(grade.vignette) ? std::clamp(grade.vignette, 0.f, 1.f) : 0.f;
+    const float closed = std::isfinite(grade.comfort) ? std::clamp(grade.comfort, 0.f, 1.f) : 0.f;
     const UINT constants[8] = {value(lens[0], -8, 8),
                                value(lens[1], -8, 8),
                                value(lens[2], -8, 8),

@@ -44,14 +44,15 @@ class D3D12Renderer {
         // The comfort vignette (comfort_vignette.hpp): how far the edge of the
         // view closes in, 0 not at all to 1 (dark from a little past half way
         // out). Drawn last, over the overlay too, and with no copy of the
-        // image: it only darkens.
-        float vignette{};
+        // image: it only darkens. Named `comfort` so it does not share
+        // Showtime's `vignette` / `fade`.
+        float comfort{};
         bool visible() const {
             return amount > .002f || (ripple >= 0 && ripple < 1 && rippleStrength > 0) || vignette > .002f ||
                    fade > .002f;
         }
         bool vignetted() const {
-            return vignette > .002f;
+            return comfort > .002f;
         }
     };
     // A flat picture shown on a quad in the views: the phone's screen. Its
