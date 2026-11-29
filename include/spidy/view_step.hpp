@@ -197,14 +197,19 @@ class Measure {
             s = Step{};
         s.metres = length(s.pos);
         s.deg = length(s.rot) / degrees;
-        // A one-frame cut must not freeze the travel reference: the next pendulum
-        // step would then look like another jump (beta3w, t75u). Leftover is still
-        // measured against last frame's travel; we then adopt the travel that
-        // actually happened.
-        if (!sourceCut && finite(actualAnchorStep))
+        // Leftover is measured against last frame's travel. A cut's own
+        // displacement is not the new travel: adopting that 1 m jump would
+        // make the next ordinary step look like another jump. After a cut,
+        // the next frame's actual travel becomes the reference, so a pendulum
+        // is not held to a stale pre-cut path (beta3w, t75u).
+        const bool adoptAfterCut = adoptTravel_;
+        if (adoptAfterCut && !sourceCut && finite(actualAnchorStep))
             lastAnchorStep_ = actualAnchorStep;
-        else
+        else if (!cut && !sourceCut && finite(actualAnchorStep))
+            lastAnchorStep_ = actualAnchorStep;
+        else if (sourceCut)
             lastAnchorStep_ = finite(anchorStep) ? anchorStep : Vec3{};
+        adoptTravel_ = cut && !sourceCut;
         lastDt_ = dt;
         prev_ = f;
         return s;
@@ -212,11 +217,12 @@ class Measure {
     void reset() {
         have_ = false;
         seedPending_ = false;
+        adoptTravel_ = false;
     }
 
   private:
     Frame prev_{};
-    bool have_ = false, seedPending_ = false;
+    bool have_ = false, seedPending_ = false, adoptTravel_ = false;
     Vec3 lastAnchorStep_{}, carryFrom_{};
     float lastDt_ = 0;
 };
