@@ -1,4 +1,5 @@
 #include "spidy/swing.hpp"
+#include "spidy/rope_pull.hpp"
 #include "spidy/run_update.hpp"
 #include <stdexcept>
 
@@ -1973,9 +1974,20 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
             }
         }
         // ROPE PHYSICS ON THE SWING: the hanging lines' pull, with a web on, in this simulated air only.
+        // A taut game web already owns its radial (the elastic / taut constraint, later in this
+        // step). Adding the hanging slack's pull on that same axis left the body jittering between
+        // the path with rope physics and the path without (t71u). Keep only the tangent (the
+        // trailing drag and the coil's fling along the arc). A slack web does not own the radial.
         if (!body_.grounded && (webs_[0].attached || webs_[1].attached) &&
-            (ropePull_.x != 0 || ropePull_.y != 0 || ropePull_.z != 0))
-            body_.velocity += ropePull_ * dt;
+            (ropePull_.x != 0 || ropePull_.y != 0 || ropePull_.z != 0)) {
+            const Vec3 holds[2] = {hold(0), hold(1)};
+            const float lengths[2] = {webs_[0].length, webs_[1].length};
+            const bool bearing[2] = {bears(0), bears(1)};
+            const Vec3 pull =
+                rope_pull::tangentialFromWebs(ropePull_, body_.position, holds, lengths, bearing);
+            if (finite(pull) && (pull.x != 0 || pull.y != 0 || pull.z != 0))
+                body_.velocity += pull * dt;
+        }
         Vec3 steering = finite(in.move) ? limited(Vec3{in.move.x, 0, in.move.z}, 1) : Vec3{};
         body_.velocity +=
             steering * ((body_.grounded ? config_.groundAcceleration : config_.airAcceleration * poseSteer_) * dt);
