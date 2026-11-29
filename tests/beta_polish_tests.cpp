@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
         unsigned na = 0, upstream = 0;
         for (unsigned i = 1; i <= static_cast<unsigned>(lastItem); ++i)
             (isNativeAnimation(static_cast<Item>(i)) ? na : upstream) += 1;
-        check(upstream == 89, "upstream 0.8.7 has 89 settings (its Item has 90 with none)");
+        check(upstream == 92, "upstream 0.8.8 has 92 settings (its Item has 93 with none: +PLAY STYLE, CUTSCENES, COMFORT VIGNETTE)");
         check(na == 146, "the fork's settings are Native Animation's (135, G2b's class rules, NA HELP's page "
                          "item, JUMP SOUNDS and WALL JUMP SOUND, WEB IN HAND; THICK SWING LINE removed in beta3n)");
         check(isNativeAnimation(Item::showtime) && isNativeAnimation(Item::headProbe) &&

@@ -764,6 +764,7 @@ int main() {
                                  // TORSO TWIST, ARM AIM FALLBACK (November 13 torso update), and what follows
                                  // (the stability pass): the player's own feel and comfort, not shared.
                                  (row.item >= Item::animatedTorsoTwist && row.item != Item::enemyTypes &&
+                                 row.item != Item::comfortVignette &&
                                  row.item != Item::animatedWebGrip &&
                                  row.item != Item::animatedPunchFists &&
                                  row.item != Item::webHoldInHand);
