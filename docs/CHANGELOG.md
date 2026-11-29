@@ -3,6 +3,25 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3w (November 29, after the owner's t74u "Feels better, but the jitter is still there";
+branch `feat/087-next`, on beta3v2):** a test package built **locally** (no GitHub Actions minutes).
+([checklist](NA_BETA3.md#beta3w-hanging-line-pull-eases-off-when-the-web-goes-taut)). No new setting; revision stays 29.
+Off of UNIFIED HANDOFF still equals beta3r. Off of ROPE PHYSICS ON THE SWING still applies no pull. CURRENT is
+unchanged (beta3p).
+
+- **Hanging-line pull eases off when the web goes taut.** beta3v stripped the radial part of the hanging
+  pull while a game web was taut, and the owner said swings felt better, but the jitter was still there.
+  The Nov 29 beta3v2 session (`082236`, `f5604e8`, ~11 min, 72 fps, same rope settings as beta3t) still had
+  202 swings, 100 with a hanging pull (median most-pull 0.30 m/s², max 2.96, 63.4 s of pulling) — the let-go
+  line records the raw hanging pull, so those peaks were unchanged. 80 slack-threshold crossings showed up
+  even in the sparse reel log (55 swings had both a taut and a slack sample). When taut-under-load took
+  slack under 5 cm, the pull snapped to zero in one frame instead of easing out over the same 80 ms as the
+  ease in. A web hovering around the 5 mm taut test also flipped the radial filter on and off. This build
+  eases the pull down when the line goes taut, and a taut web stays taut until it is 5 cm slack. The
+  console adds throttled `rope residual:` lines (slack, tautness, tension, pull, and a mark when slack
+  crosses 5 cm). Mid-air view-anchor leftovers are still a separate polish item (this session: about 5–6
+  per second of swing, median about 0.58 m, cap off in the air); this fix does not change them.
+
 **0.8.7-na-beta3v2 (November 28, after the owner's t73u "side-by-side configuration is incorrect";
 branch `feat/087-next`, same game code as beta3v):** a local test package (no GitHub Actions minutes).
 The hanging-line pull fix is unchanged. CURRENT is still beta3p.

@@ -1,6 +1,6 @@
 # SpidyVR Native Animation handoff (as of 2026-11-28, Pacific time)
 
-Written the afternoon of Saturday, November 28, 2026 (America/Los_Angeles), so a fresh assistant — a copy of the
+Updated the morning of Sunday, November 29, 2026 (America/Los_Angeles), from a handoff written the afternoon of Saturday, November 28, 2026, so a fresh assistant — a copy of the
 previous one, with no chat memory — can resume this work cold (the owner, t164u). Section 0 is the whole current
 state. Sections 1-10 are the detailed reference and earlier history (some of it, like the beta3l crash plan, is
 resolved and kept for history). Also read [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
@@ -17,9 +17,9 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 ## 0. Start here (Nov 28)
 
 **Where things stand.** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
-**0.8.7-na-beta3v2** (same game code as beta3v; the local launcher's SxS manifest is fixed so Windows will
-load it, after t73u). It is a **local** test zip (clang-cl + xwin; no GitHub Actions minutes). CURRENT is still **beta3p**. CI runs only when we publish CURRENT (and only if the owner
-asks). Off of UNIFIED HANDOFF still equals beta3r.
+**0.8.7-na-beta3w** (on beta3v2: the hanging-line pull eases off when the web goes taut, after t74u).
+It is a **local** test zip (clang-cl + xwin; no GitHub Actions minutes). CURRENT is still **beta3p**. CI runs only when we publish CURRENT (and only if the owner
+asks). Off of UNIFIED HANDOFF still equals beta3r. Off of ROPE PHYSICS ON THE SWING still applies no pull.
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -43,7 +43,7 @@ or our logs.
   **#2** alone. Never force-push, never rewrite a branch, never edit workflow files.
 - **Local tests:** `/workspace/spidy-linux-tests` (`cmake --build . -j16`, then run each `spidy_*tests`). DXGI/MSVC
   stubs are already set up. As of beta3s: 55 test programs, `unified_handoff` 24 checks, `defaults_off` 37,
-  `body_follow` 46 checks, `view_step` 48 checks, `rope_pull` 12 checks.
+  `body_follow` 46 checks, `view_step` 48 checks, `rope_pull` 23 checks.
   `src/game_xr.cpp` only builds on Windows CI.
 - **Test zips are local, not Actions.** From 28 November 2026 (t70u) do not start GitHub Actions
   for a test build. `/workspace/spidy-local-build.sh <label>` writes the player zip (see
@@ -62,7 +62,7 @@ or our logs.
   box; re-zip with Python (`zipfile.ZIP_DEFLATED`, compresslevel 9) walking that player-torso folder, and save as
   `/workspace/animated-hybrid-build/Spidy-0.8.7-na-beta3X-win64-<sha7>.zip`. Confirm 89 files and `testzip()` is
   None, then SHA-256. Zips go to the owner as **chat attachments**. He installs to a folder named after the sha7:
-  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3v2`) before blaming a build.
+  always confirm the folder sha7 and the console's version label (`0.8.7-na-beta3w`) before blaming a build.
 - **Commit identity:** `Spidy contributor <contributor@example.invalid>` for both author and committer.
 - **Time:** the user is in America/Los_Angeles (Pacific, UTC-8 in November). CI timestamps ending in Z are UTC;
   subtract 8 hours.
@@ -80,6 +80,7 @@ or our logs.
 | beta3u | `0748f12` handoff polish, docs `eb2794b` | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-eb2794b.zip` | 19,439,158 | `197fff0269c24d93efce8389c211686b7cdecb685adc27b83527d0135467759f` |
 | beta3v | `55c2618` hanging-line pull stays on the arc, docs `a228ab7` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-a228ab7.zip` | 19,440,532 | `015c84bffe7923af59f27804d76776b20258ac96c29921c9bb8ba884eb118b4a` |
 | beta3v2 | same game as beta3v (`55c2618`), SxS manifest `dd768a7`, docs `f5604e8` | local `/workspace/spidy-local-build.sh beta3v2` (no Actions) | `Spidy-0.8.7-na-beta3v2-win64-f5604e8.zip` | 19,440,484 | `a4098d2513ff8420c4564162e0548909455ecc7338824a83a57305758036b48a` |
+| beta3w | hanging-line pull eases off `cdd42eb`, docs *this commit* | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-<sha7>.zip` | *after the local pack* | *after the local pack* |
 
 ### 0.3 CURRENT release state
 
@@ -442,7 +443,7 @@ gh run list --workflow=Release --branch=feat/087-next -R tyronmiller55-spec/Spid
 # Archive root must be Spidy-0.8.7-player-torso-<sha7>/ (includes Spidy Launcher.exe).
 ```
 
-CMake label: `SPIDY_VERSION_LABEL` in `CMakeLists.txt` (currently `${PROJECT_VERSION}-na-beta3l`).
+CMake label: `SPIDY_VERSION_LABEL` in `CMakeLists.txt` (currently `${PROJECT_VERSION}-na-beta3w`).
 
 One feature per commit, then a docs commit for the build (usually a section in `docs/NA_BETA3.md`). Attach the zip in chat. Do not tag, publish, or announce on Discord (`publish=false` skips those steps).
 

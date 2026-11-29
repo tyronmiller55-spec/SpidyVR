@@ -860,6 +860,48 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3w: hanging-line pull eases off when the web goes taut
+
+The owner, Nov 29 (t74u), after beta3v2: "Ok, ran some tests. Feels better, but the jitter is still
+there. Logs in drive."
+
+The new Drive sessions are **0.8.7-na-beta3v2** (`f5604e8`). The main playtest is
+`game-vr-20261129-082236` (~11 min, FOCUSED at 1.59 s, GPU bridge before begin session, ASW advice
+printed, submitted ~71.6 fps, Oculus 1.210.0). Settings match the beta3t jitter study:
+`swing_rope_physics=1` at 50%, weight 100%, drag 50%, stable and taut under load on,
+`swing_line_full_length=1`, `elastic_web=3`, `unified_handoff=1`. 202 completed swings, 100 with a
+hanging pull (median most-pull 0.30 m/s², max 2.96, 63.4 s of pulling, most slack median 3.2 m). Those
+let-go peaks are the raw hanging pull, so they do not shrink from beta3v's tangential filter. 80
+crossings of the 5 cm slack edge showed up even in the sparse reel/caught log (55 swings had both a
+taut and a slack sample; one 6.5 s swing went 0, 0, 15.8, 20.0, 0 m of slack). When taut-under-load
+took slack under 5 cm, `Line::update` zeroed the pull in one frame instead of easing it out over the
+same 80 ms as the ease in. A game web hovering around the 5 mm `nearlyTaut` test also flipped the
+radial filter each frame. Mid-air view-anchor leftovers were still about 6.3/s in pulled swings and
+4.0/s in no-pull swings (median ~0.58 m both); they remain a separate polish item and are not this
+fix. Elastic stiffness 24 is critically damped and was not self-oscillating. Frame time was a solid
+72 fps (one short hitch).
+
+This build, no new setting, revision still **29**. The hanging pull eases down when the line goes
+taut, and a taut game web stays taut for the radial filter until it is 5 cm slack. Off of ROPE
+PHYSICS ON THE SWING still applies no pull. Off of UNIFIED HANDOFF still equals beta3r. The heading
+is never written. The console adds throttled `rope residual:` lines. Test zips come from
+`/workspace/spidy-local-build.sh beta3w` (no GitHub Actions).
+
+### beta3w checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console
+   should read `0.8.7-na-beta3w`. Keep ASW Disabled on Quest Link. Unzip into a new folder (the
+   local launcher no longer has the beta3v side-by-side error).
+2. **Swings with rope physics on** (the same sliders as before are fine). The view should stay as
+   smooth as beta3v2. The remaining tug-and-release when a taut web takes its slack in, or when slack
+   comes back at the top of an arc, should be gone or much softer. You should still feel trailing
+   drag and a coil's fling along the arc, and a slack web's hanging weight.
+3. **Off check.** `swing_rope_physics=0` should swing as if the hanging line does not pull.
+   `unified_handoff=0` still plays as beta3r.
+4. **Logs to send.** A few long swings (catch, hang some slack, reel, let go) with rope physics on,
+   plus `spidy-vr-start.log` and the session console / diag. Look for `rope residual:` lines and
+   whether `(slack crossed 5 cm)` still clusters mid-swing.
+
 ## beta3v2: the local launcher loads on Windows
 
 The owner, Nov 28 (t73u), after the beta3v zip: "App didn't load. Says the side-by-side
