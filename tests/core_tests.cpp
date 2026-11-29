@@ -32389,6 +32389,7 @@ int main() {
             }
         }
         check(seen == 2, "the leaks' or the gadget wheel's line is not in the table");
+    });
 
     test("Native Animation: headset smoothing calms animated-head noise and snaps a cut", [] {
         using namespace headset_smoothing;
