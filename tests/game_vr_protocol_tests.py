@@ -15,7 +15,7 @@ from run_game_vr import (snapshot as xr_snapshot, accepted as accepted_xr, timin
                          appearance_snapshot, stream_snapshot, pace_snapshot, blur_snapshot, reproject_snapshot,
                          eye_snapshot, save_eye_snapshot, hud_capture_snapshot, save_hud_capture,
                          rgb_rows, crop_origin,
-                         game_memory, keep_game_log, body_snapshot,
+                         game_memory, keep_game_log, body_snapshot, commit_trend, commit_line,
                          punch_snapshot, strike_snapshot, focus_snapshot, sound_snapshot, dodge_snapshot,
                          shooter_snapshot,
                          rope_snapshot,
@@ -51,6 +51,31 @@ class Reader:
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_native_animation_settings_keep_official_web_lines_prefix(self):
+        # No Python tool sends the new pose fields; old probe writers use <=v4.
+        # Guard the C++ producer/consumer contract alongside the binary-layout C++ tests.
+        root = pathlib.Path(__file__).resolve().parents[1]
+        header = (root / 'include/spidy/game_swing.hpp').read_text(encoding='utf-8')
+        settings = header.split('struct Settings {', 1)[1].split('\n};', 1)[0]
+        self.assertRegex(settings, r'version = 42, bytes = sizeof\(Settings\)')
+        self.assertIn('sizeof(Settings) == 196', header)
+        self.assertLess(settings.index('uint32_t webLines'), settings.index('uint32_t headProbe'))
+        fields = ['headProbe', 'animatedMoves', 'animatedHead', 'animatedAir',
+                  'animatedSteering', 'animatedArms', 'animatedTorso', 'animatedModelYaw']
+        for earlier, later in zip(fields, fields[1:]):
+            self.assertLess(settings.index('uint32_t ' + earlier), settings.index('uint32_t ' + later))
+        producer = (root / 'src/game_xr.cpp').read_text(encoding='utf-8')
+        self.assertIn('s.webLines = values.webLines;', producer)
+        for field in fields:
+            self.assertRegex(producer, r's\.' + field + r' = (?:static_cast<uint32_t>\()?values\.' + field)
+        self.assertIn('(s.version == 31 && s.bytes == settingsBytesV31)', header)
+        self.assertIn('(s.version == 39 && s.bytes == settingsBytesV39)', header)
+        # The 0.8.7 port: v41 appends Ilya's enemyTypes after the fork's v40; v42 the target scan interval.
+        self.assertIn('(s.version == 40 && s.bytes == settingsBytesV40)', header)
+        self.assertIn('(s.version == 41 && s.bytes == settingsBytesV41)', header)
+        self.assertIn('(s.version == 42 && s.bytes == sizeof(Settings))', header)
+        self.assertLess(settings.index('uint32_t enemyTypes'), settings.index('uint32_t targetScanIdleMs'))
+
     def test_wall_roll_flag_uses_version_5_and_does_not_change_legacy_commands(self):
         old = swing_command(1, (0, 0, 0))
         self.assertEqual(len(old), 168)
@@ -811,6 +836,15 @@ class ProtocolTests(unittest.TestCase):
         struct.pack_into('<q', torn, 16, 7)
         self.assertIsNone(sound_snapshot(Reader(*([torn, struct.pack('<q', 7)]*8)), 0))
 
+    def test_sound_version_2_adds_blows_by_intensity_and_the_hero_cues(self):
+        raw = bytearray(104)
+        struct.pack_into('<4Iq', raw, 0, 0x53534e44, 2, 104, 2, 6)
+        struct.pack_into('<4Q4I', raw, 24, 4, 4, 0, 0, 0, 1, 1, 5)
+        struct.pack_into('<7I', raw, 72, 0, 2, 1, 1, 9, 2, 0)
+        result = sound_snapshot(Reader(raw, struct.pack('<q', 6)), 0)
+        self.assertEqual(result['by_intensity'], dict(light=0, medium=2, heavy=1, extreme=1))
+        self.assertEqual((result['cues'], result['cues_guarded'], result['cues_dropped']), (9, 2, 0))
+
     def test_dodge_decodes_the_dodges_on_a_web_the_game_took_and_what_they_answered(self):
         raw = bytearray(128)
         struct.pack_into('<4Iq', raw, 0, 0x53444744, 1, 128, 1, 6)
@@ -1148,6 +1182,25 @@ class ProtocolTests(unittest.TestCase):
             self.assertIsNone(save_eye_snapshot(Reader(), 0, shot, folder, '0003'))
             write.assert_not_called()
 
+    def test_commit_trend_tells_a_flat_game_from_a_growing_one(self):
+        # The Nov 19 session's shape: up in the first minutes, flat after.
+        flat = [dict(time='06:52:18', commit_mb=11760), dict(time='07:00:18', commit_mb=12039),
+                dict(time='07:12:18', commit_mb=12204), dict(time='07:24:18', commit_mb=12156),
+                dict(time='07:36:18', commit_mb=12176)]
+        trend = commit_trend(flat, dict(start=1683, lowest=247, end=2355))
+        self.assertEqual(trend['verdict'], 'flat')
+        self.assertEqual((trend['first_mb'], trend['last_mb'], trend['peak_mb']), (11760, 12176, 12204))
+        self.assertLess(trend['second_half_mb_per_min'], 5)
+        self.assertIn('lowest 247 MB', commit_line(trend))
+        self.assertIn('(flat)', commit_line(trend))
+        growing = [dict(time='23:%02d:00' % m, commit_mb=10000 + 20*m) for m in range(50, 60)] + \
+                  [dict(time='00:%02d:00' % m, commit_mb=11200 + 20*m) for m in range(0, 10)]
+        trend = commit_trend(growing)
+        self.assertEqual(trend['verdict'], 'growing')
+        self.assertAlmostEqual(trend['second_half_mb_per_min'], 20, delta=1)
+        self.assertIsNone(commit_trend(flat[:3]))
+        self.assertIn('not enough', commit_line(None))
+
     def test_game_log_is_kept_beside_the_report_with_its_memory_lines(self):
         line = ('13:33:01:870 (00009916) > [Render] Working set: 3170MB Page file: 10144MB Video Budget: 31418MB '
                 'Video Usage: 3296MB Sys Budget: 45929MB Sys Usage: 379MB Tex Usage: 974MB Tex Budget: 3874MB '
@@ -1271,6 +1324,41 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(rendering_line(3072, 3264, 100, 0, [3072, 3264], 67, False),
                          "Rendering 3072 x 3264 pixels per eye (100% of the headset's 3072 x 3264), without "
                          'anti-aliasing.')
+
+    def test_the_scene_is_rendered_at_half_by_default(self):
+        import run_game_vr
+        self.assertEqual(run_game_vr.DEFAULT_UPSCALE, 50)
+
+    def test_low_fps_is_said_once_after_a_minute_and_again_when_it_clears(self):
+        import run_game_vr
+        watch, said = {}, []
+
+        def run(seconds, fps, start):
+            frames = 0
+            for t in range(0, seconds + 1):
+                frames = int(fps * t)
+                result = run_game_vr.low_fps_watch(watch, dict(seconds=start + t, frames=frames))
+                if result:
+                    said.append((result, start + t))
+            return start + seconds
+        # a 36 fps game says nothing; the counter restarting (a new session) is not a rate
+        end = run(30, 36, 0)
+        self.assertEqual(said, [])
+        # 9 fps: said once, not before 60 s of it
+        end = run(50, 9, end)
+        self.assertEqual(said, [])
+        end = run(40, 9, end)
+        self.assertEqual([s[0] for s in said], ['slow'])
+        end = run(30, 9, end)
+        self.assertEqual([s[0] for s in said], ['slow'])
+        # back to 40 fps: said once, after two good windows
+        end = run(30, 40, end)
+        self.assertEqual([s[0] for s in said], ['slow', 'over'])
+        self.assertIn('close the game', run_game_vr.low_fps_advice(9, 60))
+        # a game that stopped (0 fps) is the freeze watch's
+        stopped = {}
+        for t in range(0, 200):
+            self.assertIsNone(run_game_vr.low_fps_watch(stopped, dict(seconds=t, frames=100)))
 
     def test_the_upscale_is_checked_before_anything_starts(self):
         import run_game_vr
@@ -1598,10 +1686,16 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(other_mods(game), ([], ['version.dll']))
             (game/'dinput8.dll').write_bytes(b'')
             self.assertEqual(other_mods(game), ([], ['dinput8.dll', 'version.dll']))
+            # Plugin loaders (the sky mod's winmm.dll, November 18): Spidy runs beside them.
             warning = other_mods_warning(game, ['dinput8.dll', 'version.dll'])
+            self.assertTrue(warning.startswith('Another mod loads into the game'))
+            self.assertIn('runs beside it', warning)
+            self.assertIn('move them out of', warning)
+            self.assertIn('move it out of', other_mods_warning(game, ['winmm.dll']))
+            # A graphics stand-in is still the warning.
+            warning = other_mods_warning(game, ['d3d12.dll', 'winmm.dll'])
             self.assertTrue(warning.startswith('WARNING: another mod or tool'))
             self.assertIn('move them out of', warning)
-            self.assertIn('move it out of', other_mods_warning(game, ['version.dll']))
         self.assertIn('Your setting returns', ASPECT_RATIO_AUTO)
 
     def test_a_lost_graphics_device_is_named_from_the_game_log(self):
@@ -2114,17 +2208,15 @@ class ProtocolTests(unittest.TestCase):
         """SpidyDiagData (diag_log.hpp): every new line goes to the console and reports/<session>-diag.log,
         the build first; a reader that fell behind says how many it lost; forearm aim has its own ring.
         November 2: four sessions' consoles had not one feature line, all of them in the report's timeline."""
-        from run_game_vr import diag_snapshot, DiagLog, diag_path, DIAG_BYTES, DIAG_MAIN_AT, DIAG_AIM_AT, DIAG_CHARS
-        self.assertEqual(DIAG_BYTES, 34696)
+        from run_game_vr import (diag_snapshot, DiagLog, diag_path, DIAG_BYTES, DIAG_MAIN_AT, DIAG_AIM_AT,
+                                 DIAG_HEAD_AT, DIAG_CHARS)
+        # Version 2 (HEAD PROBE): a third ring of 64 for "head probe:" lines, after the others.
+        self.assertEqual(DIAG_BYTES, 50064)
+        self.assertEqual(DIAG_HEAD_AT, 34696)
         self.assertEqual(diag_path(pathlib.Path('reports/game-vr-20261103-101500.json')).name,
                          'game-vr-20261103-101500-diag.log')
         raw = bytearray(DIAG_BYTES)
-        struct.pack_into('<3I', raw, 0, 0x47414944, 1, DIAG_BYTES)
-        game = Mock()
-        game.read = lambda address, size: bytes(raw[address-0x1000:address-0x1000+size])
-        # Never published (RUN LOGS off): nothing, and only the header read.
-        self.assertIsNone(diag_snapshot(game, 0x1000))
-        struct.pack_into('<Q', raw, 16, 2)
+        struct.pack_into('<3I', raw, 0, 0x47414944, 2, DIAG_BYTES)
         raw[24:24+len(b'Spidy 0.7.0 (commit abc1234)')] = b'Spidy 0.7.0 (commit abc1234)'
 
         def put(at, count, lines):
@@ -2135,6 +2227,9 @@ class ProtocolTests(unittest.TestCase):
                 raw[slot:slot+len(line)] = line.encode()
         put(DIAG_MAIN_AT, 128, ['[   1.000] run log: touchdown at 12.0 m/s across'])
         put(DIAG_AIM_AT, 16, [f'[   {i}.000] forearm aim: L none' for i in range(20)])
+        put(DIAG_HEAD_AT, 64, [f'[   {i}.100] head probe: ground body game move game' for i in range(3)])
+        game = Mock()
+        game.read = lambda address, size: bytes(raw[address-0x1000:address-0x1000+size])
         printed = []
         with tempfile.TemporaryDirectory() as folder:
             log = DiagLog(pathlib.Path(folder)/'game-vr-x-diag.log', echo=printed.append)
@@ -2143,12 +2238,13 @@ class ProtocolTests(unittest.TestCase):
             self.assertIn('diag [   1.000] run log: touchdown at 12.0 m/s across', printed)
             self.assertTrue(any('4 aim lines lost' in line for line in printed), printed)
             self.assertEqual(sum('forearm aim' in line for line in printed), 16)
+            self.assertEqual(sum('head probe: ground' in line for line in printed), 3)
             log.take(diag_snapshot(game, 0x1000))  # nothing new: nothing again
             self.assertEqual(len(printed), log.lines)
             written = (pathlib.Path(folder)/'game-vr-x-diag.log').read_text(encoding='utf-8').splitlines()
             self.assertEqual(written, printed)
         # A layout of another version is reported, never raised.
-        struct.pack_into('<I', raw, 4, 2)
+        struct.pack_into('<I', raw, 4, 1)
         self.assertIn('protocol_mismatch', diag_snapshot(game, 0x1000))
 
     def test_a_crashed_game_says_so_with_its_last_stage(self):
@@ -2163,13 +2259,57 @@ class ProtocolTests(unittest.TestCase):
         self.assertIn('0xC0000005, an access violation', text)
         self.assertIn('at stage: frames reaching the headset', text)
         self.assertIn('.mdmp', text)
+        self.assertIn('The game crashed', text)
+        close = crash_advice(0xC0000409, 'running (300 frames submitted)')
+        self.assertIn('0xC0000409', close)
+        self.assertIn('window is closed', close)
+        self.assertNotIn('crashed', close.lower())
+        self.assertNotIn('stack buffer overrun', close)
+        with_dump = crash_advice(0xC0000409, 'running (300 frames submitted)', mdmp=True)
+        self.assertIn('The game crashed', with_dump)
+        self.assertIn('0xC0000409, a stack buffer overrun', with_dump)
+        self.assertIn('.mdmp', with_dump)
         with tempfile.TemporaryDirectory() as folder:
             log = DiagLog(pathlib.Path(folder)/'x-diag.log', echo=lambda line: None)
             raw = {'build': 'b', 'main': (2, ['[   1.000] stage: headset active, the eye views not started',
                                               '[   2.000] stage: frames reaching the headset - the eye images']
-                                          + ['']*126), 'aim': (0, ['']*16)}
+                                          + ['']*126), 'aim': (0, ['']*16), 'head': (0, ['']*64)}
             log.take(raw)
             self.assertEqual(log.stage, 'frames reaching the headset - the eye images')
+
+    def test_a_leftover_mdmp_is_not_a_new_dump_for_this_close(self):
+        """A November 21 dump still in Documents must not make a later force-close look like a crash."""
+        from run_game_vr import game_mdmp
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            old = folder/'old.mdmp'
+            old.write_bytes(b'dump')
+            earlier = old.stat().st_mtime - 10
+            later = old.stat().st_mtime + 10
+            self.assertIsNone(game_mdmp(folder, since=later))
+            self.assertEqual(game_mdmp(folder, since=earlier), old)
+            self.assertEqual(game_mdmp(folder), old)
+            self.assertIsNone(game_mdmp(folder/'missing'))
+
+    def test_a_swing_kick_flick_that_starts_an_air_kick_is_not_logged_as_refused(self):
+        """A flick off the web starts an air kick on the same frame; the swing-kick live event was still
+        logged as 'refused (not swinging)', which looked like a missed kick."""
+        root = pathlib.Path(__file__).resolve().parents[1]
+        worker = (root/'src/game_xr.cpp').read_text(encoding='utf-8')
+        self.assertIn('swing kick: not swinging; the flick started an air kick', worker)
+        self.assertIn('swing kick: refused (%s)', worker)
+        start = worker.find('else if (what == 4)')
+        # The first 'what == 4' in the swing-kick live block, not the later air-kick refusal.
+        block = worker[start:worker.find('// AIR KICKS:', start)]
+        self.assertIn('takenAsAir', block)
+        self.assertIn('Refusal::notSwinging', block)
+        self.assertIn('lastEvent == 1', block)
+        refused = block.find('swing kick: refused (%s)')
+        taken = block.find('swing kick: not swinging; the flick started an air kick')
+        self.assertGreater(refused, 0)
+        self.assertGreater(taken, 0)
+        self.assertIn('if (takenAsAir)', block)
+        self.assertIn('else', block[taken:])
 
     def test_the_forearm_aim_line_is_formatted_from_named_fields(self):
         """v6 (78a43ed) passed two arguments more than its format to the forearm aim: snprintf; the last %s

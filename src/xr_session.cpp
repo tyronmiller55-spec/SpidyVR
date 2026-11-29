@@ -2,17 +2,32 @@
 #include "spidy/eye_resolution.hpp"
 #include "spidy/vd_eyes.hpp"
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
 namespace spidy {
 namespace {
 void xr(XrResult r, const char* where) {
-    if (XR_FAILED(r))
-        throw std::runtime_error(std::string(where) + " XrResult=" + std::to_string(r));
+    if (XR_FAILED(r)) {
+        // The runtime ended the session or the instance (a Link that dropped, the headset's runtime
+        // restarting): said first, so the player's log reads as the runtime's doing, not Spidy's.
+        if (r == XR_ERROR_SESSION_LOST || r == XR_ERROR_INSTANCE_LOST)
+            throw std::runtime_error("The VR runtime lost the session: " + xr_connect::describe(where, r));
+        throw std::runtime_error(xr_connect::describe(where, r));
+    }
+}
+double now() {
+    using namespace std::chrono;
+    return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+std::string version(XrVersion v) {
+    return std::to_string(XR_VERSION_MAJOR(v)) + "." + std::to_string(XR_VERSION_MINOR(v)) + "." +
+           std::to_string(XR_VERSION_PATCH(v));
 }
 Pose pose(XrPosef p) {
     return {{p.position.x, p.position.y, p.position.z},
@@ -40,6 +55,13 @@ std::string adapterName(LUID luid) {
     return text;
 }
 } // namespace
+void XrRuntime::note(const std::string& line) {
+    std::cout << line << '\n';
+    if (log)
+        log(line);
+    if (startTrace)
+        startTrace(line);
+}
 XrRuntime::~XrRuntime() {
     for (auto& e : eyes_)
         if (e.swapchain)
@@ -120,19 +142,48 @@ void XrRuntime::initialize(
     ci.enabledExtensionNames = extensions_.data();
     XrResult created = xrCreateInstance(&ci, &instance_);
     if (XR_FAILED(created) && extensions_.size() > 1) {
+        note(xr_connect::describe("openxr: create instance with the layout extensions", created) +
+             "; again with D3D12 only");
         // Not at the price of VR: without them the runtime translates
         // another controller's layout, as before.
         extensions_.resize(1);
         ci.enabledExtensionCount = 1;
         created = xrCreateInstance(&ci, &instance_);
     }
+    if (XR_FAILED(created))
+        note(xr_connect::describe("openxr: create instance", created));
     xr(created, "Create XR instance");
     gazeOffered_ = std::any_of(extensions_.begin(), extensions_.end(), [](const char* name) {
         return std::strcmp(name, XR_EXT_EYE_GAZE_INTERACTION_EXTENSION_NAME) == 0;
     });
     XrInstanceProperties properties{XR_TYPE_INSTANCE_PROPERTIES};
     xr(xrGetInstanceProperties(instance_, &properties), "XR runtime properties");
-    std::cout << "Runtime: " << properties.runtimeName << '\n';
+    runtimeName_ = properties.runtimeName;
+    {
+        std::string enabled;
+        for (const auto* name : extensions_)
+            enabled += (enabled.empty() ? "" : " ") + std::string(name);
+        note("openxr: runtime " + runtimeName_ + " " + version(properties.runtimeVersion) + ", API 1.0.0, " +
+             std::to_string(count) + " extensions offered; enabled: " + enabled);
+        // Several short lines so a 37-name list is not cut off in the log.
+        std::string batch;
+        unsigned n = 0;
+        auto flushOffered = [&](bool last) {
+            if (batch.empty() || (!last && n % 8 != 0))
+                return;
+            if (startTrace)
+                startTrace("openxr: extensions offered: " + batch);
+            batch.clear();
+        };
+        for (const auto& e : extensions) {
+            if (!batch.empty())
+                batch += ' ';
+            batch += e.extensionName;
+            ++n;
+            flushOffered(false);
+        }
+        flushOffered(true);
+    }
     // Virtual Desktop's calls itself VirtualDesktopXR.
     virtualDesktop_ = std::strstr(properties.runtimeName, "VirtualDesktop") != nullptr;
     if (probeOnly) {
@@ -143,7 +194,63 @@ void XrRuntime::initialize(
     }
     XrSystemGetInfo si{XR_TYPE_SYSTEM_GET_INFO};
     si.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
-    xr(xrGetSystem(instance_, &si, &system_), "Find headset (connect Quest to Virtual Desktop first)");
+    // An unavailable headset is asked for again (xr_connect.hpp, November 11): the specification lets a
+    // runtime call it unavailable while it connects or wakes, and Meta Quest Link did, after the
+    // launcher's probe had found it.
+    {
+        double waited{};
+        unsigned attempts{};
+        double lastNote = -10;
+        // A long wait starts over with a new instance now and then (xr_connect::Renew, November 17): one made
+        // before Link dropped may keep its answer. Nothing else is made from the instance before this.
+        xr_connect::Renew renew;
+        bool renewFailed = false;
+        const auto found = static_cast<XrResult>(xr_connect::retry(
+            [&] {
+                return renewFailed ? static_cast<int32_t>(XR_ERROR_INSTANCE_LOST)
+                                   : static_cast<int32_t>(xrGetSystem(instance_, &si, &system_));
+            },
+            [](double seconds) { std::this_thread::sleep_for(std::chrono::duration<double>(seconds)); },
+            [&](double seconds, unsigned attempt, int32_t code) {
+                if (seconds - lastNote >= 15) {
+                    lastNote = seconds;
+                    note(xr_connect::describe("openxr: find headset", code) + ", attempt " +
+                         std::to_string(attempt) + ", " + std::to_string(static_cast<int>(seconds)) +
+                         " s waited; asking again");
+                }
+                if (!waitingForHeadset || waitingForHeadset(seconds, attempt)) {
+                    if (renew.due(seconds)) {
+                        xrDestroyInstance(instance_);
+                        instance_ = XR_NULL_HANDLE;
+                        const XrResult again = xrCreateInstance(&ci, &instance_);
+                        note(xr_connect::describe("openxr: a new instance for the wait,", again) + ", after " +
+                             std::to_string(static_cast<int>(seconds)) + " s");
+                        if (XR_FAILED(again)) {
+                            instance_ = XR_NULL_HANDLE;
+                            renewFailed = true;
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                return false;
+            },
+            headsetWait, waited, attempts));
+        if (XR_FAILED(found)) {
+            note(xr_connect::describe("openxr: find headset", found) + " after " + std::to_string(attempts) +
+                 " attempts, " + std::to_string(static_cast<int>(waited)) + " s");
+            xr(found, found == XR_ERROR_FORM_FACTOR_UNAVAILABLE
+                          ? "Find headset (the VR runtime says it is not available: put it on, start Link "
+                            "or Virtual Desktop, and try again)"
+                          : "Find headset");
+        }
+        XrSystemProperties named{XR_TYPE_SYSTEM_PROPERTIES};
+        const bool hasName = XR_SUCCEEDED(xrGetSystemProperties(instance_, system_, &named));
+        note("openxr: headset found" + (hasName ? std::string(": ") + named.systemName : std::string()) +
+             (attempts > 1 ? " after " + std::to_string(attempts) + " attempts, " +
+                                 std::to_string(static_cast<int>(waited + .5)) + " s"
+                           : std::string(" at once")));
+    }
     bool eyeTracker = false;
     if (gazeOffered_) {
         XrSystemEyeGazeInteractionPropertiesEXT gaze{XR_TYPE_SYSTEM_EYE_GAZE_INTERACTION_PROPERTIES_EXT};
@@ -189,7 +296,12 @@ void XrRuntime::initialize(
     XrSessionCreateInfo sci{XR_TYPE_SESSION_CREATE_INFO};
     sci.next = &binding;
     sci.systemId = system_;
-    xr(xrCreateSession(instance_, &sci, &session_), "Create XR session");
+    {
+        const auto made = xrCreateSession(instance_, &sci, &session_);
+        note(xr_connect::describe("openxr: create session", made));
+        xr(made, "Create XR session");
+        createdAt_ = now();
+    }
     xr(xrEnumerateReferenceSpaces(session_, 0, &count, nullptr), "Count reference spaces");
     std::vector<XrReferenceSpaceType> spaces(count);
     xr(xrEnumerateReferenceSpaces(session_, count, &count, spaces.data()), "Read reference spaces");
@@ -496,23 +608,57 @@ void XrRuntime::poll() {
     XrResult result;
     while ((result = xrPollEvent(instance_, &event)) == XR_SUCCESS) {
         if (event.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
+            const auto previous = state_;
             state_ = reinterpret_cast<XrEventDataSessionStateChanged*>(&event)->state;
+            char line[160];
+            std::snprintf(line, sizeof(line), "openxr: session %s -> %s at %.2f s", xr_connect::stateName(previous),
+                          xr_connect::stateName(state_), now() - createdAt_);
+            // A stop or a loss says how much memory Windows could still promise (November 17).
+            if (freeCommitMb && (state_ == XR_SESSION_STATE_STOPPING || state_ == XR_SESSION_STATE_LOSS_PENDING ||
+                                 state_ == XR_SESSION_STATE_EXITING)) {
+                const auto used = std::strlen(line);
+                std::snprintf(line + used, sizeof(line) - used, " (free commit %llu MB)", freeCommitMb());
+            }
+            note(line);
             if (state_ == XR_SESSION_STATE_READY && !running_) {
                 XrSessionBeginInfo begin{XR_TYPE_SESSION_BEGIN_INFO};
                 begin.primaryViewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
-                xr(xrBeginSession(session_, &begin), "Begin session");
+                const auto began = xrBeginSession(session_, &begin);
+                note(xr_connect::describe("openxr: begin session", began));
+                xr(began, "Begin session");
                 running_ = true;
                 previousTime_ = 0;
+                startFrames_ = 0;
+                startTraceDone_ = false;
             }
             if (state_ == XR_SESSION_STATE_STOPPING && running_) {
-                xr(xrEndSession(session_), "End session");
+                const auto ended = xrEndSession(session_);
+                note(xr_connect::describe("openxr: end session", ended));
+                xr(ended, "End session");
                 running_ = false;
             }
-            if (state_ == XR_SESSION_STATE_EXITING || state_ == XR_SESSION_STATE_LOSS_PENDING)
+            // The runtime ends it: LOSS_PENDING (a Link that dropped, the runtime restarting) or EXITING.
+            // Said once, so the player's log tells the runtime's end from Spidy's.
+            if (state_ == XR_SESSION_STATE_EXITING || state_ == XR_SESSION_STATE_LOSS_PENDING) {
                 exit_ = true;
+                if (endReason_.empty())
+                    endReason_ = state_ == XR_SESSION_STATE_LOSS_PENDING
+                                     ? "The VR runtime is losing the session (LOSS_PENDING): the headset or "
+                                       "its Link connection went away"
+                                     : "The VR runtime asked Spidy to exit (EXITING)";
+            }
         }
-        if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING)
+        if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
             exit_ = true;
+            note("openxr: instance loss pending (the VR runtime is going away)" +
+                 (freeCommitMb ? " (free commit " + std::to_string(freeCommitMb()) + " MB)" : std::string()));
+            if (endReason_.empty())
+                endReason_ = "The VR runtime is going away (instance loss pending)";
+        }
+        if (event.type == XR_TYPE_EVENT_DATA_EVENTS_LOST)
+            note("openxr: " +
+                 std::to_string(reinterpret_cast<XrEventDataEventsLost*>(&event)->lostEventCount) +
+                 " runtime events lost");
         if (event.type == XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED)
             readControllers();
         if (event.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
@@ -666,13 +812,19 @@ XrFrame XrRuntime::input(XrTime time) {
     return frame;
 }
 void XrRuntime::haptic(int hand, float strength, float seconds) {
-    if (hand < 0 || hand > 1 || state_ != XR_SESSION_STATE_FOCUSED)
+    pulse(hand, std::clamp(strength, 0.f, 1.f) * hapticScale_, seconds);
+}
+void XrRuntime::hapticUnscaled(int hand, float amplitude, float seconds) {
+    pulse(hand, amplitude, seconds);
+}
+void XrRuntime::pulse(int hand, float amplitude, float seconds) {
+    if (hand < 0 || hand > 1 || state_ != XR_SESSION_STATE_FOCUSED || !std::isfinite(amplitude))
         return;
     XrHapticActionInfo info{XR_TYPE_HAPTIC_ACTION_INFO};
     info.action = haptic_;
     info.subactionPath = handPaths_[hand];
     XrHapticVibration vibration{XR_TYPE_HAPTIC_VIBRATION};
-    vibration.amplitude = std::clamp(strength, 0.f, 1.f) * hapticScale_;
+    vibration.amplitude = std::clamp(amplitude, 0.f, 1.f);
     if (!(vibration.amplitude > 0))
         return;
     vibration.duration =
@@ -772,15 +924,42 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         return true;
     }
+    const unsigned frameNo = ++startFrames_;
+    const bool tracing = static_cast<bool>(startTrace) && !startTraceDone_ && frameNo <= 90;
+    auto trace = [&](const char* step, const char* extra = nullptr) {
+        if (!tracing || !startTrace)
+            return;
+        char line[384];
+        if (extra && extra[0])
+            std::snprintf(line, sizeof(line), "vr start: frame %u %s %s", frameNo, step, extra);
+        else
+            std::snprintf(line, sizeof(line), "vr start: frame %u %s", frameNo, step);
+        startTrace(line);
+    };
     XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState state{XR_TYPE_FRAME_STATE};
     auto phase = Clock::now();
-    xr(xrWaitFrame(session_, &wait, &state), "Wait frame");
+    {
+        frame_steps::Steps::Scope step(steps, frame_steps::waitFrame);
+        trace("wait", "calling xrWaitFrame");
+        xr(xrWaitFrame(session_, &wait, &state), "Wait frame");
+        if (tracing) {
+            char extra[160];
+            std::snprintf(extra, sizeof(extra), "ok shouldRender=%d period=%.1f ms",
+                          state.shouldRender ? 1 : 0, state.predictedDisplayPeriod * 1e-6);
+            trace("wait", extra);
+        }
+    }
     frameTiming_.wait = elapsed(phase);
     frameTiming_.period = state.predictedDisplayPeriod * 1e-6;
     phase = Clock::now();
     XrFrameBeginInfo begin{XR_TYPE_FRAME_BEGIN_INFO};
-    xr(xrBeginFrame(session_, &begin), "Begin frame");
+    {
+        frame_steps::Steps::Scope step(steps, frame_steps::beginFrame);
+        trace("begin", "calling xrBeginFrame");
+        xr(xrBeginFrame(session_, &begin), "Begin frame");
+        trace("begin", "ok");
+    }
     XrFrameEndInfo end{XR_TYPE_FRAME_END_INFO};
     end.displayTime = state.predictedDisplayTime;
     end.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
@@ -795,7 +974,9 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
         locateInfo.viewConfigurationType = XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO;
         locateInfo.displayTime = state.predictedDisplayTime;
         locateInfo.space = space_;
+        trace("locate", "calling xrLocateViews");
         xr(xrLocateViews(session_, &locateInfo, &validity, 2, &count, views.data()), "Locate stereo views");
+        trace("locate", "ok");
         constexpr XrViewStateFlags required =
             XR_VIEW_STATE_POSITION_VALID_BIT | XR_VIEW_STATE_ORIENTATION_VALID_BIT;
         tracked.valid = tracked.valid && count == 2 && (validity.viewStateFlags & required) == required;
@@ -810,8 +991,15 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
             }
         frameTiming_.tracking = elapsed(phase);
         phase = Clock::now();
+        trace("prepare", "calling prepare");
         const bool ready = prepare(tracked); // one pose batch for the complete pair
         frameTiming_.prepare = elapsed(phase);
+        if (tracing) {
+            char extra[160];
+            std::snprintf(extra, sizeof(extra), "shouldRender=%d views=%d ready=%d",
+                          state.shouldRender ? 1 : 0, tracked.valid ? 1 : 0, ready ? 1 : 0);
+            trace("prepare", extra);
+        }
         bool drawn = false;
         std::array<XrCompositionLayerProjectionView, 2> projectionViews{
             {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}, {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}}};
@@ -825,6 +1013,8 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
             XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
             try {
                 phase = Clock::now();
+                std::optional<frame_steps::Steps::Scope> imagesStep(std::in_place, steps, frame_steps::eyeImages);
+                trace("acquire", "calling xrAcquireSwapchainImage");
                 for (unsigned i = 0; i < 2; ++i) {
                     auto& eye = eyes_[i];
                     uint32_t image{};
@@ -841,7 +1031,18 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
                                                     static_cast<int32_t>(eye.height)};
                 }
                 frameTiming_.acquire = elapsed(phase);
-                drawn = draw(targets);
+                imagesStep.reset();
+                trace("acquire", "ok");
+                {
+                    frame_steps::Steps::Scope step(steps, frame_steps::gpuCopy);
+                    trace("copy", "drawing eye images");
+                    drawn = draw(targets);
+                    if (tracing) {
+                        char extra[48];
+                        std::snprintf(extra, sizeof(extra), "drawn=%d", drawn ? 1 : 0);
+                        trace("copy", extra);
+                    }
+                }
                 for (unsigned i = 0; i < 2; ++i) {
                     projectionViews[i].pose = targets[i].view.pose;
                     projectionViews[i].fov = targets[i].view.fov;
@@ -914,14 +1115,36 @@ bool XrRuntime::frameStereo(const std::function<bool(const XrFrame&)>& prepare,
         }
         endCalled = true;
         phase = Clock::now();
-        xr(xrEndFrame(session_, &end), "Submit stereo frame");
+        {
+            frame_steps::Steps::Scope step(steps, frame_steps::endFrame);
+            if (tracing) {
+                char extra[200];
+                std::snprintf(extra, sizeof(extra),
+                              "calling xrEndFrame layers=%u shouldRender=%d views=%d ready=%d drawn=%d",
+                              end.layerCount, state.shouldRender ? 1 : 0, tracked.valid ? 1 : 0, ready ? 1 : 0,
+                              drawn ? 1 : 0);
+                trace("end", extra);
+            }
+            xr(xrEndFrame(session_, &end), "Submit stereo frame");
+        }
         frameTiming_.end = elapsed(phase);
         frameTiming_.total = elapsed(start);
         lastFrameSubmitted_ = end.layerCount != 0;
+        if (tracing) {
+            char extra[80];
+            std::snprintf(extra, sizeof(extra), "ok submitted=%d layers=%u", lastFrameSubmitted_ ? 1 : 0,
+                          end.layerCount);
+            trace("end", extra);
+            if (lastFrameSubmitted_) {
+                startTraceDone_ = true;
+                startTrace("vr start: first headset frame submitted, stopping per-frame traces");
+            }
+        }
     } catch (...) {
         if (!endCalled) {
             end.layerCount = 0;
             end.layers = nullptr;
+            trace("end", "calling xrEndFrame after an error, layers=0");
             xrEndFrame(session_, &end);
         }
         throw;

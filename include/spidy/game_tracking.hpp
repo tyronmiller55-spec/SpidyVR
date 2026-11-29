@@ -1,12 +1,17 @@
 #pragma once
+#include "air_flip_tap.hpp"
 #include "head_clearance.hpp"
 #include "hand_collision.hpp"
+#include "handstand.hpp"
 #include "native_rays.hpp"
 #include "native_view.hpp"
 #include "realistic_flip.hpp"
 #include "recoil.hpp"
+#include "showtime_fan.hpp"
 #include "swing.hpp"
 #include "tracking.hpp"
+#include "view_ease.hpp"
+#include "vr_stabilize.hpp"
 #include "wall_roll.hpp"
 #include <algorithm>
 #include <cmath>
@@ -22,6 +27,12 @@ native_rays::Command controllerAimRays(const Input&, uint64_t serial);
 void appendTrackingRays(native_rays::Command&, const std::array<HeadClearance::Ray, 5>& head,
                         const std::array<native_rays::Ray, 2>& hands, native_rays::Ray roof,
                         unsigned phase);
+// SHOWTIME RAY FAN (showtime_fan.hpp): while Showtime's camera is out, the head's slots carry the fan instead
+// - as many of `fan`'s first `fanCount` as the aim, the hands' contact and the roof leave - then the hands
+// and the roof as above. Returns the fan rays sent.
+unsigned appendShowtimeFanRays(native_rays::Command&, const std::array<native_rays::Ray, 5>& fan,
+                               unsigned fanCount, const std::array<native_rays::Ray, 2>& hands,
+                               native_rays::Ray roof);
 struct GameMotionFrame {
     bool active{}, releaseWebs = true;
     bool controlledFlipControls{}; // A-toggled left-stick mode, separate from basic right-stick flips
@@ -89,6 +100,13 @@ struct GameMotionFrame {
     bool climbTracking{};
     std::array<Vec3, 2> climbGrips{}; // tracking metres relative to the head at hold entry
     std::array<float, 2> climbHold{};
+    // HANDSTAND (handstand.hpp, H1): this frame's catch, balance and exit,
+    // and how far the inverted eyes came down toward the floor (m).
+    handstand::Handstand::Out handstand{};
+    float handstandDrop{};
+    // VR STABILIZATION (vr_stabilize.hpp): the view tilt off upright, degrees: as the rig wanted it, as
+    // shown.
+    float vrTiltRaw{}, vrTiltShown{};
     Quat bodyTilt(bool runningPose = false) const {
         // The travel-driven wall-run gait stays in the wall frame. The camera
         // may stand on that wall, but it must not select a different body pose.
@@ -234,6 +252,13 @@ class FloorCrawlRoof {
     float held_{};
     bool duct_{};
 };
+// A move off the floor (the point jump since beta3f, ground flips since Nov 18)
+// is refused on the game's floor-crawl flag only in a duct: the flag also
+// lights for a hero ducking under anything low, in fights and in rooftop
+// parkour, where it is no reason to refuse him.
+inline bool floorCrawlRefuses(bool floorFlag, const FloorCrawlRoof& roof) {
+    return floorFlag && roof.duct();
+}
 // On the game's crawl the stick goes along the game camera's own look laid
 // onto the surface; where less than crawlLook of that look lies along the
 // surface (the camera faces it), along the camera's up laid onto it instead.
@@ -264,6 +289,11 @@ class FlipMotion {
         Quat head{};
         float seconds{};
         bool stickTracked = true;
+        // LEG CONTROL (leg_control.hpp): the body's turn this frame from the
+        // legs' swing, radians about the head's level right (+ nose up) and
+        // forward axes, and the flip rate's scale from the legs' spread.
+        float legPitch{}, legRoll{};
+        float spinScale = 1;
     };
     Quat update(const Sample&);
     Quat tilt() const { return tilt_; }
@@ -278,6 +308,22 @@ class FlipMotion {
     // Preserve the A latch so a button held across the reset is not a press.
     void reset();
     void reset(bool jump) { reset(); held_ = jump; }
+    // GROUND FLIPS (ground_flip.hpp; the owner, Nov 18: "every flip mode"): a launched turn, `spin` (tracking-local
+    // axes, rad/s; its size the rate) for `radians` in the air, then held for the landing (or A) to upright as any
+    // flip's tilt. The stick's steering waits while it turns.
+    void launch(Vec3 spin, float radians) {
+        const float rate = finite(spin) ? length(spin) : 0.f;
+        if (!(rate > 1e-4f) || !(radians > 0))
+            return;
+        launchAxis_ = spin / rate;
+        launchRate_ = rate;
+        launchLeft_ = radians;
+        if (phase_ == Phase::level)
+            turned_ = 0;
+        phase_ = Phase::held;
+        spin_ = {};
+    }
+    bool launching() const { return launchLeft_ > 0; }
 
   private:
     enum class Phase { level, rotating, held, settling };
@@ -288,6 +334,8 @@ class FlipMotion {
     float total_{}, left_{}, returnRate_{}, turned_{}, landed_{};
     float scale_ = 1;
     bool held_{}, resetHeld_{}, stickReady_{}, active_{};
+    Vec3 launchAxis_{1, 0, 0};
+    float launchRate_{}, launchLeft_{};
 };
 // Converts one complete predicted tracking sample into world-space head, eyes,
 // hand aims, and physical swing input. The game adapter still owns collision and
@@ -299,6 +347,53 @@ class GameTrackingRig {
     // player's actor, the world's while it stands. airborne: the player is in
     // the air, so the basic flip can use the right stick. surface: the
     // wall or ceiling that holds the player.
+    // HYBRID's animated walk-facing owns R-stick yaw. Do not rotate a hidden
+    // tracking rig behind its head-locked view; VR resumes the ordinary turn path.
+    void animatedYawOwner(bool on) {
+        animatedYawOwner_ = on;
+    }
+    // LEG CONTROL owns the right stick (CONTROLLED FLIPS, in the air): it
+    // turns nothing, and a push held into the landing is no snap turn.
+    // GROUND FLIPS (ground_flip.hpp, S2): the spin (world axes, rad/s) the realistic flips take on his first airborne
+    // frame after a flip jump's launch, as the handstand's leap lets go with its spin; with CONTROLLED or basic FLIPS
+    // the flip motion turns one full turn at that rate (FlipMotion::launch). Dropped if he is not off the ground within
+    // groundFlipWaitSeconds, or with no flip mode on. A fight does not stop it (the owner, Nov 18).
+    static constexpr float groundFlipWaitSeconds = .5f;
+    void groundFlip(Vec3 worldSpin) {
+        groundFlipSpin_ = finite(worldSpin) ? worldSpin : Vec3{};
+        groundFlipWait_ = length(groundFlipSpin_) > 0 ? groundFlipWaitSeconds : 0.f;
+    }
+    // GROUND FLIP OFF (F2, the Nov 19 log: 3 of 3 front flips dropped at 500 ms, "owned 0": the game's own air carried
+    // him, which the flips' airborne test - the swing's own flight - never counted): the swing reports him off the
+    // ground and off any wall this frame. Counts as the flips' air while a ground flip waits or spins.
+    void groundFlipOff(bool off) {
+        groundFlipOff_ = off;
+    }
+    // How many ground flips' spins were let go into the air, and how many ran out on the ground.
+    // DOUBLE-TAP A: double taps that turned him upside down, and whether one is held now (locked upside
+    // down).
+    unsigned airFlipInverts() const {
+        return airFlipInverts_;
+    }
+    bool airFlipHolding() const {
+        return airFlipHolding_;
+    }
+    unsigned groundFlipsReleased() const {
+        return groundFlipsReleased_;
+    }
+    unsigned groundFlipsLapsed() const {
+        return groundFlipsLapsed_;
+    }
+    void legStick(bool on) {
+        legStick_ = on;
+    }
+    // The legs' turn on the body for the next update (FlipMotion::Sample's
+    // legPitch, legRoll, spinScale); used once.
+    void legCoupling(float pitch, float roll, float spinScale) {
+        legPitch_ = std::isfinite(pitch) ? std::clamp(pitch, -.1f, .1f) : 0.f;
+        legRoll_ = std::isfinite(roll) ? std::clamp(roll, -.1f, .1f) : 0.f;
+        spinScale_ = std::isfinite(spinScale) ? std::clamp(spinScale, .5f, 2.f) : 1.f;
+    }
     GameMotionFrame update(const XrFrame&, Vec3 playerFeet, Vec3 gameForward, bool gameplay,
                            Vec3 surfaceUp = {0, 1, 0}, bool airborne = false, const SurfaceHold& surface = {},
                            Vec3 gameUp = {0, 1, 0});
@@ -442,6 +537,26 @@ class GameTrackingRig {
     void flight(RealisticFlight sample) {
         flight_ = sample;
     }
+    // HANDSTAND (handstand.hpp, H1; REALISTIC FLIPS only): its settings, and
+    // whether SpidyVR has the body in its air for the next update (a catch
+    // starts only there).
+    void handstandSettings(handstand::Params p) {
+        handstandParams_ = p;
+    }
+    // THE TOUCHDOWN CATCH (handstand.hpp): SpidyVR owns him and the game
+    // reports ground this frame; the floor's height (the actor's feet).
+    void handstandTouchdown(bool ground, bool aloft, float floorY) {
+        handstandGround_ = ground;
+        handstandAloft_ = aloft;
+        handstandFloorY_ = floorY;
+    }
+    // VR STABILIZATION: the CAMERA rows, HORIZON LEVEL and the bank's ANGLE on the rig's view tilt.
+    void vrStabilization(const vr_stabilize::Settings& s) {
+        vrStab_ = s;
+    }
+    void handstandVrAir(bool vrAir) {
+        handstandVrAir_ = vrAir;
+    }
     void momentumWallRun(float distance, float tilt, float bank, float lean) {
         momentumView_.distance = std::isfinite(distance) ? std::clamp(distance, .4f, 1.6f) : .95f;
         momentumView_.tilt = std::isfinite(tilt) ? std::clamp(tilt, -.523599f, .523599f) : .17453293f;
@@ -463,23 +578,67 @@ class GameTrackingRig {
     void wallRunBody(bool enabled, unsigned supports, Vec3 velocity) {
         runViewEnabled_ = enabled; runViewSupports_ = supports; runViewVelocity_ = velocity;
     }
+    // ANIMATED MOVES handoff: snap the tracking origin over the actor's current
+    // feet before the next update, keeping yaw so independent HMD look stays.
+    // Clears lean / surface / head-drop offsets built up while the view followed
+    // the anim head (those are camera/latch state, not the actor's place).
+    // Call on yield exit before the first mod-owned eyes/body frame.
+    void adoptFeet(Vec3 feet, const Pose& head);
+    // ANIMATED HYBRID G→T: re-anchor tracking eyes onto the view the player is
+    // already seeing (anim-head resolve). Sets origin + yaw so tracking-owned
+    // eyes land on worldEyes at worldLookYaw. Keeps standOff / runViewOffset /
+    // surface / headDrop (no rested snap). Pitch/roll of the anim head are
+    // discarded — level settle is the 180 ms hybrid blend's job.
+    void adoptEyes(Vec3 worldEyes, float worldLookYaw, const Pose& head);
+    // POSITION LOCK (hybrid_handoff::lockedOrigin): ANIM -> VR. Yaw as
+    // adoptEyes (the look continues), origin over the actor's feet as
+    // adoptFeet (anim-view offsets cleared). Returns how far, across the
+    // ground, the old adoptEyes placement would have put the head from the
+    // feet (the offset now discarded); -1 when nothing was done.
+    float lockToFeet(Vec3 feet, Vec3 worldEyes, float worldLookYaw, const Pose& head);
+    // Across-ground distance of the tracked head's floor point from `feet`.
+    float residualAcross(const Pose& head, Vec3 feet) const;
+    // PUNCH VIEW EASE (view_ease.hpp): after lockToFeet, offset the whole
+    // tracked placement (eyes, head, hands, webs, body) so the eyes stay on
+    // `worldEyes` (what the last animated frame showed), easing to the lock
+    // over `seconds`. The lock (rig origin) is not changed. Returns whether
+    // an ease began; the offset is startOffset() of viewEase().
+    bool beginViewEase(Vec3 worldEyes, const Pose& head, float seconds, float verticalSeconds = 0, float holdSeconds = 0,
+                       bool gentle = false, float farKeep = 0);
+    bool retimeViewEase(float seconds, float verticalSeconds) {
+        return viewEase_.retime(seconds, verticalSeconds);
+    }
+    void cancelViewEase(view_ease::End why) {
+        viewEase_.cancel(why);
+    }
+    const view_ease::Ease& viewEase() const {
+        return viewEase_;
+    }
     void reset();
 
   private:
+    bool pendingAdopt_{};
     RealisticFlipSettings autoSettings_{};
     RealisticFlight flight_{};
     RealisticFlip automatic_{};
     AutomaticHandMotion automaticHands_{};
     bool automaticStickReady_{}, automaticBrakeHeld_{}, automaticBrakeFromAir_{};
+    // DOUBLE-TAP A: UPSIDE DOWN (air_flip_tap.hpp): which way A's turn goes, and how many went upside down.
+    air_flip_tap::Tap airFlipTap_{};
+    unsigned airFlipInverts_{};
+    bool airFlipHolding_{};
     Rig rig_{};
     FlipMotion flip_{};
     Pose lastHead_{};
     Vec3 lastFeet_{}, standOff_{}, lastGameForward_{0, 0, -1};
     std::int64_t lastTime_{};
+    bool animatedYawOwner_{};
     bool initialized_{}, wasActive_{}, turnHeld_{}, pendingRecenter_{}, onSurface_{}, flips_{}, faceGame_{},
         sceneRuns_{}, facingValid_{};
     float facing_{}, activeFor_{};
     bool controlledFlips_{};
+    bool legStick_{};
+    float legPitch_{}, legRoll_{}, spinScale_ = 1;
     // The trigger webs, and the web button changed since the last frame of play.
     bool triggerWebs_{}, buttonsChanged_{};
     float snap_ = .5235988f, smooth_{};
@@ -515,6 +674,7 @@ class GameTrackingRig {
     float runCameraBank_{};
     unsigned runViewSupports_{};
     Vec3 runViewVelocity_{}, runViewOffset_{};
+    view_ease::Ease viewEase_;
     bool climbTrackingSet_{};
     Vec3 climbTrackingHead_{};
     float runIdleSeconds_{};
@@ -523,6 +683,23 @@ class GameTrackingRig {
     HeadClearance clearance_{};
     HandCollision handCollision_{};
     Recoil recoil_{};
+    // HANDSTAND: the state machine, its last output, the tilt at the catch,
+    // the eyes' drop and the palms' last tracked offsets from the head.
+    handstand::Params handstandParams_{};
+    handstand::Handstand handstand_{};
+    handstand::Handstand::Out handstandOut_{};
+    Quat handstandCatchTilt_{};
+    Vec3 groundFlipSpin_{};
+    bool groundFlipLive_{}; // released, until he lands: a fight does not calm the realistic flip
+    bool groundFlipOff_{};  // GROUND FLIP OFF: the swing reports him off the ground (and any wall)
+    float groundFlipWait_{};
+    unsigned groundFlipsReleased_{}, groundFlipsLapsed_{};
+    float handstandDrop_{};
+    vr_stabilize::Settings vrStab_{};
+    vr_stabilize::TiltFilter vrTilt_{};
+    bool handstandVrAir_{}, handstandSampled_{}, handstandGround_{}, handstandAloft_{};
+    float handstandFloorY_ = NAN;
+    std::array<Vec3, 2> handstandRel_{};
     Vec3 bodyCentre_{std::numeric_limits<float>::quiet_NaN(), 0, 0};
 };
 } // namespace spidy

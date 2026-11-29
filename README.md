@@ -1,3 +1,100 @@
+# SpidyVR Native Animation
+
+A modified community build on **Ilya Mezerowsky's SpidyVR 0.8.7**.
+Insomniac's original animation suite keeps playing while SpidyVR controls,
+your headset and controller-tracked arms are layered over it. Inspired by
+**vrfloofy's first-person mod**. GPL-3.0; not an official Marvel or Insomniac product.
+
+The testers' **CURRENT** build is **0.8.7-na-beta3p** (`b426479`, Nov 26), from the Releases page of
+[SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/latest).
+Open **Spidy Launcher.exe** and select **Native Animation**, between Options and
+Controls. The headset has the same settings under the **NA ·** tabs. New
+installations start in the recommended mode, with the current features on so you
+can try them; existing saved settings are migrated once (revision 16). [Player
+guide](docs/PLAYERS.md). [How Native Animation differs from SpidyVR](docs/NA_VS_SPIDYVR.md). The **NA · HELP** tab (the same pages as the launcher's
+Help and [docs/NA_HELP.md](docs/NA_HELP.md)) says what to try and how to report
+it.
+
+Use this fork for community-build support:
+https://github.com/tyronmiller55-spec/SpidyVR . The original Spidy launcher name,
+author credits, Discord and Ko-fi links are retained; Native Animation bugs do
+not belong in upstream Spidy's bug tracker. Source is provided under GPL-3.0.
+
+**Crime Run (prototype, branch `feat/087-crime-run`, also in `feat/087-polish`):** a roguelike random-crime mode, off by default. Turn **Crime
+Run** on in the launcher (Kicks & Combat page), then start a run anywhere in the open world from the phone's new
+**CRIME RUN** app. Crimes appear around you as pillars of light at regular times - beacons to reach and hold, or the
+game's own thugs to take down - each on a timer. You start at 20,000 points: stops add points (more the faster),
+misses take them away; hit zero and the run is lost, stop 20 crimes and it is won, with ranks from Rookie to Amazing
+on the way. No enemies are spawned and the game itself is unchanged. [docs/CRIME_RUN.md](docs/CRIME_RUN.md).
+
+Windows package: **Spidy-0.8.7-na-beta2-win64-<commit>.zip** (version **0.8.7-na-beta2**). Extract into a
+writable folder outside the game install. Never copy the mod into the game's folder.
+
+**0.8.7-na-beta3** (test build, Nov 21; not CURRENT): cleaner handoffs - his head is read before his body is
+shown, landings snap the view onto his head with a short settle, the view follows your walking back onto his neck
+smoothly, a per-switch head-gap log line; handstands from 60 degrees; Showtime steps out on its own for Y+B
+finishers and web strikes. Build **beta3b** (same version) splits Showtime's automatic camera into finishers, web
+strikes and dodges with how-often controls, and adds double-tap A in the air to turn upside down (hold to stay).
+Build **beta3c** makes swing lines work round edges, in both hands and while climbing, swing free until they fade,
+and hand over to stick-click web lines. The hanging line now really pulls on the swing (ROPE PHYSICS, on at 100%).
+Build **beta3d** steps Showtime out only for the game's own web strikes, with your SpidyVR punches on their own
+switch (off). It fixes auto Showtime for Y+B finishers, adds a double tap and hold on the reel trigger to pay a
+web's line out, and lets arm spin, midair poses, the air dodge and the landing blend work while swinging.
+Build **beta3e** lets the point jump (A+B) take you off a wall grab, makes walls something you slide on until
+you grip them with a palm (then crawl as usual), and adds rope weight (200%) and rope drag sliders for the swing
+line. Build **beta3f** starts on kicks: an air kick at an enemy a little out of reach flies you at him and stops
+you on the blow (KICK LUNGE), a kick you start ticks the controllers (KICK FEEL), and the log says who was in reach.
+The point jump now works in fights, ducking and on rooftops; it is refused on the floor-crawl flag only in a real
+duct. Build **beta3g** reworks the web rope - steady fixed steps that settle, a line that pulls taut under your
+weight at the new 100% rope weight, and lines kept through wraps - and kick animation: a wind-up, snap and recoil,
+the chest leaning in, legs carrying your travel, plus a target ring, a ground lunge, a rebound off a landed air kick
+and a rope assist. Build **beta3h-polish** is the Crime Run port plus a polish pass: a failed save of the SPIDY VR
+tab is tried again, Crime Run's quit confirm and swing asks freeze during a pause or load, and the overlay and
+Crime Run HUD no longer allocate every frame. No new setting; off still equals beta3g with Crime Run off.
+Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line overlay, closes animated hands on a
+web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
+[Checklist](docs/NA_BETA3.md).
+
+**0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).
+
+**0.8.7-na-beta3t** (test build, Nov 28; not CURRENT): after beta3s made the view 1:1, this keeps the drawn body with the headset so he is not left a metre off. Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3t-the-body-stays-with-the-headset).
+
+**0.8.7-na-beta3s** (test build, Nov 28; not CURRENT): Unified handoff (on, revision 29; off equals beta3r) pre-poses the incoming body to your headset and hands over in one frame; Quest Link sessions get an advice-only reminder to turn ASW off. [Checklist](docs/NA_BETA3.md#beta3s-unified-handoff-and-asw-advice).
+
+**0.8.7-na-beta3p** (CURRENT, Nov 26): the beta3 series - the 0xC00000FD crash fix, HEAD LEVEL as the default with Level keeps him with you, the smoothing clock fix, wall running back with sticky palms and wall fling any way, grip-held handstands, the web held in the fist; see the [checklist](docs/NA_BETA3.md).
+
+**0.8.7-na-beta2** (CURRENT before beta3p, Nov 21): point jumps play the game's whole jump sound set; Y+B finishers stay the
+game's own and a grip no longer cancels one; **air dodge on B** in SpidyVR's air (the left stick picks the way;
+A+B, X+B and Y+B keep their chords); a **Showtime ray fan** that pulls the camera in before walls and trails less
+at speed; **sticky handstands** that survive short tracking drops; wrist shooters LOCKED TO ARM that stay on the
+forearm when the wrist bends back and offset toward the palm; and **full-length swing lines** that keep their
+length as slack (reeling shortens them; a toggle in NA · WEB SHOOTERS; looks only). All features stay on for
+testing (revisions 15 and 16; a saved off stays off). Known issues: wrist shooters are not yet perfectly aligned,
+the head can briefly part from the neck during some handoffs, and handstands rarely catch. Headset checklist:
+[docs/NA_BETA2.md](docs/NA_BETA2.md).
+
+**0.8.7-na-beta1** (Nov 19): every Native Animation setting sits in the headset menu's **NA ·** tabs
+(CORE, CAMERA, HANDOFF, BODY & LEGS, KICKS & COMBAT, WEB SHOOTERS, POINT JUMP, SHOWTIME) and **NA · HELP**.
+New in play: Spidey's own jump grunt on point jumps, ground flips and handstand leaps, a WALL JUMP SOUND
+choice, louder hits, air kicks that find the enemy your punches are locked on, earlier upright landings,
+ground flips that spin in the game's air, a 120 ms minimum takeover before a landing hands back, steadier
+handstands, webs that point where your controller does, Showtime arms at Spidey's own length, and hand grab
+class rules. Showtime, air kicks, hand grab, web tethers, wall brake, grip fling, point jump and the mid-air
+landing handoff are on by default so testers can try them (a saved off stays off after this revision). X and Y
+stay instant; sound-trace, head-probe and run-log stay off; wall jump sound is unchanged. What changed and why:
+[docs/CHANGELOG.md](docs/CHANGELOG.md); what to check in the headset and how the zip is built:
+[docs/NA_BETA1.md](docs/NA_BETA1.md).
+Other mods: [docs/MOD_COMPAT.md](docs/MOD_COMPAT.md). Known issues: the game may report a harmless crash
+(0xC0000409) as it exits; DLSS can fail under video-memory pressure (lower the DLSS quality or the texture
+budget).
+
+---
+
+## Original Spidy README
+
+> [!NOTE]
+> **Community build — SpidyVR 0.8.0 + Native Run Beta.** This fork offers an unofficial beta with opt-in NATIVE RUN and other movement/web features: [download](https://github.com/tyronmiller55-spec/SpidyVR/releases/tag/v0.8.0-native-run-beta1) · [what it is & how to enable](docs/NATIVE_RUN_BETA.md). Not endorsed by Ilya; report bugs on [this fork's Issues](https://github.com/tyronmiller55-spec/SpidyVR/issues). The official Spidy is at [IlyaMez/SpidyVR](https://github.com/IlyaMez/SpidyVR).
+
 <p align="center">
   <a href="https://github.com/IlyaMez/SpidyVR/releases/latest"><img src="docs/images/readme/hero.jpg" alt="Spider-Man in full VR. Spidy is a free PC VR mod for Marvel's Spider-Man Remastered, recorded in the headset on Quest 3." width="100%"></a>
 </p>
@@ -282,6 +379,7 @@ AIM MARKERS in VR settings (or *Aim markers* in the launcher) hides them.
 | "VR needs administrator rights" (0.2.9 and older: "[WinError 5] Access is denied", then "No loaded player within three minutes") | Steam or the game runs as administrator, and Windows keeps other programs out of such a game. Choose *Restart as administrator* when the launcher asks (older versions: right-click Spidy Launcher > *Run as administrator*), close the game, press **START VR**. If that changes nothing, allow the Spidy folder in your antivirus. |
 | The picture breaks up | Close the game and start it from the launcher, which gives it the render memory VR needs. |
 | Low frame rate | Lower the game's own graphics settings (players get good frame rates on a GTX 1080 that way). Set *Upscaling* in the launcher to Balanced or Performance, then lower *Render resolution* or the streaming quality in Virtual Desktop. On a laptop, plug it in and choose its highest performance mode. 90 Hz paces more evenly than 120 Hz. |
+| VR crashes a few seconds after start on Meta Quest Link, or the picture warps / stutters at half rate | Turn **Asynchronous Spacewarp (ASW)** off. In **Oculus Debug Tool** (run as administrator): `C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugTool.exe`, or `C:\Program Files\Meta Horizon\Support\oculus-diagnostics\OculusDebugTool.exe`. Under **Service**, set **(PC) Asynchronous Spacewarp** to **Disabled**, then use **Service → Restart Oculus Service** if the change does not stick. This is Meta's documented switch. The owner found Link 1.210 plays smoothly with ASW off. |
 | Blurry edges | Set *Upscaling* in the launcher to High or Off, then raise *Render resolution* above 100% (try 125%); both cost frame rate and memory. |
 | Web balls fly when you meant to reel | The trigger (the grip with WEB BUTTON: TRIGGER) reels only while that hand's web is attached; on a hand without a web it shoots. |
 

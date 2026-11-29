@@ -1,4 +1,5 @@
 #include "spidy/swing.hpp"
+#include "spidy/rope_pull.hpp"
 #include "spidy/run_update.hpp"
 #include <stdexcept>
 
@@ -278,6 +279,11 @@ void Swing::setGravity(float gravity) {
         throw std::invalid_argument("Invalid swing gravity");
     config_.gravity = gravity;
 }
+void Swing::setPoseCoupling(float inertia) {
+    if (!std::isfinite(inertia))
+        inertia = 1.f;
+    poseSteer_ = 1.f / std::clamp(inertia, .55f, 1.35f);
+}
 void Swing::allowAirAnchors(bool allowed) {
     config_.airAnchors = allowed;
 }
@@ -287,12 +293,19 @@ void Swing::allowWalls(bool allowed) {
         leaveWall();
 }
 void Swing::leaveWall() {
-    if (wall_.on)
+    if (wall_.on) {
         events_.push_back({EventKind::WallOff, -1, .2f});
+        // GRIP TO STICK: whether the next wall met sticks (wall_slide::carries).
+        leftStuck_ = wall_.stuck;
+        sinceLeftWall_ = 0;
+    }
     wall_ = {};
     climbing_ = {};
     wallLost_ = 0;
     wrapWay_ = {};
+    runBlend_ = 0;
+    for (auto& p : palms_)
+        p.touching = false;
 }
 void Swing::joinWall(const RayHit& hit) {
     const Vec3 n = hit.normal;
@@ -322,7 +335,10 @@ void Swing::joinWall(const RayHit& hit) {
     body_.velocity = along - n * into;
     if (!wall_.on) {
         wall_.seconds = 0;
+        wall_.stuck = false;
         events_.push_back({EventKind::WallOn, -1, std::clamp(into / 20, .2f, 1.f)});
+        if (gripToStick_)
+            ++wallSlides_;
     }
     wall_.on = true;
     wall_.normal = n;
@@ -339,8 +355,70 @@ void Swing::offerWall(const RayHit& wall) {
     mountWall_ = {wall.point, n, wall.surface, true};
     offered_ = true;
 }
+void Swing::stickWall() {
+    if (!wall_.on || wall_.stuck)
+        return;
+    wall_.stuck = true;
+    if (gripToStick_) {
+        ++wallSticks_;
+        // A slide counted for a wall that stuck at once (a mount, a wall carried on) was none.
+        if (wall_.seconds <= 0 && wallSlides_ > 0)
+            --wallSlides_;
+    }
+}
+void Swing::stickInputs(const Input& in, const WorldQueries& world) {
+    // GRIP TO STICK: a grip closed with the palm at the wall (hand climbing's own test, with hand climbing on
+    // or off, the stick pushed or not) sticks the body; hand climbing's hold (climbInputs) sticks it too.
+    if (!gripToStick_ || !wall_.on || wall_.stuck || !in.focused)
+        return;
+    for (int i = 0; i < 2; ++i) {
+        const auto& h = in.hands[i];
+        if (climbing_[i].attached) {
+            stickWall();
+            return;
+        }
+        if (webs_[i].attached || !h.tracked || !finite(h.wallPosition) || !std::isfinite(h.wallGrip) ||
+            h.wallGrip <= .65f)
+            continue;
+        if (pointsAtWall(h) && wallContact(h, world)) {
+            // The grip catches the slide, as hand climbing's hold does (the WALL BRAKE is hand climbing's).
+            stickWall();
+            body_.velocity = wall_.normal * dot(body_.velocity, wall_.normal);
+            return;
+        }
+    }
+}
+void Swing::palmInputs(const Input& in, const WorldQueries& world) {
+    // STICKY PALMS (wall_feel.hpp): which open palms touch the wall the body slides or runs on (hand climbing's
+    // palm test, GRIP TO STICK's wall), and how each sweeps: its motion against the head, turned into the world.
+    if (!stickyPalms_)
+        return;
+    const float dt = climbSeconds_;
+    const bool onSlide = gripToStick_ && wall_.on && !wall_.stuck && in.focused && length(wrapWay_) <= .5f;
+    for (int i = 0; i < 2; ++i) {
+        auto& p = palms_[i];
+        const auto& h = in.hands[i];
+        const bool valid = in.focused && h.tracked && finite(h.gripRelativeToHead) && std::isfinite(in.trackingYaw);
+        if (!valid) {
+            p = {};
+            continue;
+        }
+        const bool turned = !p.have || dt > .1f || std::abs(std::remainder(in.trackingYaw - p.yaw, 6.2831853f)) > .12f;
+        if (!turned && dt > 0)
+            p.sweep = wall_feel::smoothSweep(p.sweep, trackingTurn(in).rotate(h.gripRelativeToHead - p.previous) / dt, dt);
+        else
+            p.sweep = {};
+        p.previous = h.gripRelativeToHead;
+        p.yaw = in.trackingYaw;
+        p.have = true;
+        const float squeeze = std::isfinite(h.wallGrip) ? h.wallGrip : 0.f;
+        p.touching = onSlide && !webs_[i].attached && !climbing_[i].attached && squeeze <= wall_feel::openPalm &&
+                     finite(h.wallPosition) && pointsAtWall(h) && wallContact(h, world).has_value();
+    }
+}
 void Swing::senseWall(float dt, const Input& in, const WorldQueries& world) {
     sinceWallJump_ += dt;
+    sinceLeftWall_ += dt;
     backLeft_ = std::max(0.f, backLeft_ - dt);
     const bool offered = offered_;
     offered_ = mounting_ = false;
@@ -384,6 +462,7 @@ void Swing::senseWall(float dt, const Input& in, const WorldQueries& world) {
     }
     if (body_.grounded) {
         leaveWall();
+        leftStuck_ = false;
         crest_ = 0;
         // No mounts (mountFromGround, allowMounts): the game's crawl offered
         // to the swing is not taken from it, nor is a wall the stick walks
@@ -445,6 +524,7 @@ void Swing::senseWall(float dt, const Input& in, const WorldQueries& world) {
                                            : limited(body_.velocity - n * dot(body_.velocity, n),
                                                      config_.wallWalkSpeed);
             joinWall(mountWall_);
+            stickWall(); // GRIP TO STICK: a mount is a crawl the player asked for
             return;
         }
     }
@@ -613,8 +693,14 @@ void Swing::senseWall(float dt, const Input& in, const WorldQueries& world) {
     // fall (the player, October 14: "i went forward, wall walked to the vent
     // and fell"). A climb is never interrupted; only STARTING one is refused
     // when new walls are off, which offerWall does.
-    if (wall)
+    if (wall) {
+        const bool carried = wall_slide::carries(leftStuck_, sinceLeftWall_, sinceWallJump_);
         joinWall(*wall);
+        // GRIP TO STICK: a wall the body was stuck to, lost by itself (the next face of a shaft, the wall
+        // past a gap), carries on stuck.
+        if (carried)
+            stickWall();
+    }
 }
 std::optional<RayHit> Swing::wallContact(const HandInput& hand, const WorldQueries& world) const {
     const Vec3 n = wall_.normal;
@@ -663,6 +749,8 @@ void Swing::climbInputs(const Input& in, const WorldQueries& world) {
         c.held = valid ? held : true;
         if (!held || (c.attached && !world.exists(c.surface)))
             c.attached = false;
+        if (!c.attached)
+            c.braking = false;
         if (press && !webs_[i].attached && wallHand(i, in, world)) {
             const auto hit = wallContact(h, world);
             if (hit) {
@@ -670,6 +758,16 @@ void Swing::climbInputs(const Input& in, const WorldQueries& world) {
                 c.surface = hit->surface;
                 c.previous = h.gripRelativeToHead;
                 events_.push_back({EventKind::WallGrip, i, .45f});
+                stickWall(); // GRIP TO STICK: hand climbing's hold sticks the body
+                // WALL BRAKE (grip.hpp): a press on a sliding body is friction, not a stop at once; with
+                // the other hand holding, the body's speed is the hand's own and the brake stays out.
+                if (gripBrake_ && !climbing_[1 - i].attached) {
+                    const Vec3 slide = body_.velocity - wall_.normal * dot(body_.velocity, wall_.normal);
+                    if (grip::brakeBegins(length(slide), grip_)) {
+                        c.braking = true;
+                        ++gripReport_.brakes;
+                    }
+                }
             }
         }
         c.rate = {};
@@ -678,7 +776,82 @@ void Swing::climbInputs(const Input& in, const WorldQueries& world) {
                                  std::max(climbSeconds_, 1e-3f), 3.f);
             c.rate -= wall_.normal * dot(c.rate, wall_.normal);
             c.previous = h.gripRelativeToHead;
+            c.press = std::clamp(-dot(h.wallPosition - wall_.point, wall_.normal), 0.f, grip_.maxPress);
             hands_[i].held = true;
+        }
+    }
+}
+std::optional<RayHit> Swing::palmContact(const HandInput& hand, const WorldQueries& world) const {
+    if (!finite(hand.wallPosition))
+        return {};
+    const Vec3 forward = normalized(hand.aim.orientation.rotate({0, 0, -1}));
+    if (!finite(forward) || length(forward) < .5f)
+        return {};
+    // From a little behind the palm (the tracked hand may be past the face), to the contact reach ahead.
+    const float back = .15f;
+    const auto hit =
+        world.bodyRaycast(hand.wallPosition - forward * back, forward, back + grip_.contactReach);
+    if (hit && hit->fixed && world.exists(hit->surface) && finite(hit->point) && finite(hit->normal) &&
+        dot(hit->normal, forward) < -.3f)
+        return hit;
+    return {};
+}
+bool Swing::gripHand(int i, const Input& in, const WorldQueries& world) const {
+    if (!gripFling_ || i < 0 || i > 1 || webs_[i].attached || !in.focused)
+        return false;
+    const auto& h = in.hands[i];
+    if (!h.tracked || !finite(h.wallPosition) || !finite(h.gripRelativeToHead) ||
+        !std::isfinite(h.wallGrip) || h.wallGrip <= .35f)
+        return false;
+    return gripHands_[i].gripping() || palmContact(h, world).has_value();
+}
+void Swing::gripInputs(const Input& in, const WorldQueries& world) {
+    gripReport_.brakeHands = 0;
+    gripReport_.brakeSpeed = gripReport_.brakeDecel = 0;
+    if (!gripFling_)
+        return;
+    const float dt = std::max(climbSeconds_, 1e-3f);
+    std::array<grip::Hand::Out, 2> outs{};
+    for (int i = 0; i < 2; ++i) {
+        auto& g = gripHands_[i];
+        const auto& h = in.hands[i];
+        grip::Hand::Frame f;
+        f.dt = dt;
+        f.valid = in.focused && h.tracked && !webs_[i].attached && finite(h.gripRelativeToHead) &&
+                  finite(h.wallPosition) && std::isfinite(h.wallGrip) && std::isfinite(in.trackingYaw);
+        if (!f.valid) {
+            g.reset();
+            gripHave_[i] = false;
+            continue;
+        }
+        f.squeeze = h.wallGrip;
+        f.wall = climbing_[i].attached;
+        f.turned = !gripHave_[i] || std::abs(std::remainder(in.trackingYaw - gripYaw_[i], 6.2831853f)) > .12f;
+        if (!f.turned)
+            f.velocity = trackingTurn(in).rotate(h.gripRelativeToHead - gripPrevious_[i]) / dt;
+        gripPrevious_[i] = h.gripRelativeToHead;
+        gripYaw_[i] = in.trackingYaw;
+        gripHave_[i] = true;
+        // A contact is looked for only as the grip closes.
+        f.contact = !f.wall && !g.gripping() && h.wallGrip > .65f && palmContact(h, world).has_value();
+        outs[i] = g.update(f, grip_);
+        if (outs[i].pressed)
+            ++gripReport_.grips;
+    }
+    // A pull let go of launches him only when no other hand still holds on (hand over hand on a wall, the
+    // one letting go is a stroke, not a throw).
+    for (int i = 0; i < 2; ++i) {
+        if (!outs[i].released)
+            continue;
+        if (gripHands_[1 - i].gripping() || climbing_[1 - i].attached)
+            continue;
+        if (length(outs[i].launch) <= 0) {
+            ++gripReport_.slow;
+            continue;
+        }
+        if (!flingQueued_ || length(outs[i].launch) > length(flingVelocity_)) {
+            flingQueued_ = true;
+            flingVelocity_ = outs[i].launch;
         }
     }
 }
@@ -693,6 +866,34 @@ void Swing::wallMotion(float dt, const Input& in) {
         return;
     }
     if (handClimb_ && climbingHands()) {
+        // WALL BRAKE (grip.hpp): the hands that closed on a slide slow it, summing their friction; under
+        // stopSpeed each one turns into the hold below.
+        if (gripBrake_) {
+            const Vec3 slide = body_.velocity - n * dot(body_.velocity, n);
+            const float speed = length(slide);
+            unsigned braking{};
+            float decel{};
+            for (int i = 0; i < 2; ++i) {
+                auto& c = climbing_[i];
+                if (!c.attached || !c.braking)
+                    continue;
+                if (grip::brakeEnds(speed, grip_)) {
+                    c.braking = false;
+                    continue;
+                }
+                braking |= 1u << i;
+                decel += grip::brakeDecel(c.press, grip_);
+            }
+            if (braking) {
+                decel = grip::brakeTotal(decel, grip_);
+                const float slower = grip::brakeSpeed(speed, decel, dt);
+                body_.velocity = slide * (slower / speed);
+                gripReport_.brakeHands = braking;
+                gripReport_.brakeSpeed = speed;
+                gripReport_.brakeDecel = decel;
+                return;
+            }
+        }
         Vec3 pull{};
         unsigned count{};
         for (const auto& hand : climbing_)
@@ -704,8 +905,42 @@ void Swing::wallMotion(float dt, const Input& in) {
         body_.velocity = limited(pull / static_cast<float>(count), config_.maxSpeed);
         return;
     }
+    if (gripToStick_ && !wall_.stuck) {
+        // GRIP TO STICK (wall_slide.hpp): not stuck, the body slides - gravity along the wall less friction,
+        // the speed it came with kept; the stick does not crawl. A grip sticks it (stickInputs).
+        const float out = dot(body_.velocity, n);
+        const Vec3 now = body_.velocity - n * out;
+        Vec3 along = wall_slide::step(now, n, config_.gravity, slideFriction_, dt);
+        // WALL FEEL, wall run (wall_feel.hpp): the stick pushed toward the wall blends the slide into the
+        // stick's wall run, the stuck wall's below, in the stick's direction; let go, back into the slide.
+        if (runPush_) {
+            const Vec3 move = finite(in.move) ? limited(in.move, 1) : Vec3{};
+            runBlend_ = wall_feel::blend(runBlend_, -dot(move, n), runBlendSeconds_, dt);
+            if (runBlend_ > 0)
+                along = wall_feel::mix(along, wallRun(now, n, in, dt), runBlend_);
+        }
+        // STICKY PALMS: open palms on the wall hold the slide or the run softly, only while they touch.
+        if (stickyPalms_) {
+            Vec3 sweep{};
+            unsigned count{};
+            for (const auto& p : palms_)
+                if (p.touching) {
+                    sweep += p.sweep;
+                    ++count;
+                }
+            if (count)
+                along = wall_feel::palms(along, n, sweep / static_cast<float>(count), count, stickyStrength_, dt,
+                                         config_.maxSpeed);
+        }
+        body_.velocity = limited(along + n * (press_ ? -config_.pressSpeed : out), config_.maxSpeed);
+        return;
+    }
+    runBlend_ = 0;
     const float out = dot(body_.velocity, n);
-    Vec3 along = body_.velocity - n * out;
+    const Vec3 along = wallRun(body_.velocity - n * out, n, in, dt);
+    body_.velocity = limited(along + n * (press_ ? -config_.pressSpeed : out), config_.maxSpeed);
+}
+Vec3 Swing::wallRun(Vec3 along, Vec3 n, const Input& in, float dt) const {
     // What of the stick points into the wall goes up it: pushed at a wall,
     // the body climbs.
     const Vec3 up = normalized(Vec3{0, 1, 0} - n * n.y);
@@ -724,7 +959,7 @@ void Swing::wallMotion(float dt, const Input& in) {
             along = along * (std::max(0.f, slower) / speed);
         }
     }
-    body_.velocity = limited(along + n * (press_ ? -config_.pressSpeed : out), config_.maxSpeed);
+    return along;
 }
 void Swing::holdWall(float dt, float before, const World* collision) {
     const Vec3 n = wall_.normal;
@@ -751,12 +986,23 @@ void Swing::holdWall(float dt, float before, const World* collision) {
         body_.velocity -= n * out;
     wall_.distance = distance + shift;
 }
+void Swing::kickAssist(const KickAssist& assist, const swing_kick::Config& config) {
+    const bool begins = assist.on && !kick_.on;
+    kick_ = assist;
+    kick_.on = assist.on && finite(assist.aim) && std::isfinite(assist.weight) && assist.weight > 0;
+    kickConfig_ = config;
+    if (begins && kick_.on) {
+        kickStart_ = {webs_[0].length, webs_[1].length};
+        kickReport_ = {};
+    }
+}
 void Swing::reset(Body b) {
     resetGestures();
     if (!finite(b.position) || !finite(b.velocity))
         throw std::invalid_argument("Invalid body");
     clearSlingshot();
     body_ = b;
+    overLimit_.reset();
     endLandCarry();
     webs_ = {};
     hands_ = {};
@@ -770,6 +1016,24 @@ void Swing::reset(Body b) {
     runJump_ = 0;
     leapQueued_ = 0;
     leapHeld_ = false;
+    kick_ = {};
+    kickKeep_ = -1;
+    pullOn_ = false;
+    ropePull_ = {};
+    for (auto& hand : hands_) {
+        hand.reelingOut = hand.reelDown = false;
+        hand.reelTap.reset();
+    }
+    pulled_ = pullAir_ = 0;
+    pointJumpQueued_ = pointJumpOffCrawl_ = false;
+    pointJumpVelocity_ = {};
+    airDodgeQueued_ = false;
+    airDodgeVelocity_ = {};
+    kickLungeQueued_ = false;
+    kickImpulseQueued_ = false;
+    flingQueued_ = false;
+    gripHands_ = {};
+    gripHave_ = {};
     wall_ = {};
     wallLost_ = crest_ = 0;
     wrapWay_ = {};
@@ -803,9 +1067,11 @@ void Swing::release(int i, EventKind reason) {
     hands_[i].zipUsed = false;
     hands_[i].ropeClimbing = false;
     hands_[i].reeling = false;
+    hands_[i].reelingOut = false;
     hands_[i].pullDistance = hands_[i].pullTime = hands_[i].obstructed = hands_[i].winch = 0;
     hands_[i].slack = 0;
     hands_[i].passing = false;
+    hangingPullTaut_[i] = false;
 }
 bool Swing::blocks(const RayHit& hit, Vec3 from, Vec3 anchor, bool bend) const {
     const float clearance =
@@ -986,6 +1252,9 @@ void Swing::inputs(float dt, const Input& in, const WorldQueries& world) {
         zipGestureBlock_ = .2f;
     climbSeconds_ = dt;
     climbInputs(in, world);
+    stickInputs(in, world);
+    palmInputs(in, world);
+    gripInputs(in, world);
     // JUMP ALWAYS: a press while the swing runs the body on the ground
     // (SPIDY RUN, the landing carry) ends that run; the game has the body
     // back and makes the jump (the caller holds its A until then:
@@ -1039,6 +1308,10 @@ void Swing::inputs(float dt, const Input& in, const WorldQueries& world) {
                     s.triggerReleased = true;
                 s.reeling = s.triggerReleased && h.trigger > .65f;
             }
+            // REEL OUT: a hand not seen pays nothing out (its press waits to be let go of).
+            s.reelDown = keep && reel_out::pressed(h.trigger, s.reelDown);
+            s.reelingOut = false;
+            s.reelTap.update(dt, s.reelDown, false, reelOut_);
             if (!keep) // let go of by its button, or by the hand's loss
                 release(i, h.lost ? EventKind::Release : EventKind::TrackingLost);
             s.sample = false;
@@ -1146,10 +1419,15 @@ void Swing::inputs(float dt, const Input& in, const WorldQueries& world) {
                 events_.push_back({EventKind::Miss, i, .15f});
             }
         }
+        // REEL OUT (reel_out.hpp, beta3d): the second press of a double tap, held, pays the line out instead
+        // of reeling it in (not while this hand climbs a shared strand hand over hand).
+        s.reelDown = reel_out::pressed(h.trigger, s.reelDown);
+        s.reelingOut =
+            s.reelTap.update(dt, s.reelDown, w.ready() && !w.catching && !s.ropeClimbing, reelOut_);
         if (w.ready()) {
             if (h.trigger < .35f)
                 s.triggerReleased = true;
-            const bool reel = s.triggerReleased && h.trigger > .65f;
+            const bool reel = s.triggerReleased && h.trigger > .65f && !s.reelingOut;
             if (reel && !s.reeling) {
                 // A yank/forward swing leaves slack. Starting a winch should
                 // engage at the current distance, not spend seconds winding in
@@ -1294,9 +1572,9 @@ void Swing::gestures(float dt, const Input& in, const WorldQueries&) {
         const Vec3 sideways = delta[pulling] - radial * dot(delta[pulling], radial);
         const float speed = length(body_.velocity);
         if (speed > 2 && length(sideways) < config_.maxHandSpeed * dt) {
-            const Vec3 desired = normalized(body_.velocity + sideways * 20.f) * speed;
+            const Vec3 desired = normalized(body_.velocity + sideways * (20.f * poseSteer_)) * speed;
             // Turn existing momentum; do not create speed or move the anchor.
-            const Vec3 steered = body_.velocity + limited(desired - body_.velocity, 25.f * dt);
+            const Vec3 steered = body_.velocity + limited(desired - body_.velocity, 25.f * poseSteer_ * dt);
             if (length(steered) > .01f)
                 body_.velocity = normalized(steered) * speed;
         }
@@ -1514,6 +1792,115 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
         }
         leapQueued_ = 0;
     }
+    if (kickKeep_ >= 0) {
+        // A kick's blow landed: the player keeps this much of his velocity and swings on.
+        if (!body_.grounded && !wall_.on)
+            body_.velocity = body_.velocity * kickKeep_;
+        kickKeep_ = -1;
+    }
+    if (kickImpulseQueued_) {
+        // KICK REBOUND: off the enemy, after the recoil (in the air only).
+        if (!body_.grounded && !wall_.on) {
+            body_.velocity = limited(body_.velocity + kickImpulse_, config_.maxSpeed);
+            ++kickImpulses_;
+        }
+        kickImpulseQueued_ = false;
+    }
+    if (pointJumpQueued_) {
+        // POINT JUMP: off the ground, a perch or Spidy's wall the way he looks
+        // (game_xr aimed it out of the surface). Takes the place of any leap
+        // or jump this step; never the point launch. POINT JUMP CANCELS WALL
+        // GRABS (beta3e): off the game's own crawl or run as well, when asked
+        // so (the hold there is the game's: the jump takes the body off it).
+        if (body_.grounded || wall_.on || (pointJumpOffCrawl_ && length(support_) > .5f)) {
+            body_.velocity = limited(pointJumpVelocity_, config_.maxSpeed);
+            if (wall_.on) {
+                leaveWall();
+                sinceWallJump_ = 0;
+                mountLeft_ = 0;
+            }
+            body_.grounded = false;
+            leapQueued_ = 0;
+            jumpQueued_ = false;
+            runJump_ = 0;
+            ++pointJumps_;
+            events_.push_back({EventKind::PointJump, -1, length(body_.velocity)});
+        }
+        pointJumpQueued_ = pointJumpOffCrawl_ = false;
+    }
+    if (airDodgeQueued_) {
+        // AIR DODGE (air_dodge.hpp): in the air only; game_xr aimed it from the view's heading and the stick.
+        if (!body_.grounded && !wall_.on) {
+            body_.velocity = limited(airDodgeVelocity_, config_.maxSpeed);
+            ++airDodges_;
+        }
+        airDodgeQueued_ = false;
+    }
+    if (kickLungeQueued_) {
+        // KICK LUNGE (air_kick.hpp): in the air only; at him at no less than the lunge's speed.
+        if (!body_.grounded && !wall_.on) {
+            const float along = dot(body_.velocity, kickLungeWay_);
+            if (along < kickLungeSpeed_)
+                body_.velocity =
+                    limited(body_.velocity + kickLungeWay_ * (kickLungeSpeed_ - along), config_.maxSpeed);
+            ++kickLunges_;
+        }
+        kickLungeQueued_ = false;
+    }
+    if (flingQueued_) {
+        // GRIP FLING (grip.hpp): the pull let go of launches him the other way, from the ground, a wall or
+        // the air; at most vMax, and never past a speed he already has.
+        Vec3 v = flingVelocity_;
+        flingQueued_ = false;
+        flingVelocity_ = {};
+        std::uint32_t source = 0;
+        if (wall_.on) {
+            // Along the wall: a stroke coasts; a push out of it (2 m/s or more) leaves it. WALL FLING ANY WAY
+            // (wall_feel.hpp): any of it out of the wall leaves it, along the whole fling.
+            const Vec3 n = wall_.normal;
+            const float out = dot(v, n);
+            if (wall_feel::flingLeaves(out, flingAnyWay_)) {
+                body_.velocity = limited(v, config_.maxSpeed);
+                leaveWall();
+                sinceWallJump_ = 0;
+                mountLeft_ = 0;
+                body_.grounded = false;
+            } else {
+                const Vec3 along = v - n * out;
+                body_.velocity = limited(along + n * std::min(0.f, dot(body_.velocity, n)), config_.maxSpeed);
+            }
+            source = 2;
+        } else if (body_.grounded) {
+            if (v.y < 0)
+                v.y = 0;
+            if (length(v) >= grip_.minHandSpeed) {
+                v.y = std::max(v.y, grip_.groundHop);
+                body_.velocity = limited(v, config_.maxSpeed);
+                body_.grounded = false;
+                leapQueued_ = 0;
+                jumpQueued_ = false;
+                runJump_ = 0;
+                source = 1;
+            }
+        } else {
+            const float before = length(body_.velocity);
+            body_.velocity =
+                limited(limited(body_.velocity + v, std::max(before, grip_.vMax)), config_.maxSpeed);
+            source = 3;
+        }
+        if (source) {
+            gripReport_.flings++;
+            (source == 1   ? gripReport_.groundFlings
+             : source == 2 ? gripReport_.wallFlings
+                           : gripReport_.airFlings)++;
+            gripReport_.flingSpeed = length(v);
+            gripReport_.flingVelocity = v;
+            gripReport_.source = source;
+            events_.push_back({EventKind::GripFling, -1, length(v)});
+        } else {
+            ++gripReport_.refused;
+        }
+    }
     // SPIDY RUN JUMP: off the ground with the run's speed, as long as the
     // body is still seen on it (the command takes a native step to land).
     if (runJump_ > 0 && body_.grounded && !wall_.on) {
@@ -1551,6 +1938,11 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
         }
         jumpQueued_ = false;
     }
+    // JUMP PULL: what a jump has had added and how long it has been up are per jump: the ground and a wall end it.
+    if (body_.grounded || wall_.on)
+        pulled_ = pullAir_ = 0;
+    else if (std::isfinite(dt) && dt > 0)
+        pullAir_ += dt;
     const float wallBefore = wall_.on ? dot(body_.position - wall_.point, wall_.normal) : 0.f;
     const Vec3 before = body_.position;
     if (wall_.on) {
@@ -1563,11 +1955,44 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
                                  : run_update::groundRunStep(groundAlong_, in.move, dt);
         const bool stick = finite(in.move) && std::hypot(in.move.x, in.move.z) > .05f;
         groundIdle_ = stick ? 0 : groundIdle_ + dt;
-        body_.velocity = limited(groundAlong_ + Vec3{0, -run_update::groundRun.press, 0}, speedLimit());
+        body_.velocity = limited(groundAlong_ * run_update::runSpeedScaleAt(runSpeedScale_, length(groundAlong_)) +
+                                     Vec3{0, -run_update::groundRun.press, 0},
+                                 speedLimit());
     } else {
+        if (kick_.on && !body_.grounded) {
+            // MANUAL SWING KICK: the velocity turns toward him, its length kept.
+            float used{};
+            body_.velocity = swing_kick::steered(body_.velocity, kick_.aim - body_.position, kick_.weight, dt,
+                                                 kickConfig_, &used);
+            kickReport_.steer = std::max(kickReport_.steer, used);
+        }
+        // JUMP PULL: a nudge toward the enemy the jump is aimed at, in this simulated air only, with no web out.
+        if (pullOn_ && !body_.grounded && !webs_[0].attached && !webs_[1].attached) {
+            const auto pull = jump_pull::step(pullConfig_, body_.position, pullAim_, pullWeight_, dt, pullAir_, pulled_);
+            if (pull.added > 0 && finite(pull.dv)) {
+                body_.velocity += pull.dv;
+                pulled_ += pull.added;
+            }
+        }
+        // ROPE PHYSICS ON THE SWING: the hanging lines' pull, with a web on, in this simulated air only.
+        // A taut game web already owns its radial (the elastic / taut constraint, later in this
+        // step). Adding the hanging slack's pull on that same axis left the body jittering between
+        // the path with rope physics and the path without (t71u). Keep only the tangent (the
+        // trailing drag and the coil's fling along the arc). A slack web does not own the radial.
+        if (!body_.grounded && (webs_[0].attached || webs_[1].attached) &&
+            (ropePull_.x != 0 || ropePull_.y != 0 || ropePull_.z != 0)) {
+            const Vec3 holds[2] = {hold(0), hold(1)};
+            const float lengths[2] = {webs_[0].length, webs_[1].length};
+            const bool bearing[2] = {bears(0), bears(1)};
+            const Vec3 pull =
+                rope_pull::tangentialFromWebs(ropePull_, body_.position, holds, lengths, bearing,
+                                              hangingPullTaut_);
+            if (finite(pull) && (pull.x != 0 || pull.y != 0 || pull.z != 0))
+                body_.velocity += pull * dt;
+        }
         Vec3 steering = finite(in.move) ? limited(Vec3{in.move.x, 0, in.move.z}, 1) : Vec3{};
         body_.velocity +=
-            steering * ((body_.grounded ? config_.groundAcceleration : config_.airAcceleration) * dt);
+            steering * ((body_.grounded ? config_.groundAcceleration : config_.airAcceleration * poseSteer_) * dt);
         if (body_.grounded && landCarry_ > 0) {
             // SMOOTH WEB LANDING: the landing's speed carried, decaying to a
             // jog, steered as on the ground, in place of the ground's brake.
@@ -1690,6 +2115,23 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
         hands_[i].winch = (webs_[i].length - lengths[i]) / dt;
         webs_[i].length = lengths[i];
     }
+    // REEL OUT: that hand's line longer by the pay-out's speed, to the swing's longest.
+    for (int i = 0; i < 2; ++i)
+        if (hands_[i].reelingOut && webs_[i].ready() && !webs_[i].catching)
+            webs_[i].length = reel_out::paidOut(webs_[i].length, reelOut_.speed, dt, config_.maxRange);
+    // MANUAL SWING KICK: each ready web's rope toward the aim's distance from its anchor.
+    if (kick_.on && !body_.grounded && !wall_.on)
+        for (int i = 0; i < 2; ++i) {
+            auto& w = webs_[i];
+            if (!w.ready() || w.catching || hands_[i].ropeClimbing || hands_[i].reelingOut)
+                continue;
+            const float longer = swing_kick::ropeLength(kickStart_[i], w.length, length(hold(i) - kick_.aim),
+                                                        kick_.weight, dt, config_.minRope, kickConfig_);
+            w.length = longer;
+            const float change = longer - kickStart_[i];
+            if (std::abs(change) > std::abs(kickReport_.rope))
+                kickReport_.rope = change;
+        }
     const bool bearing[2] = {bears(0), bears(1)};
     // Taut, in the air: no web slacker than its hand made it. After the
     // winch, and with the hand's own pull in this step, or the rope's own
@@ -1701,7 +2143,8 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
             auto& w = webs_[i];
             const Vec3 out = body_.position - hold(i);
             const float span = length(out);
-            if (!bearing[i] || w.catching || span < 1e-5f)
+            // (REEL OUT: a line paying out is not taken in again; the body falls or swings onto it.)
+            if (!bearing[i] || w.catching || span < 1e-5f || kick_.on || hands_[i].reelingOut)
                 continue;
             const float pulled = std::max(0.f, dot(hands_[i].rate, out / span)) * dt;
             const float slackest = span + hands_[i].slack + pulled;
@@ -1814,9 +2257,21 @@ MotionIntent Swing::predictNativeStep(float seconds, const Input& input, const W
                                       Body actual, float inputSeconds) {
     events_.clear();
     accumulator_ = 0;
-    if (!std::isfinite(seconds) || seconds <= 0 || !input.focused ||
-        !std::isfinite(inputSeconds) || inputSeconds < 0 || !finite(actual.position) ||
-        !finite(actual.velocity) || length(actual.velocity) > speedLimit() * 2) {
+    // WEBS SURVIVE HITCHES: a speed over twice the limit lets go of everything only when it
+    // holds over several valid frames (hitch_guard::OverLimit); one read off a long frame is no
+    // speed (the 22:24 session's 268 m/s while the body moved at 12) and the swing goes on from
+    // the velocity it had.
+    bool overLimit = finite(actual.velocity) && length(actual.velocity) > speedLimit() * 2;
+    bool sustainedOver = false;
+    if (std::isfinite(seconds) && seconds > 0 && input.focused) {
+        bool ignored = false;
+        sustainedOver = overLimit_.update(overLimit, seconds, ignored);
+        if (ignored && finite(body_.velocity))
+            actual.velocity = body_.velocity;
+    }
+    if (!std::isfinite(seconds) || seconds <= 0 || !input.focused || !std::isfinite(inputSeconds) ||
+        inputSeconds < 0 || !finite(actual.position) || !finite(actual.velocity) || sustainedOver) {
+        overLimit_.reset();
         releaseAll();
         endGroundRun();
         endLandCarry();
@@ -1938,6 +2393,25 @@ MotionIntent Swing::predictNativeStep(float seconds, const Input& input, const W
         }
     } else if (!groundRun_) {
         standHold_ = 0;
+    }
+    // PARKOUR AHEAD (run_update.hpp): an obstacle across the run's way, close at its
+    // speed, ends the run before he meets it, so the game's sprint (RT) parkours it.
+    if (groundRun_ && actual.grounded) {
+        const Vec3 across{groundAlong_.x, 0, groundAlong_.z};
+        const float speed = length(across);
+        if (speed > 1 && finite(actual.position)) {
+            const Vec3 way = across / speed;
+            const float reach = run_update::parkourLook(speed, config_.radius);
+            for (float h : run_update::parkourProbeHeights) {
+                const auto hit = world.bodyRaycast(actual.position + Vec3{0, h, 0}, way, reach);
+                if (hit && finite(hit->normal) && std::abs(hit->normal.y) < run_update::parkourSteep &&
+                    dot(hit->normal, way) < 0) {
+                    endGroundRun();
+                    ++parkourHandoffs_;
+                    break;
+                }
+            }
+        }
     }
     // SMOOTH WEB LANDING: a landing with a web held, below the impact
     // speed and faster across than the carry's floor, keeps that speed

@@ -1,4 +1,7 @@
 #include "spidy/body_ik.hpp"
+#include "spidy/animated_torso.hpp"
+#include "spidy/animated_arms.hpp"
+#include "spidy/leg_control.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -7,6 +10,7 @@
 namespace spidy::body {
 namespace {
 constexpr float pi = 3.14159265358979f;
+constexpr float deg = pi / 180.f;
 constexpr Vec3 worldUp{0, 1, 0};
 float dot4(Quat a, Quat b) {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
@@ -18,6 +22,15 @@ Vec3 across(Vec3 v, Vec3 axis) {
 float wrap(float a) {
     return std::remainder(a, 2 * pi);
 }
+// TORSO UPDATE (Targets::armsOnly): the yaw the spine takes toward the player eases in at this
+// pace (seconds; and no faster than twistMaxRate radians a second), and a wrist counts as
+// reachable inside twistReach of its arm's length.
+constexpr float twistEaseSeconds = .06f, twistMaxRate = 14.f, twistReach = .97f;
+// The overlay's arms take the player's arm length (s * armScale) within these bounds.
+constexpr float armScaleMin = .75f, armScaleMax = 1.5f;
+// The clavicle's shrug toward a far wrist starts at this share of the arm's length, and turns
+// at most this share of the way (it was .8 and .35).
+constexpr float clavicleFrom = .65f, clavicleShare = .8f;
 float approach(float value, float target, float step) {
     return value < target ? std::min(target, value + step) : std::max(target, value - step);
 }
@@ -88,20 +101,75 @@ std::array<float, 2> turnsToDistance(Vec3 pivot, Vec3 hinge, Vec3 point, Vec3 fr
 // toward it, out of reach), bending toward `pole`. The upper bone first
 // rolls about itself so the lower one lies in the bend's plane: the middle
 // joint then bends about its hinge as the game animates it.
-void limb(Pose& pose, const Rig& rig, int upper, int lower, int end, Vec3 target, Vec3 pole, float w) {
+// SHOWTIME ARMS (beta polish SA1): an arm takes its length factor along its bones - the forearm moved out along
+// the upper arm, the hand along the forearm - not as a uniform scale about the shoulder, so the arm keeps its
+// girth and the hand its size (a scaled arm looked swollen from outside). Reach is the same:
+// (upper + forearm) * factor.
+void lengthenArm(Pose& pose, const Rig& rig, const ArmJoints& arm, float factor) {
+    if (!std::isfinite(factor) || std::abs(factor - 1.f) < 1e-4f || arm.upper < 0 || arm.lower < 0 || arm.hand < 0)
+        return;
+    const auto n = rig.below.size();
+    if (static_cast<size_t>(arm.lower) >= n || static_cast<size_t>(arm.hand) >= n)
+        return;
+    const Vec3 s = pose.position(arm.upper), e = pose.position(arm.lower), h = pose.position(arm.hand);
+    if (!finite(s) || !finite(e) || !finite(h))
+        return;
+    pose.move(rig.below[static_cast<size_t>(arm.lower)], (e - s) * (factor - 1.f));
+    pose.move(rig.below[static_cast<size_t>(arm.hand)], (h - e) * (factor - 1.f));
+}
+// ARMS (beta polish SA2/SA3), with `elbow`: the bend side is held for elbowHoldSeconds against a new one more than
+// elbowHoldDegrees away (no flip on a hand passing near the pole), never more than elbowInward into the torso (the
+// `inward` axis), and no hyperextension (reach clamped to elbowStraight of the chain). No fold limit: a hand at
+// the shoulder still meets its controller (a 150 degree limit pulled it 5-7 mm off; the hand on the controller
+// wins). The legs (no `elbow`) solve as before.
+constexpr float elbowHoldSeconds = .08f, elbowHoldDegrees = 25.f, elbowInward = .2f, elbowStraight = .999f;
+void limb(Pose& pose, const Rig& rig, int upper, int lower, int end, Vec3 target, Vec3 pole, float w,
+          State::Elbow* elbow = nullptr, float dt = 0.f, Vec3 inward = {}) {
     const Vec3 s = pose.position(upper), e = pose.position(lower), h = pose.position(end);
     const float a = length(e - s), b = length(h - e);
     float d = length(target - s);
     if (a < 1e-4f || b < 1e-4f || d < 1e-4f || !finite(target))
         return;
     const Vec3 dir = (target - s) / d;
-    d = std::clamp(d, std::abs(a - b) + 1e-3f, (a + b) * .9999f);
+    d = std::clamp(d, std::abs(a - b) + 1e-3f, (a + b) * (elbow ? elbowStraight : .9999f));
     Vec3 bend = across(pole, dir);
     if (length(bend) < 1e-3f)
         bend = across(e - s, dir);
     if (length(bend) < 1e-3f)
         return;
     bend = normalized(bend);
+    if (elbow) {
+        if (finite(inward) && length(inward) > .5f) {
+            const Vec3 in = normalized(inward);
+            const float k = dot(bend, in);
+            if (k > elbowInward) {
+                const Vec3 out = across(bend - in * (k - elbowInward), dir);
+                if (length(out) > 1e-3f)
+                    bend = normalized(out);
+            }
+        }
+        const Vec3 last = finite(elbow->bend) ? across(elbow->bend, dir) : Vec3{};
+        if (length(last) > 1e-3f) {
+            const Vec3 was = normalized(last);
+            const float c = dot(bend, was);
+            if (c < std::cos(elbowHoldDegrees * deg)) {
+                elbow->away += std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
+                if (elbow->away < elbowHoldSeconds) {
+                    bend = was;
+                    ++elbow->held;
+                } else {
+                    elbow->away = 0;
+                    if (c < 0)
+                        ++elbow->flips;
+                }
+            } else {
+                elbow->away = 0;
+            }
+        }
+        elbow->bend = bend;
+        const float inside = std::clamp((a * a + b * b - d * d) / (2 * a * b), -1.f, 1.f);
+        elbow->degrees = std::acos(inside) / deg;
+    }
     const float cosine = std::clamp((a * a + d * d - b * b) / (2 * a * d), -1.f, 1.f);
     const Vec3 middle = s + (dir * cosine + bend * std::sqrt(1 - cosine * cosine)) * a;
     const Vec3 reach = s + dir * d;
@@ -443,13 +511,607 @@ bool prepare(Rig& rig, std::span<const float> restPose) {
     return true;
 }
 
+bool solvedGrip(const Pose& pose, const Rig& rig, const Config& c, unsigned hand, spidy::Pose& out) {
+    if(hand>1 || !rig.ready || rig.arms[hand].hand<0 || rig.arms[hand].hand>=pose.count() ||
+       !std::isfinite(c.fingerPitch)) return false;
+    const int wrist=rig.arms[hand].hand;
+    const Vec3 fingers=pose.direction(wrist,rig.handFingers[hand]);
+    const Vec3 palm=pose.direction(wrist,rig.handPalm[hand]);
+    const Vec3 at=pose.position(wrist);
+    if(!finite(at) || !finite(fingers) || !finite(palm) || length(fingers)<.5f ||
+       length(palm)<.5f || length(cross(normalized(fingers),normalized(palm)))<.2f) return false;
+    // solve() maps local -Y fingers / mirrored X palm through grip * pitch(X).
+    const Quat grip=unit(between({0,-1,0},hand==0 ? Vec3{1,0,0}:Vec3{-1,0,0},
+                                 fingers,palm)*axisAngle({1,0,0},-c.fingerPitch));
+    const Vec3 offset{hand==0 ? -c.wristFromGrip.x:c.wristFromGrip.x,
+                      c.wristFromGrip.y,c.wristFromGrip.z};
+    const spidy::Pose actual{at-grip.rotate(offset),grip};
+    if(!finite(actual.position)) return false;
+    out=actual;
+    return true;
+}
+
+bool solvedFistChannel(const Pose& pose, const Rig& rig, unsigned hand, Vec3& out) {
+    if (hand > 1 || !rig.ready)
+        return false;
+    const auto& fingers = rig.arms[hand].fingers;
+    // Index 0 the first finger: the middle and the ring (1, 2), or with only three fingers the first two too.
+    const size_t first = fingers.size() >= 3 ? 1 : 0, last = std::min<size_t>(fingers.size(), first + 2);
+    Vec3 sum{};
+    int count = 0;
+    for (size_t f = first; f < last; ++f) {
+        const auto& chain = fingers[f];
+        if (chain.size() < 3)
+            continue;
+        bool inRig = true;
+        for (size_t k = 0; k < 3; ++k)
+            inRig = inRig && chain[k] >= 0 && chain[k] < pose.count();
+        if (!inRig)
+            continue;
+        const Vec3 base = pose.position(chain[0]), knuckle = pose.position(chain[1]), middle = pose.position(chain[2]);
+        if (!finite(base) || !finite(knuckle) || !finite(middle))
+            return false;
+        sum += (base + knuckle) / 2 + (knuckle + middle) / 2;
+        count += 2;
+    }
+    if (count < 4)
+        return false;
+    out = sum / static_cast<float>(count);
+    return finite(out);
+}
+
+// Close a hand toward a fist and/or the web-shooting pose, `fist` and `shoot`
+// of the way (0..1) from the pose as it stands. The angles are the ones
+// measured from the game's own fist (docs/BODY.md, docs/VALIDATION.md: Fingers
+// in a fist; tools/probe_game_body.py --fists). Does not reset the hand to
+// rest: on the animation overlay the game's fingers stay until a close starts,
+// and each pose job starts from the game's frame again when the close ends.
+void poseFingers(Pose& pose, const Rig& rig, const Config& c, int side, float fist, float shoot, float s,
+                 float arms, float rope = 0) {
+    if (side < 0 || side > 1)
+        return;
+    fist = std::clamp(std::isfinite(fist) ? fist : 0.f, 0.f, 1.f);
+    shoot = std::clamp(std::isfinite(shoot) ? shoot : 0.f, 0.f, 1.f);
+    if (fist <= 0 && shoot <= 0)
+        return;
+    const auto& arm = rig.arms[side];
+    const auto hingeAt = [&](const std::vector<int16_t>& chain, size_t k, Vec3 local, Vec3& hinge) {
+        hinge = normalized(pose.direction(chain[k - 1], local));
+        return length(hinge) > .5f ? bendAbout(pose, chain[k - 1], chain[k], chain[k + 1], hinge)
+                                   : std::numeric_limits<float>::quiet_NaN();
+    };
+    const auto bendTo = [&](const std::vector<int16_t>& chain, size_t k, Vec3 local, float angle, float share) {
+        Vec3 hinge;
+        if (const float now = hingeAt(chain, k, local, hinge); std::isfinite(now))
+            pose.turn(rig.below[static_cast<size_t>(chain[k])], axisAngle(hinge, (angle - now) * share),
+                      pose.position(chain[k]));
+    };
+    const auto gather = [&](const std::vector<int16_t>& chain, Vec3 local, float share) {
+        if (share <= 0 || chain.size() < 3)
+            return;
+        const Vec3 hinge = normalized(pose.direction(chain[0], local));
+        const Vec3 bone = normalized(pose.position(chain[2]) - pose.position(chain[1]));
+        const Vec3 flat = bone - hinge * dot(bone, hinge);
+        if (length(hinge) < .5f || length(bone) < .5f || length(flat) < .17f)
+            return;
+        pose.turn(rig.below[static_cast<size_t>(chain[1])], partial(between(bone, normalized(flat)), share),
+                  pose.position(chain[1]));
+    };
+    const auto& hinges = rig.fingerHinges[side];
+    const size_t fingers = std::min(arm.fingers.size(), hinges.size());
+    const auto bendFinger = [&](size_t f, size_t k, float angle, float share) {
+        const auto& chain = arm.fingers[f];
+        const Vec3 hinge = normalized(pose.direction(chain[0], hinges[f][0]));
+        const float now = length(hinge) > .5f ? bendAbout(pose, chain[k - 1], chain[k], chain[k + 1], hinge)
+                                              : std::numeric_limits<float>::quiet_NaN();
+        if (std::isfinite(now))
+            pose.turn(rig.below[static_cast<size_t>(chain[k])], axisAngle(hinge, (angle - now) * share),
+                      pose.position(chain[k]));
+    };
+    if (fist > 0)
+        for (size_t f = 0; f < fingers; ++f) {
+            gather(arm.fingers[f], hinges[f][0], fist);
+            for (size_t k = 1; k <= 3 && k + 1 < arm.fingers[f].size(); ++k)
+                bendFinger(f, k, c.fistBend[k - 1], fist);
+        }
+    const auto& thumb = arm.thumbChain;
+    Vec3 onto{};
+    int middles = 0;
+    for (size_t f = 0; f < arm.fingers.size() && f < 2; ++f)
+        if (const auto& finger = arm.fingers[f]; finger.size() >= 4) {
+            onto += (pose.position(finger[2]) + pose.position(finger[3])) / 2;
+            ++middles;
+        }
+    if (fist > 0 && thumb.size() >= 4 && middles) {
+        const Vec3 palm = normalized(pose.direction(arm.hand, rig.handPalm[side]));
+        onto = onto / static_cast<float>(middles);
+        // ROPE GRIP: onto the index finger's middle bone alone, the ring closed around the line.
+        rope = std::clamp(std::isfinite(rope) ? rope : 0.f, 0.f, 1.f);
+        if (rope > 0 && arm.fingers[0].size() >= 4) {
+            const auto& index = arm.fingers[0];
+            onto += ((pose.position(index[2]) + pose.position(index[3])) / 2 - onto) * rope;
+        }
+        onto += palm * (c.thumbRest * s * arms);
+        bendTo(thumb, 2, rig.thumbHinges[side][1], c.thumbBend, fist);
+        const Vec3 base = pose.position(thumb[0]), knuckle = pose.position(thumb[1]);
+        Vec3 hinge;
+        if (const float now = hingeAt(thumb, 1, rig.thumbHinges[side][0], hinge); std::isfinite(now)) {
+            const Vec3 tip = pose.position(thumb.back());
+            const float want = length(onto - base);
+            float best = std::clamp(now, 0.f, c.thumbBendMax), miss = std::numeric_limits<float>::infinity();
+            for (const float turn : turnsToDistance(knuckle, hinge, tip, base, want)) {
+                const float b = std::clamp(wrap(now + turn), 0.f, c.thumbBendMax);
+                const float off =
+                    std::abs(length(knuckle + axisAngle(hinge, b - now).rotate(tip - knuckle) - base) - want);
+                if (off < miss) {
+                    miss = off;
+                    best = b;
+                }
+            }
+            pose.turn(rig.below[static_cast<size_t>(thumb[1])], axisAngle(hinge, (best - now) * fist), knuckle);
+        }
+        pose.turn(rig.below[static_cast<size_t>(thumb[0])],
+                  partial(between(pose.position(thumb.back()) - base, onto - base), fist), base);
+    }
+    if (shoot <= 0)
+        return;
+    for (size_t f = 0; f < fingers; ++f) {
+        const bool out = fingers >= 3 && (f == 0 || f + 1 == fingers);
+        if (!out)
+            gather(arm.fingers[f], hinges[f][0], shoot);
+        for (size_t k = 1; k <= 3 && k + 1 < arm.fingers[f].size(); ++k)
+            bendFinger(f, k, (out ? c.shootOut : c.shootPress)[k - 1], shoot);
+    }
+    if (thumb.size() >= 3 && length(rig.handThumb[side]) > .5f) {
+        for (size_t k = 1; k <= 2 && k + 1 < thumb.size(); ++k)
+            bendTo(thumb, k, rig.thumbHinges[side][k - 1], c.shootThumbBend, shoot);
+        const Vec3 base = pose.position(thumb[0]);
+        const Vec3 along = normalized(pose.direction(arm.hand, rig.handFingers[side]));
+        const Vec3 aside = normalized(pose.direction(arm.hand, rig.handThumb[side]));
+        pose.turn(rig.below[static_cast<size_t>(thumb[0])],
+                  partial(between(pose.position(thumb.back()) - base,
+                                  along * std::cos(c.shootThumb) + aside * std::sin(c.shootThumb)),
+                          shoot),
+                  base);
+    }
+}
+
 Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c, State& state, bool wanted,
              float dt, float scale, float armScale) {
     Result r;
     dt = std::isfinite(dt) ? std::clamp(dt, 0.f, .1f) : 0.f;
+    // ANIMATED ARMS overlay: arm chains on the game's current pose. Optional
+    // ANIMATED TORSO (targets.torsoAssist + mapped head) articulates the
+    // waist-rooted spine/neck from HMD, then clavicles/arms; pelvis/legs
+    // stay on the game anim. Tracking loss clears the held latch so the arm
+    // returns to the game anim (not a frozen hold). Pose is the game's frame
+    // each solve — no cumulative mutation of an animation base across frames.
+    if (targets.armsOnly) {
+        state.adoptArms = false; // the animation has the body: no adopted jump under way
+        if (!rig.ready || pose.count() < static_cast<int>(rig.parent.size()))
+            return r;
+        const float s = std::isfinite(scale) && scale > .1f ? scale : 1.f;
+        // SHOWTIME ARMS (D4): from outside, s * arms eases to 1 (the hero's own arm).
+        const float hero = std::isfinite(targets.heroArms) ? std::clamp(targets.heroArms, 0.f, 1.f) : 0.f;
+        const float armsAsked = std::isfinite(armScale) && armScale > .1f ? armScale : 1.f;
+        const float arms = armsAsked + (1.f / s - armsAsked) * hero;
+        Vec3 up = finite(targets.up) && length(targets.up) > .5f ? normalized(targets.up) : Vec3{0, 1, 0};
+        // ANIMATED AIR SPIN: the arms solve level on the game pose, then the
+        // whole skeleton turns (end of this block). The rig's flip already
+        // turned the grips about the eyes: undo it on the targets first.
+        const Quat spin = unit(targets.yieldTilt);
+        const bool spinning = angle(spin) > 1e-4f;
+        Targets untilted;
+        const Targets* tp = &targets;
+        if (spinning) {
+            const Quat handTilt = unit(targets.tilt);
+            if (angle(handTilt) > 1e-4f) {
+                untilted = targets;
+                const Quat back = handTilt.conjugate();
+                untilted.facing = back * untilted.facing;
+                for (auto& hand : untilted.hands) {
+                    hand.grip = untilted.eyes + back.rotate(hand.grip - untilted.eyes);
+                    hand.orientation = back * hand.orientation;
+                }
+                tp = &untilted;
+            }
+        }
+        const Targets& tg = *tp;
+        // Player/HMD frame (tg.facing): used to measure grip offsets.
+        Vec3 playerLook = tg.facing.rotate({0, 0, -1});
+        playerLook = playerLook - up * dot(playerLook, up);
+        if (length(playerLook) < .2f)
+            playerLook = Vec3{0, 0, 1} - up * up.z;
+        playerLook = length(playerLook) > .2f ? normalized(playerLook) : Vec3{0, 0, 1};
+        // Anim chest/shoulder frame: drive arm IK through the game pose so model
+        // yaw and parkour rotations keep IRL grips matched (Slice C).
+        Vec3 chestLook = playerLook, chestUp = up, animAnchor = tg.eyes;
+        if (!rig.spine.empty() && rig.spine.back() >= 0) {
+            const int chest = rig.spine.back();
+            const Vec3 chestPos = pose.position(chest);
+            if (finite(chestPos)) {
+                if (rig.head >= 0 && finite(pose.position(rig.head)))
+                    animAnchor = pose.position(rig.head);
+                else
+                    animAnchor = chestPos;
+                if (rig.spineForward.size() == rig.spine.size() &&
+                    length(rig.spineForward.back()) > .2f) {
+                    chestLook = pose.direction(chest, rig.spineForward.back());
+                } else {
+                    // Fallback: across the shoulders → forward from chest.
+                    const Vec3 shL = pose.position(rig.arms[0].upper);
+                    const Vec3 shR = pose.position(rig.arms[1].upper);
+                    if (finite(shL) && finite(shR) && length(shR - shL) > .05f) {
+                        const Vec3 across = normalized(shR - shL);
+                        Vec3 fwd = cross(across, up);
+                        if (length(fwd) < .2f)
+                            fwd = cross(across, {0, 1, 0});
+                        if (length(fwd) > .2f)
+                            chestLook = normalized(fwd);
+                    }
+                }
+                chestLook = chestLook - up * dot(chestLook, up);
+                if (length(chestLook) > .2f)
+                    chestLook = normalized(chestLook);
+                else
+                    chestLook = playerLook;
+                chestUp = up;
+            }
+        }
+        Vec3 look = chestLook;
+        look = look - up * dot(look, up);
+        if (length(look) < .2f)
+            look = playerLook;
+        look = length(look) > .2f ? normalized(look) : Vec3{0, 0, 1};
+        if (tg.torsoAssist && tg.viewMapped) look = playerLook;
+        const Vec3 left = normalized(cross(up, look));
+        const Quat bodyFrame = between({0, 0, 1}, {0, 1, 0}, look, up);
+        float maxW = 0.f;
+        bool any = false;
+        float weights[2]{};
+        Vec3 wrists[2]{}, shoulders[2]{};
+        float armLens[2]{};
+        Targets::Hand handsRemapped[2] = {tg.hands[0], tg.hands[1]};
+        // Softlock / headbone: measure grips in the character view frame
+        // (chest-forward, eyes at anim head/chest proxy) so 1:1 hands track
+        // the softlocked view instead of flailing HMD-vs-anim offsets.
+        Vec3 remapEyes = tg.eyes;
+        Vec3 remapLook = playerLook;
+        bool softlockRemap = false;
+        if (tg.viewSoftlock && !tg.viewMapped && finite(animAnchor) && length(chestLook) > .2f) {
+            remapEyes = animAnchor;
+            remapLook = chestLook;
+            softlockRemap = true;
+        }
+        for (int i = 0; i < 2; ++i) {
+            const float want =
+                std::clamp(std::isfinite(tg.armWeight[i]) ? tg.armWeight[i] : 0.f, 0.f, 1.f);
+            state.armWeight[i] = tg.viewMapped ? want : approach(state.armWeight[i], want, c.blendSpeed * dt);
+            weights[i] = state.armWeight[i];
+            maxW = std::max(maxW, weights[i]);
+            armLens[i] = (rig.upperArm[i] + rig.forearm[i]) * s * arms;
+            shoulders[i] = pose.position(rig.arms[i].upper);
+            auto& hand = handsRemapped[i];
+            if (hand.tracked && finite(hand.grip) && !tg.viewMapped) {
+                const auto remapped = animated_arms::remapGripToChest(
+                    hand.grip, hand.orientation, remapEyes, remapLook, up, animAnchor, chestLook,
+                    chestUp);
+                if (remapped.applied) {
+                    hand.grip = remapped.grip;
+                    hand.orientation = remapped.orientation;
+                }
+            }
+            if (hand.tracked && finite(hand.grip)) {
+                const Vec3 offset{i == 0 ? -c.wristFromGrip.x : c.wristFromGrip.x, c.wristFromGrip.y,
+                                  c.wristFromGrip.z};
+                wrists[i] = hand.grip + hand.orientation.rotate(offset);
+            } else {
+                wrists[i] = shoulders[i];
+            }
+        }
+        const auto safeJoint = [&](int j) {
+            if (j < 0 || static_cast<size_t>(j) >= rig.below.size()) return false;
+            const auto& below = rig.below[j];
+            const auto contains = [&](int joint) {
+                return std::find(below.begin(), below.end(), joint) != below.end();
+            };
+            if (contains(rig.pelvis)) return false;
+            for (const auto& leg : rig.legs)
+                if (contains(leg.upper) || contains(leg.lower) || contains(leg.foot)) return false;
+            return true;
+        };
+        bool upperSafe = safeJoint(rig.head);
+        for (const auto j : rig.spine) upperSafe = upperSafe && safeJoint(j);
+        for (const auto j : rig.neck) upperSafe = upperSafe && safeJoint(j);
+        // Player upper body, rooted at the authored waist. Unlike the old
+        // reach assist, every turn pivots about its OWN joint, never headAt:
+        // the latter translated the lumbar attachment away from the pelvis.
+        // Targets are already in this pose job's displayed view frame.
+        if (upperSafe && tg.torsoAssist && tg.head && finite(tg.eyes) && !rig.spine.empty() && rig.head >= 0) {
+            const float w = tg.viewMapped ? 1.f : maxW;
+            const Vec3 F = normalized(tg.facing.rotate({0, 0, -1}));
+            const Vec3 U = normalized(tg.facing.rotate({0, 1, 0}));
+            const Vec3 L = normalized(cross(U, F));
+            const Vec3 headTarget = tg.eyes -
+                (F * rig.eyesFromHead.x + U * rig.eyesFromHead.y + L * rig.eyesFromHead.z) * s;
+            // Same HMD lean policy as OG; lower body is deliberately excluded.
+            const float lean = std::clamp(-std::asin(std::clamp(dot(F, up), -1.f, 1.f)) * c.lean,
+                                          -c.maxLean, c.maxLean);
+            const Vec3 torso = up * std::cos(lean) + playerLook * std::sin(lean);
+            const Quat bend = between(pose.position(rig.head) - pose.position(rig.spine.front()), torso);
+            for (const auto j : rig.spine)
+                pose.turn(rig.below[j], partial(bend, w / static_cast<float>(rig.spine.size())),
+                          pose.position(j));
+            // TORSO UPDATE (the user, Nov 13: "the arms are deforming terribly and
+            // preventing aiming the webshooters"): SpidyVR turns its whole body to
+            // face the player (fullTurn/upperTurn), so the shoulders always face
+            // the hands. The overlay kept the animation's chest and turned it at
+            // most 40 degrees, while in the 22:24 session the chest was 45 deg off
+            // the player at the median and over 90 deg off in 19% of the overlay's
+            // samples (|dYaw| p90 108): the forearm sat 49 deg (p90 104) off the
+            // controller there. Now the chest subtree (the spine, so the clavicles,
+            // arms and head with it) turns toward the player by the largest yaw up
+            // to the TORSO TWIST cap that keeps both wrists within reach, the way
+            // the crawl's torso twist picks its yaw (reachable(), below, bisects the
+            // same way); the pelvis and legs stay on the animation, and the yaw
+            // eases in and out (twistEaseSeconds) so a cut of the animation does not
+            // snap the shoulders.
+            const Vec3 at = normalized(across(pose.direction(rig.spine.back(), rig.spineForward.back()), up));
+            const float yawCap = std::isfinite(c.overlayTorsoYawMax)
+                ? std::clamp(c.overlayTorsoYawMax,0.f,1.5707963f) : animated_torso::yawMax;
+            const float needed = std::atan2(dot(cross(at, playerLook), up), dot(at, playerLook));
+            const float capped = std::clamp(needed, -yawCap, yawCap);
+            const size_t spineCount = std::min<size_t>(rig.spine.size(), 16);
+            // Where a shoulder lands when the spine's yaw `y` is applied joint by
+            // joint exactly as below (each joint's rigid turn about `up` through
+            // its own, already moved, pivot).
+            const auto shoulderAfter = [&](int arm, float y) {
+                Vec3 pivots[16];
+                for (size_t k = 0; k < spineCount; ++k)
+                    pivots[k] = pose.position(rig.spine[k]);
+                Vec3 p = pose.position(rig.arms[arm].upper);
+                const Quat step = axisAngle(up, y * w / static_cast<float>(rig.spine.size()));
+                for (size_t k = 0; k < spineCount; ++k) {
+                    const auto& below = rig.below[rig.spine[k]];
+                    const auto has = [&](int joint) {
+                        return std::find(below.begin(), below.end(), joint) != below.end();
+                    };
+                    for (size_t m = k + 1; m < spineCount; ++m)
+                        if (has(rig.spine[m]))
+                            pivots[m] = pivots[k] + step.rotate(pivots[m] - pivots[k]);
+                    if (has(rig.arms[arm].upper))
+                        p = pivots[k] + step.rotate(p - pivots[k]);
+                }
+                return p;
+            };
+            // How far past the arm's reach the wrist is with the yaw applied (0: reachable).
+            const auto overReach = [&](float y) {
+                float worst = 0;
+                for (int i = 0; i < 2; ++i) {
+                    if (weights[i] < .05f || !handsRemapped[i].tracked || !finite(wrists[i]))
+                        continue;
+                    worst =
+                        std::max(worst, length(wrists[i] - shoulderAfter(i, y)) - twistReach * armLens[i]);
+                }
+                return worst;
+            };
+            float share = 1.f;
+            if (spineCount == rig.spine.size() && std::abs(capped) > 1e-4f) {
+                // The largest share of the wanted yaw that keeps both wrists reachable;
+                // if none does, the share that leaves them nearest.
+                float best = 1.f, bestOver = 1e9f;
+                bool found = false;
+                for (int step = 8; step >= 0; --step) {
+                    const float t = static_cast<float>(step) / 8.f;
+                    const float over = overReach(capped * t);
+                    if (over <= 1e-3f) {
+                        best = t;
+                        found = true;
+                        break;
+                    }
+                    if (over < bestOver - 1e-4f) {
+                        bestOver = over;
+                        best = t;
+                    }
+                }
+                share = best;
+                (void)found;
+            }
+            const float target = capped * share;
+            // Eased: the yaw applied last solve (state.overlayTorsoYaw) moves toward the
+            // target at the exponential's pace, never faster than twistMaxRate.
+            const float previous = std::isfinite(state.overlayTorsoYaw) ? state.overlayTorsoYaw : 0.f;
+            const float follow = dt > 0 ? 1.f - std::exp(-dt / twistEaseSeconds) : 0.f;
+            const float yaw =
+                previous + std::clamp((target - previous) * follow, -twistMaxRate * dt, twistMaxRate * dt);
+            for (const auto j : rig.spine)
+                pose.turn(rig.below[j], axisAngle(up, yaw * w / static_cast<float>(rig.spine.size())),
+                          pose.position(j));
+            state.overlayTwistWanted = needed;
+            state.overlayTwistCap = yawCap;
+            state.overlayTwistShare = share;
+            // Rooted CCD fits tracked head translation without moving a single
+            // lower-body matrix or stretching a bone. Unreachable targets retain
+            // a measured residual; never translate the torso to manufacture reach.
+            for (unsigned pass = 0; pass < 10 && length(pose.position(rig.head) - headTarget) > .001f; ++pass) {
+                const auto fit = [&](int j) {
+                    const Vec3 pivot = pose.position(j);
+                    const Vec3 from = pose.position(rig.head) - pivot, to = headTarget - pivot;
+                    if (length(from) > 1e-5f && length(to) > 1e-5f)
+                        pose.turn(rig.below[j], partial(between(from, to), w), pivot);
+                };
+                for (auto j = rig.neck.rbegin(); j != rig.neck.rend(); ++j) fit(*j);
+                for (auto j = rig.spine.rbegin(); j != rig.spine.rend(); ++j) fit(*j);
+            }
+            // Articulated neck, then exact HMD head look. Does not move pelvis.
+            const Quat neckTurn = between(pose.direction(rig.head, rig.headForward),
+                pose.direction(rig.head, rig.headUp), F, U);
+            for (const auto j : rig.neck)
+                pose.turn(rig.below[j], partial(neckTurn, c.neckShare * w /
+                          static_cast<float>(rig.neck.size())), pose.position(j));
+            // Neck orientation may move the head slightly: refit spine once,
+            // then set head orientation without moving its joint.
+            for (auto j = rig.spine.rbegin(); j != rig.spine.rend(); ++j) {
+                const Vec3 pivot = pose.position(*j);
+                pose.turn(rig.below[*j], partial(between(pose.position(rig.head)-pivot,
+                          headTarget-pivot), w), pivot);
+            }
+            pose.turn(rig.below[rig.head], partial(between(pose.direction(rig.head, rig.headForward),
+                      pose.direction(rig.head, rig.headUp), F, U), w), pose.position(rig.head));
+            r.headError = length(pose.position(rig.head) - headTarget);
+            state.overlayTorsoYaw = yaw;
+            state.overlayTorsoPitch = lean;
+            for (int i = 0; i < 2; ++i) shoulders[i] = pose.position(rig.arms[i].upper);
+        } else {
+            state.overlayTorsoYaw = state.overlayTorsoPitch = 0;
+            state.overlayTwistWanted = 0;
+            state.overlayTwistShare = 1.f;
+        }
+        // Publish chest/player yaw for XR dense diag (side channel).
+        state.overlayChestYaw = animated_arms::lookYaw(chestLook);
+        state.overlayPlayerYaw = animated_arms::lookYaw(remapLook);
+        state.overlaySoftlock = softlockRemap;
+        for (int i = 0; i < 2; ++i) {
+            const float aw = weights[i];
+            auto hand = handsRemapped[i];
+            auto& held = state.held[i];
+            if (!hand.tracked || !finite(hand.grip) || aw <= 0.f) {
+                held = {};
+                continue;
+            }
+            if (finite(hand.grip)) {
+                const Quat back = bodyFrame.conjugate();
+                held = {true, back.rotate(hand.grip - tg.eyes), back * hand.orientation};
+            }
+            if (!held.set)
+                continue;
+            any = true;
+            const auto& arm = rig.arms[i];
+            const Vec3 knuckles = normalized(hand.orientation.rotate({0, -1, 0}));
+            const Vec3 right = normalized(hand.orientation.rotate({1, 0, 0}));
+            const Vec3 wrist = wrists[i];
+            const float length2 = armLens[i];
+            // The player's arm, as SpidyVR scales it (the OG branch scales the body by `s`
+            // and each arm, hand and all, about its shoulder by `arms`): the hero stays at
+            // his own size here, so his arm takes both, about the shoulder, fading in with
+            // the arm's weight. armLens (the reach below) is that length.
+            if (arm.upper >= 0 && static_cast<size_t>(arm.upper) < rig.below.size()) {
+                const float full = std::clamp(s * std::clamp(arms, .5f, 2.f), armScaleMin, armScaleMax);
+                const float factor = 1.f + (full - 1.f) * std::clamp(aw, 0.f, 1.f);
+                if (std::abs(factor - 1.f) > .004f)
+                    lengthenArm(pose, rig, arm, factor);
+                state.overlayArmScale[i] = factor;
+                state.armFactor[i] = factor;
+            }
+            if (arm.clavicle >= 0) {
+                // Shrug toward a wrist that is nearly out of reach (stronger than the old
+                // .35 from 80% of the arm: from 65% of it, up to .8 of the turn).
+                const Vec3 base = pose.position(arm.clavicle), shoulder = pose.position(arm.upper);
+                const float stretch = std::clamp((length(wrist - shoulder) - clavicleFrom * length2) /
+                                                     ((1.f - clavicleFrom) * length2),
+                                                 0.f, 1.f);
+                if (stretch > 0)
+                    pose.turn(rig.below[arm.clavicle],
+                              partial(between(shoulder - base, wrist - base), clavicleShare * stretch * aw),
+                              base);
+            }
+            // The elbow's pole from the solved chest's own axes (SpidyVR's body_ik: the pole
+            // is turned by upperTurn, the chest's turn, so it follows the chest's lean and
+            // yaw), not world up and the player's look: the chest as the torso block left it.
+            Vec3 pole = normalized(up * -1.f + (i == 0 ? left : left * -1.f) * .6f - look * .3f);
+            if (!rig.spine.empty() && rig.spineForward.size() == rig.spine.size()) {
+                const Vec3 shL = pose.position(rig.arms[0].upper), shR = pose.position(rig.arms[1].upper);
+                Vec3 chestForward = pose.direction(rig.spine.back(), rig.spineForward.back());
+                Vec3 lateral = shL - shR;
+                if (finite(chestForward) && finite(lateral) && length(chestForward) > .2f &&
+                    length(lateral) > .05f) {
+                    lateral = normalized(lateral);
+                    chestForward = chestForward - lateral * dot(chestForward, lateral);
+                    if (length(chestForward) > .2f) {
+                        chestForward = normalized(chestForward);
+                        const Vec3 chestUp = normalized(cross(chestForward, lateral));
+                        const Vec3 chestPole = normalized(
+                            chestUp * -1.f + (i == 0 ? lateral : lateral * -1.f) * .6f - chestForward * .3f);
+                        if (finite(chestPole) && length(chestPole) > .5f)
+                            pole = chestPole;
+                    }
+                }
+            }
+            state.overlayChestPole[i] = pole;
+            limb(pose, rig, arm.upper, arm.lower, arm.hand, wrist, pole, aw, &state.elbow[i], dt,
+                 i == 0 ? left * -1.f : left);
+            r.handError[i] = length(pose.position(arm.hand) - wrist);
+            if (c.handOrientation) {
+                const Quat pitchQ = axisAngle(right, c.fingerPitch);
+                const Vec3 fingers = pitchQ.rotate(knuckles);
+                const Vec3 palm = pitchQ.rotate(i == 0 ? right : right * -1.f);
+                const auto handTurn = [&] {
+                    return between(pose.direction(arm.hand, rig.handFingers[i]),
+                                   pose.direction(arm.hand, rig.handPalm[i]), fingers, palm);
+                };
+                const Vec3 elbow = pose.position(arm.lower);
+                const Vec3 forearm = normalized(pose.position(arm.hand) - elbow);
+                pose.turn(rig.below[arm.lower], partial(twistAbout(handTurn(), forearm), c.forearmRoll * aw),
+                          elbow);
+                pose.turn(rig.below[arm.hand], partial(handTurn(), aw), pose.position(arm.hand));
+            }
+            // Leave finger bones to the game anim when the hand holds nothing
+            // (no restHand): idle return keeps authored hand poses. A web grip
+            // or a punch (Hand::fist / Hand::shoot) closes over that pose with
+            // the measured native fist, and fades back as the game's next frame
+            // arrives with the close off.
+            {
+                const auto& hand = handsRemapped[i];
+                const float fist = std::clamp(std::isfinite(hand.fist) ? hand.fist : 0.f, 0.f, 1.f) * aw;
+                const float shoot = std::clamp(std::isfinite(hand.shoot) ? hand.shoot : 0.f, 0.f, 1.f) * aw;
+                poseFingers(pose, rig, c, i, fist, shoot, s, arms, hand.rope);
+            }
+        }
+        // GROUND KICKS: one leg out at the foot's target on the game's standing pose (the pelvis and the other
+        // leg stay), eased in and out; the knee bends forward. Only a leg whose joints are all in the rig.
+        {
+            const int leg = tg.groundKickLeg == 0 ? 0 : 1;
+            const auto& l = rig.legs[leg];
+            const int n = pose.count();
+            const bool usable = tg.groundKick && finite(tg.groundKickAt) && l.upper >= 0 && l.lower >= 0 &&
+                                l.foot >= 0 && l.upper < n && l.lower < n && l.foot < n &&
+                                static_cast<size_t>(l.foot) < rig.below.size() &&
+                                static_cast<size_t>(l.upper) < rig.below.size() &&
+                                static_cast<size_t>(l.lower) < rig.below.size();
+            const float want = usable ? std::clamp(std::isfinite(tg.groundKickWeight) ? tg.groundKickWeight : 0.f,
+                                                   0.f, 1.f)
+                                      : 0.f;
+            state.groundKickWeight = approach(state.groundKickWeight, want, c.blendSpeed * 2.f * dt);
+            if (usable && state.groundKickWeight > .001f) {
+                limb(pose, rig, l.upper, l.lower, l.foot, tg.groundKickAt, look, state.groundKickWeight);
+                r.solved = true;
+            }
+        }
+        r.weight = maxW;
+        r.solved = r.solved || any || maxW > .001f || (tg.torsoAssist && tg.head && tg.viewMapped);
+        if (spinning && rig.pelvis >= 0 && static_cast<size_t>(rig.pelvis) < rig.below.size()) {
+            Vec3 pivot = rig.head >= 0 ? pose.position(rig.head) : Vec3{};
+            if (!finite(pivot) || rig.head < 0)
+                pivot = pose.position(rig.pelvis);
+            if (finite(pivot)) {
+                pose.turn(rig.below[static_cast<size_t>(rig.pelvis)], spin, pivot);
+                r.solved = true;
+            }
+        }
+        // Head-off/world cameras still sit inside the HMD-driven head. Use
+        // the same mesh-hiding policy as OG without moving the head joint or
+        // touching its original camera anchor (captured before this solve).
+        if (c.hideHead && upperSafe && tg.torsoAssist && tg.head && tg.viewMapped)
+            pose.scale(rig.below[rig.head], .001f, pose.position(rig.head));
+        return r;
+    }
     state.weight = approach(state.weight, wanted ? 1.f : 0.f, c.blendSpeed * dt);
     r.weight = state.weight;
     const float w = state.weight;
+    // Jump adopt: the arms are the controllers' from the first frame; the rest blends in at w.
+    if (!wanted || w >= 1.f)
+        state.adoptArms = false;
+    const float armW = state.adoptArms ? 1.f : w;
     if (!wanted && w <= 0) state.crawlTwist = 0;
     if (!targets.crawl || !targets.crawlPlanted || !targets.head || !wanted)
         state.crawlFeet.reset();
@@ -522,7 +1184,10 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
     if (length(F) < .5f || length(U) < .5f)
         return r;
     const float s = 1 + (std::clamp(std::isfinite(scale) ? scale : 1.f, .5f, 2.f) - 1) * w;
-    const float arms = 1 + (std::clamp(std::isfinite(armScale) ? armScale : 1.f, .5f, 2.f) - 1) * w;
+    const float heroArms = std::isfinite(t.heroArms) ? std::clamp(t.heroArms, 0.f, 1.f) : 0.f;
+    const float armsAsked = 1 + (std::clamp(std::isfinite(armScale) ? armScale : 1.f, .5f, 2.f) - 1) * w;
+    // SHOWTIME ARMS (D4): from outside the arms ease to the body's own proportion (the body keeps `s`).
+    const float arms = armsAsked + (1.f - armsAsked) * heroArms;
     // The world's up in the model: the hero may crawl on a wall, the body
     // stands as the player does. Yaw turns about it, from the model's forward
     // (or, facing straight up or down a wall, its left).
@@ -567,7 +1232,8 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
     // The player's arms: each arm, hand and all, about its shoulder.
     if (arms != 1)
         for (const auto& arm : rig.arms)
-            pose.scale(rig.below[static_cast<size_t>(arm.upper)], arms, pose.position(arm.upper));
+            lengthenArm(pose, rig, arm, arms);
+    state.armFactor = {arms, arms};
     // Which way the body faces: the headset's, once it turns far enough.
     Vec3 look = level(F);
     if (length(look) < .2f)
@@ -643,6 +1309,28 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
     const float spineShare = w * (1 - straightRun) / static_cast<float>(rig.spine.size());
     for (const auto j : rig.spine)
         pose.turn(rig.below[j], partial(bend, spineShare), pose.position(j));
+    // 2b. TORSO CHANNEL (J1): the midair poses' curl, arch, side bend and twist, spread over the spine's joints, in
+    // and out over torsoBlendSeconds; only in the air (airLegsAllowed), never on a wall run or a crawl.
+    {
+        const bool torsoOn = t.torsoControl && airLegsAllowed(t) && !r.grounded;
+        const float amount = std::isfinite(t.torsoAmount) ? std::clamp(t.torsoAmount, 0.f, 1.f) : 1.f;
+        state.torsoWeight = approach(state.torsoWeight, torsoOn ? amount : 0.f, dt / torsoBlendSeconds);
+        if (!airLegsAllowed(t))
+            state.torsoWeight = 0; // a kick, a wall or a crawl takes the body at once
+        if (torsoOn)
+            state.torsoAngles = {torsoAngle(t.torso.pitch), torsoAngle(t.torso.roll), torsoAngle(t.torso.yaw)};
+        const float tw = w * state.torsoWeight;
+        if (tw > .001f && !rig.spine.empty()) {
+            const auto& a = state.torsoAngles;
+            const float share = tw / static_cast<float>(rig.spine.size());
+            // +pitch about the body's left takes its up toward its forward (a curl); -roll about the forward takes
+            // the up toward the left (Rodrigues: left x up = forward, forward x up = -left).
+            const Quat each = axisAngle(up, a.yaw * share) * axisAngle(left, a.pitch * share) *
+                              axisAngle(forward, -a.roll * share);
+            for (const auto j : rig.spine)
+                pose.turn(rig.below[j], each, pose.position(j));
+        }
+    }
     // 3. The head takes the headset's orientation, the neck some of the way.
     const auto headTurn = [&] {
         return between(pose.direction(rig.head, rig.headForward), pose.direction(rig.head, rig.headUp), F, U);
@@ -762,6 +1450,7 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
     // 5. Feet the game stands on stay on the ground, turned with the body,
     // and follow the hips once they wander off; the knees bend forward.
     if (t.kick && finite(t.kickAt)) {
+        state.airFootSet = state.airFwdSet = false;
         // A dive: both feet out at him from the hips, the toes along the
         // kick, whatever the game's air pose does.
         for (int i = 0; i < 2; ++i) {
@@ -779,6 +1468,7 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
             pose.turn(rig.below[leg.foot], partial(along, w), pose.position(leg.foot));
         }
     } else if (t.wallRun) {
+        state.airFootSet = state.airFwdSet = false;
         const Vec3 n = normalized(t.runNormal), travel = normalized(t.runAhead);
         const Vec3 legUp = normalized(runBank * (1 - viewRun) + n * viewRun);
         const Vec3 bodyAhead = normalized(runForward - n * dot(runForward, n));
@@ -836,6 +1526,7 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
                 toe, sole), w), pose.position(leg.foot));
         }
     } else if (t.crawl) {
+        state.airFootSet = state.airFwdSet = false;
         const float share = w * state.crawlWeight;
         const Vec3 n = normalized(t.crawlNormal);
         // Pitch the toes into the facade while the heel lifts away from it.
@@ -1004,6 +1695,7 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
             pose.turn(rig.below[leg.foot], partial(flat, share), pose.position(leg.foot));
         }
     } else if (r.grounded && t.plant) {
+        state.airFootSet = state.airFwdSet = false;
         // Planted: under each hip on the floor, the ankle at its rest height,
         // the foot flat and facing the body's way. The game's pose has nothing
         // to say about these legs.
@@ -1034,6 +1726,7 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
             pose.turn(rig.below[leg.foot], partial(flat, w), pose.position(leg.foot));
         }
     } else if (r.grounded) {
+        state.airFootSet = state.airFwdSet = false;
         float yawTurn = 0;
         if (length(hipsForward) > .2f)
             yawTurn = wrap(state.yaw - yawOf(hipsForward)) * w;
@@ -1050,6 +1743,142 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
             const Quat back = between(pose.direction(leg.foot, {1, 0, 0}), pose.direction(leg.foot, {0, 1, 0}),
                                       turn.rotate(footAxes[i][0]), turn.rotate(footAxes[i][1]));
             pose.turn(rig.below[leg.foot], partial(back, w), pose.position(leg.foot));
+        }
+    } else if (state.airLegWeight <= 0) {
+        // Airborne without a kick or an air-momentum trail: the feet stay
+        // where the animation (or an adopted jump) put them.
+        state.airFootSet = state.airFwdSet = false;
+    }
+    // Air-momentum legs, an overlay on whatever the legs have now. Only while
+    // airLegsAllowed (midair, swinging); on a landing or a wall's contact the
+    // ground's, the wall run's or the crawl's legs above take over and the
+    // trail fades out over airLegBlendSeconds instead of snapping.
+    {
+        const bool momentumOn = t.airMomentum && !t.legControl && airLegsAllowed(t) && !r.grounded;
+        state.airLegWeight = t.kick ? 0.f
+            : approach(state.airLegWeight, momentumOn ? 1.f : 0.f, dt / airLegBlendSeconds);
+        if (state.airLegWeight <= 0) {
+            state.airFootSet = state.airFwdSet = false;
+        } else {
+        const float legW = w * state.airLegWeight;
+        // Overlay a damped trail on the pose the air already has (the jump's
+        // shape, or the game's swing pose after the hips turned) so the legs
+        // read as weight instead of standing or staying frozen.
+        const Vec3 vel = finite(t.airVelocity) ? t.airVelocity : Vec3{};
+        float yawRate = 0;
+        if (state.airFwdSet && dt > 1e-4f && length(state.airFwd) > .5f && length(forward) > .5f)
+            yawRate = dot(cross(normalized(state.airFwd), forward), up) / dt;
+        state.airFwd = forward;
+        state.airFwdSet = true;
+        const float follow = 1.f - std::exp(-dt / .12f);
+        for (int i = 0; i < 2; ++i) {
+            const auto& leg = legs[i];
+            const Vec3 hip = pose.position(leg.upper);
+            const Vec3 base = pose.position(leg.foot);
+            if (!state.airFootSet) state.airFoot[i] = base;
+            Vec3 trail = vel * -.04f;
+            trail = trail - up * (dot(vel, up) * .015f);
+            trail = trail - forward * (std::abs(yawRate) * .04f);
+            trail = trail + left * (-yawRate * .05f);
+            const float cap = .28f * s;
+            const float tlen = length(trail);
+            if (tlen > cap) trail = trail * (cap / tlen);
+            Vec3 desired = base + trail;
+            const float reach = (rig.thigh[i] + rig.shin[i]) * s * .98f;
+            const Vec3 delta = desired - hip;
+            const float span = length(delta);
+            if (span > reach && span > 1e-4f) desired = hip + delta * (reach / span);
+            state.airFoot[i] = follow >= 1.f ? desired : state.airFoot[i] + (desired - state.airFoot[i]) * follow;
+            limb(pose, rig, leg.upper, leg.lower, leg.foot, state.airFoot[i], forward, legW);
+            Vec3 out = state.airFoot[i] - hip;
+            Vec3 toe = out - up * dot(out, up);
+            toe = length(toe) > .08f * s ? normalized(toe) : forward;
+            Vec3 sole = up - toe * dot(up, toe);
+            sole = length(sole) > .1f ? normalized(sole) : up;
+            const Quat along = between(pose.direction(leg.foot, rig.footForward[i]), pose.direction(leg.foot, rig.footUp[i]),
+                                       toe, sole);
+            pose.turn(rig.below[leg.foot], partial(along, legW), pose.position(leg.foot));
+        }
+        state.airFootSet = true;
+        }
+    }
+    // LEG CONTROL: the right stick's pose with the legs' own swing
+    // (leg_control.hpp), an overlay on whatever the legs have now, in over
+    // airLegBlendSeconds while airLegsAllowed and out as smoothly on a
+    // landing or a wall's contact. A kick takes the legs at once.
+    {
+        const bool controlOn = t.legControl && airLegsAllowed(t) && !r.grounded;
+        state.legControlWeight = t.kick ? 0.f
+            : approach(state.legControlWeight,
+                       controlOn ? (std::isfinite(t.legAmount) ? std::clamp(t.legAmount, 0.f, 1.f) : 1.f) : 0.f,
+                       dt / airLegBlendSeconds);
+        if (controlOn)
+            state.legAngles = t.legAngles; // held through the blend out
+        const float legW = w * state.legControlWeight;
+        if (legW > .001f) {
+            for (int i = 0; i < 2; ++i) {
+                const auto& leg = legs[i];
+                const auto& a = state.legAngles[i];
+                const leg_control::Angles angles{a.pitch, a.side, a.knee};
+                const Vec3 hip = pose.position(leg.upper);
+                const Vec3 base = pose.position(leg.foot);
+                const float reach = (rig.thigh[i] + rig.shin[i]) * s;
+                const Vec3 dir = leg_control::footDirection(angles, forward, left, up);
+                if (!finite(dir) || length(dir) < .5f)
+                    continue;
+                const Vec3 dest = hip + dir * leg_control::footReach(angles, reach);
+                const Vec3 foot = base + (dest - base) * state.legControlWeight;
+                const Vec3 pole = leg_control::kneePole(angles, forward, up);
+                limb(pose, rig, leg.upper, leg.lower, leg.foot, foot, pole, w);
+                Vec3 out = foot - hip;
+                Vec3 toe = out - up * dot(out, up);
+                toe = length(toe) > .08f * s ? normalized(toe) : forward;
+                Vec3 sole = up - toe * dot(up, toe);
+                sole = length(sole) > .1f ? normalized(sole) : up;
+                const Quat along = between(pose.direction(leg.foot, rig.footForward[i]),
+                                           pose.direction(leg.foot, rig.footUp[i]), toe, sole);
+                pose.turn(rig.below[leg.foot], partial(along, legW), pose.position(leg.foot));
+            }
+        }
+    }
+    // Visual tuck: while SpidyVR owns the air, blend the current feet
+    // (authored, or the momentum trail just applied) toward a gymnast
+    // knees-to-chest fold. Feet stay near the hips so each thigh rests
+    // against the abdomen and the knees rise toward the chin. Same ease
+    // as the arms taking weight. A kick snaps it off; the ground, a wall
+    // run or a crawl ease it out (airLegBlendSeconds).
+    {
+        // Procedural legs only in the air: off the air (a landing, a wall's
+        // contact) the fold eases out over airLegBlendSeconds at most rather
+        // than snapping; a kick takes the legs at once.
+        const bool canTuck = airLegsAllowed(t) && !r.grounded;
+        const float wantTuck = canTuck && t.tuck ? 1.f : 0.f;
+        if (t.kick)
+            state.tuckWeight = 0.f;
+        else
+            state.tuckWeight = approach(state.tuckWeight, wantTuck,
+                                        (canTuck ? c.blendSpeed : std::max(c.blendSpeed, 1.f / airLegBlendSeconds)) * dt);
+        if (state.tuckWeight > .001f) {
+            for (int i = 0; i < 2; ++i) {
+                const auto& leg = legs[i];
+                const Vec3 hip = pose.position(leg.upper);
+                const Vec3 base = pose.position(leg.foot);
+                const Vec3 side = left * (i == 0 ? 1.f : -1.f);
+                // Close to the hip (not out in front) so the IK folds tightly;
+                // the pole pulls the knee up the torso, below the chin.
+                const Vec3 dest = hip + up * (.04f * s) + forward * (.05f * s) + side * (.08f * s);
+                const Vec3 pole = normalized(up * .85f + forward * .40f);
+                const Vec3 foot = base + (dest - base) * state.tuckWeight;
+                limb(pose, rig, leg.upper, leg.lower, leg.foot, foot, pole, w);
+                Vec3 out = foot - hip;
+                Vec3 toe = out - up * dot(out, up);
+                toe = length(toe) > .08f * s ? normalized(toe) : forward;
+                Vec3 sole = up - toe * dot(up, toe);
+                sole = length(sole) > .1f ? normalized(sole) : up;
+                const Quat along = between(pose.direction(leg.foot, rig.footForward[i]),
+                                           pose.direction(leg.foot, rig.footUp[i]), toe, sole);
+                pose.turn(rig.below[leg.foot], partial(along, w), pose.position(leg.foot));
+            }
         }
     }
     Quat fullTurn;
@@ -1656,11 +2485,12 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
                 if (stretch > 0)
                     pose.turn(rig.below[arm.clavicle],
                               partial(between(shoulder - base, wrist - base),
-                                      (t.wallRun && viewRun > 0 ? .55f : .35f) * stretch * w), base);
+                                      (t.wallRun && viewRun > 0 ? .55f : .35f) * stretch * armW),
+                              base);
             }
             const Vec3 side = i == 0 ? left : left * -1.f;
             const Vec3 pole = upperTurn.rotate(normalized(up * -1.f + side * .6f - forward * .3f));
-            limb(pose, rig, arm.upper, arm.lower, arm.hand, wrist, pole, w);
+            limb(pose, rig, arm.upper, arm.lower, arm.hand, wrist, pole, armW, &state.elbow[i], dt, side * -1.f);
             r.handError[i] = length(pose.position(arm.hand) - wrist);
             if (c.handOrientation) {
                 // The palm faces +x on a left hand, -x on a right one.
@@ -1673,9 +2503,9 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
                 };
                 const Vec3 elbow = pose.position(arm.lower);
                 const Vec3 forearm = normalized(pose.position(arm.hand) - elbow);
-                pose.turn(rig.below[arm.lower], partial(twistAbout(handTurn(), forearm), c.forearmRoll * w),
-                          elbow);
-                pose.turn(rig.below[arm.hand], partial(handTurn(), w), pose.position(arm.hand));
+                pose.turn(rig.below[arm.lower],
+                          partial(twistAbout(handTurn(), forearm), c.forearmRoll * armW), elbow);
+                pose.turn(rig.below[arm.hand], partial(handTurn(), armW), pose.position(arm.hand));
             }
         }
         // The hand is this body's own: everything under the wrist goes back
@@ -1710,25 +2540,6 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
             if (const float now = hingeAt(chain, k, local, hinge); std::isfinite(now))
                 pose.turn(rig.below[static_cast<size_t>(chain[k])], axisAngle(hinge, (angle - now) * share),
                           pose.position(chain[k]));
-        };
-        // A closing finger gathers in: its first bone turns `share` of the
-        // way into the plane its knuckle bends in, about the knuckle. The rest
-        // pose spreads the fingers (the index 9 degrees one way, the ring and
-        // the little finger 12 and 16 the other), and a bend about each one's
-        // own hinge kept that spread: closed, their tips stood 4 cm apart where
-        // the knuckles are 2.3, a fanned claw ("when your hand closes your
-        // hand looks off", October 16). Gathered, the tips are as far apart
-        // as the knuckles.
-        const auto gather = [&](const std::vector<int16_t>& chain, Vec3 local, float share) {
-            if (share <= 0 || chain.size() < 3)
-                return;
-            const Vec3 hinge = normalized(pose.direction(chain[0], local));
-            const Vec3 bone = normalized(pose.position(chain[2]) - pose.position(chain[1]));
-            const Vec3 flat = bone - hinge * dot(bone, hinge);
-            if (length(hinge) < .5f || length(bone) < .5f || length(flat) < .17f)
-                return;
-            pose.turn(rig.below[static_cast<size_t>(chain[1])],
-                      partial(between(bone, normalized(flat)), share), pose.position(chain[1]));
         };
         const auto& hinges = rig.fingerHinges[i];
         const size_t fingers = std::min(arm.fingers.size(), hinges.size());
@@ -1769,73 +2580,9 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
         if (arm.thumbChain.size() >= 4)
             for (size_t k = 1; k <= 2; ++k)
                 bendTo(arm.thumbChain, k, rig.thumbHinges[i][k - 1], c.openThumb, own);
-        if (fist > 0)
-            for (size_t f = 0; f < fingers; ++f) {
-                gather(arm.fingers[f], hinges[f][0], fist);
-                for (size_t k = 1; k <= 3 && k + 1 < arm.fingers[f].size(); ++k)
-                    bendFinger(f, k, c.fistBend[k - 1], fist);
-            }
-        // The thumb lies across the curled fingers, its tip on the middle
-        // bones of the first two, out of the fist: its last joint bends to a
-        // set bend, the one before it as far as puts the tip as far from the
-        // base as that place, and the base swings the tip there.
-        const auto& thumb = arm.thumbChain;
-        Vec3 onto{};
-        int middles = 0;
-        for (size_t f = 0; f < arm.fingers.size() && f < 2; ++f)
-            if (const auto& finger = arm.fingers[f]; finger.size() >= 4) {
-                onto += (pose.position(finger[2]) + pose.position(finger[3])) / 2;
-                ++middles;
-            }
-        if (fist > 0 && thumb.size() >= 4 && middles) {
-            const Vec3 palm = normalized(pose.direction(arm.hand, rig.handPalm[i]));
-            onto = onto / static_cast<float>(middles) + palm * (c.thumbRest * s * arms);
-            bendTo(thumb, 2, rig.thumbHinges[i][1], c.thumbBend, fist);
-            const Vec3 base = pose.position(thumb[0]), knuckle = pose.position(thumb[1]);
-            Vec3 hinge;
-            if (const float now = hingeAt(thumb, 1, rig.thumbHinges[i][0], hinge); std::isfinite(now)) {
-                const Vec3 tip = pose.position(thumb.back());
-                const float want = length(onto - base);
-                float best = std::clamp(now, 0.f, c.thumbBendMax), miss = std::numeric_limits<float>::infinity();
-                for (const float turn : turnsToDistance(knuckle, hinge, tip, base, want)) {
-                    const float b = std::clamp(wrap(now + turn), 0.f, c.thumbBendMax);
-                    const float off =
-                        std::abs(length(knuckle + axisAngle(hinge, b - now).rotate(tip - knuckle) - base) - want);
-                    if (off < miss) {
-                        miss = off;
-                        best = b;
-                    }
-                }
-                pose.turn(rig.below[static_cast<size_t>(thumb[1])], axisAngle(hinge, (best - now) * fist), knuckle);
-            }
-            pose.turn(rig.below[static_cast<size_t>(thumb[0])],
-                      partial(between(pose.position(thumb.back()) - base, onto - base), fist), base);
-        }
-        if (shoot <= 0)
-            continue;
-        // Shooting a web, over whatever the fist left: the fingers between
-        // the first and the last press the web shooter's trigger in the palm,
-        // those two stay out, and the thumb straightens and points out to its
-        // side. All of the way at 1, however the hand was closed.
-        for (size_t f = 0; f < fingers; ++f) {
-            const bool out = fingers >= 3 && (f == 0 || f + 1 == fingers);
-            if (!out)
-                gather(arm.fingers[f], hinges[f][0], shoot);
-            for (size_t k = 1; k <= 3 && k + 1 < arm.fingers[f].size(); ++k)
-                bendFinger(f, k, (out ? c.shootOut : c.shootPress)[k - 1], shoot);
-        }
-        if (thumb.size() >= 3 && length(rig.handThumb[i]) > .5f) {
-            for (size_t k = 1; k <= 2 && k + 1 < thumb.size(); ++k)
-                bendTo(thumb, k, rig.thumbHinges[i][k - 1], c.shootThumbBend, shoot);
-            const Vec3 base = pose.position(thumb[0]);
-            const Vec3 along = normalized(pose.direction(arm.hand, rig.handFingers[i]));
-            const Vec3 aside = normalized(pose.direction(arm.hand, rig.handThumb[i]));
-            pose.turn(rig.below[static_cast<size_t>(thumb[0])],
-                      partial(between(pose.position(thumb.back()) - base,
-                                      along * std::cos(c.shootThumb) + aside * std::sin(c.shootThumb)),
-                              shoot),
-                      base);
-        }
+        // A fist or the shooting pose, from this hand as it stands after the
+        // open pose (or, on the overlay, from the game's own fingers).
+        poseFingers(pose, rig, c, i, fist, shoot, s, arms, hand.rope);
     }
     // 7. A flip turns the whole body with the player, about the eyes.
     if (tilted)
@@ -1858,5 +2605,42 @@ Result solve(Pose& pose, const Rig& rig, const Targets& targets, const Config& c
         pose.scale(rig.below[rig.head], wanted ? .001f : 1 - .999f * w, pose.position(rig.head));
     r.solved = true;
     return r;
+}
+Result fadeOut(Pose& pose, const Rig& rig, const Targets& last, const Config& config, State& state, float dt,
+               float seconds, float scale, float armScale) {
+    if (!std::isfinite(state.weight) || last.armsOnly) {
+        // No full-body targets to leave on: nothing to blend from.
+        state.weight = 0;
+        return {};
+    }
+    if (state.weight <= 0)
+        return {};
+    Config c = config;
+    if (std::isfinite(seconds) && seconds > 0)
+        c.blendSpeed = 1 / seconds;
+    return solve(pose, rig, last, c, state, false, dt, scale, armScale);
+}
+bool seedFromPose(const Pose& snapshot, const Rig& rig, const Targets& targets, State& state) {
+    if (!rig.ready || rig.pelvis < 0 || snapshot.count() < static_cast<int>(rig.parent.size()))
+        return false;
+    // The same level frame solve measures the body's yaw in (plain air: the player's up).
+    Vec3 up = finite(targets.up) && length(targets.up) > .5f ? normalized(targets.up) : worldUp;
+    const auto level = [&](Vec3 v) { return v - up * dot(v, up); };
+    Vec3 reference = level({0, 0, 1});
+    if (length(reference) < .3f)
+        reference = level({1, 0, 0});
+    reference = normalized(reference);
+    const Vec3 quarter = cross(up, reference);
+    const Vec3 hips = level(snapshot.direction(rig.pelvis, rig.pelvisForward));
+    if (!finite(hips))
+        return false;
+    if (length(hips) > .2f) {
+        state.yaw = std::atan2(dot(hips, quarter), dot(hips, reference));
+        state.yawSet = true;
+    }
+    state.weight = 0.f;
+    state.armWeight = {};
+    state.adoptArms = true;
+    return true;
 }
 } // namespace spidy::body

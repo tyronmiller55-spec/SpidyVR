@@ -1,5 +1,6 @@
 #pragma once
 #include "body_calibration.hpp"
+#include "crime_run.hpp"
 #include "flip_reprojection.hpp"
 #include "gadget_wheel.hpp"
 #include "game_swing.hpp"
@@ -13,6 +14,7 @@ namespace spidy {
 struct NativeEyeFrame {
     uint64_t serial{};
     GameMotionFrame motion;
+    Pose feedbackRigHead{}; // raw physical rig basis for camera-relative widgets only
     std::array<TrackedEye, 2> trackingEyes;
     // The tracking space's turn in the world the pair was rendered with
     // (flip_reprojection.hpp).
@@ -26,6 +28,10 @@ struct NativeEyeFrame {
     // part running from wrist to wrist; -1 otherwise.
     std::array<int, 2> webSlots{-1, -1};
     int strandUpper = -1;
+    // WEB IN HAND's fist channel (beta3o): each hand's, in its drawn grip's frame (a bit per hand: none, the
+    // grip's point).
+    std::array<Vec3, 2> fistHold{};
+    uint32_t fistHoldMask{};
     // The web tie's webs (game_grab::TieData): from where each sticks to its
     // surface to the enemy it holds there.
     struct TieStrand {
@@ -45,6 +51,13 @@ struct NativeEyeFrame {
     // The zip's marker on a web line (0: none in view).
     Vec3 lineTarget{};
     uint32_t lineTargetId{};
+    // KICK TARGET RING (beta3g): the enemy a kick would take now (radius 0: none shown).
+    Vec3 kickTarget{};
+    float kickTargetRadius{};
+    // CRIME RUN (crime_run.hpp): the open crimes' beacons, and the run's HUD (shown false: none).
+    std::array<crime_run::BeaconView, 4> crimeBeacons{};
+    uint32_t crimeBeaconCount{};
+    crime_run::HudView crimeHud{};
     // What each hand's grip press would do (game_swing::AimKind none while
     // the aim markers are off).
     std::array<game_swing::Aim, 2> aims{};
@@ -67,10 +80,16 @@ struct NativeEyeFrame {
     // How Spidy's marks look in this image (the tab's UI STYLE).
     UiStyle uiStyle{};
     bool combatVisuals{}; // overlay choice when this image was submitted
+    // SHOWTIME (showtime.hpp): the view is outside Spidey. `showtimeFade` 0..1 takes the picture to black, `showtimeVignette` 0..1
+    // narrows its clear middle (rig speed, never head motion). Both go to the recolouring pass (D3D12Renderer::Grade).
+    float showtimeFade{}, showtimeVignette{};
     bool flatScreen{};
     // A first-person scene (eye command anchored 2): the eyes show the scene from inside the head of the
     // character it plays; Spidy's own marks, webs and hands are not drawn over it.
     bool scene{};
+    // Distinguish gameplay head-follow from a cinematic using the same eye anchor.
+    // Internal history only: no host/module serialized ABI change.
+    bool animation{};
     // ... and the scene's own camera aims (no head tracking): the image is locked to the head
     // (XrRuntime::headLocked).
     bool headLocked{};

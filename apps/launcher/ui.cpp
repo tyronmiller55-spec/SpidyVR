@@ -1,6 +1,7 @@
 #include "ui.hpp"
 #include "imgui_internal.h"
 #include <algorithm>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <cstdarg>
@@ -761,6 +762,9 @@ void App::frame(float scale) {
         switch (tab_) {
         case Tab::play: play(origin, size); break;
         case Tab::options: options(origin, size); break;
+        case Tab::nativeAnimation:
+            nativeAnimation(origin, size);
+            break;
         case Tab::controls: controls(origin, size); break;
         case Tab::about: about(origin, size); break;
         }
@@ -845,8 +849,11 @@ void App::tabs() {
     const float width = ImGui::GetWindowWidth(), y = window.y + S(kHeaderHeight), height = S(kTabsHeight);
     draw->AddLine(ImVec2(window.x, y + height - 1), ImVec2(window.x + width, y + height - 1), col(kLine), 1);
     float x = window.x + S(12);
-    const std::pair<Tab, const char*> items[] = {
-        {Tab::play, "Play"}, {Tab::options, "Options"}, {Tab::controls, "Controls"}, {Tab::about, "About"}};
+    const std::pair<Tab, const char*> items[] = {{Tab::play, "Play"},
+                                                 {Tab::options, "Options"},
+                                                 {Tab::nativeAnimation, "Native Animation"},
+                                                 {Tab::controls, "Controls"},
+                                                 {Tab::about, "About"}};
     const float size = S(19), spacing = 0.06f;
     for (const auto& [tab, label] : items) {
         const std::string text = upper(label);
@@ -942,6 +949,21 @@ void App::startPanel(ImVec2 size) {
             headline = format("In VR  \xC2\xB7  %d:%02d", elapsed / 60, elapsed % 60);
             narration = "Keep the game window in front. Behind other windows the game pauses.";
             tint = kCyan;
+            // LOW FPS (polish pass): the session said the game has run under 15 fps for a minute and has
+            // not said it is back (tools/run_game_vr.py low_fps_watch).
+            const auto lastAt = [&](const char* text) {
+                for (size_t i = log_.size(); i-- > 0;)
+                    if (log_[i].text.find(text) != std::string::npos)
+                        return i + 1;
+                return size_t{0};
+            };
+            if (lastAt("WARNING: the game has run slowly") > lastAt("The game is back up to speed")) {
+                headline = format("Game running slowly  \xC2\xB7  %d:%02d", elapsed / 60, elapsed % 60);
+                narration = "The game itself is under 15 fps, not Spidy. If it does not clear, close the game and "
+                            "start VR again.";
+                aside = "A lower Upscaling (50% is the default) helps too.";
+                tint = kYellow;
+            }
         } else if (seen("Starting Spider-Man") || seen("Using the running game")) {
             headline = seen("Using the running game") ? "Attaching to the game" : "Starting the game";
             narration = "Its menus show on a screen in the headset. Pick your save with the controllers.";
@@ -1706,6 +1728,16 @@ void App::option(const char* title, const char* help, float controlWidth, const 
     const ImVec2 titleSize = measure(fonts_.semibold, S(15.5f), title, textWidth);
     const ImVec2 helpSize = measure(fonts_.body, S(13.5f), help, textWidth);
     draw->AddText(fonts_.semibold, S(15.5f), at, col(kPaper), title, nullptr, textWidth);
+    if (naOption_) {
+        // A Native Animation setting: a cyan stripe in the card's margin and an NA mark after the title.
+        const float rowHeight = std::max(titleSize.y + S(2) + helpSize.y, ImGui::GetFrameHeight());
+        draw->AddRectFilled(ImVec2(at.x - S(9), at.y), ImVec2(at.x - S(6), at.y + rowHeight), col(kCyan), S(1.5f));
+        const float lineWidth = std::min(titleSize.x, textWidth);
+        const ImVec2 badge(at.x + lineWidth + S(8), at.y + S(2));
+        const ImVec2 badgeText = measure(fonts_.semibold, S(11.f), "NA");
+        draw->AddRect(badge, ImVec2(badge.x + badgeText.x + S(8), badge.y + badgeText.y + S(2)), col(kCyan), S(3));
+        draw->AddText(fonts_.semibold, S(11.f), ImVec2(badge.x + S(4), badge.y + S(1)), col(kCyan), "NA");
+    }
     draw->AddText(fonts_.body, S(13.5f), ImVec2(at.x, at.y + titleSize.y + S(2)), col(warning ? kYellow : kPaperDim),
                   help, nullptr, textWidth);
     const float height = std::max(titleSize.y + S(2) + helpSize.y, ImGui::GetFrameHeight());
@@ -1718,6 +1750,278 @@ void App::option(const char* title, const char* help, float controlWidth, const 
     ImGui::PopID();
     ImGui::SetCursorScreenPos(ImVec2(start.x, at.y + height + S(12)));
     ImGui::Dummy(ImVec2(width, 0));
+}
+
+void App::nativeAnimation(ImVec2 origin, ImVec2 size) {
+    ImGui::SetCursorScreenPos(origin);
+    ImGui::BeginChild("##nativeAnimationScroll", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    const ImVec2 base = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ScrollbarSize - S(6);
+    const float gap = S(18);
+    float top = base.y;
+    top +=
+        captionBox(
+            ImGui::GetWindowDrawList(), ImVec2(base.x, top + S(4)), width - S(8),
+            "SpidyVR Native Animation: Insomniac's animations with SpidyVR controls and your tracked arms. "
+            "Changes apply when VR starts; during play use Settings > SPIDY VR > Native Animation.",
+            Caption::narrator) +
+        S(4) + gap;
+    ImGui::BeginDisabled(session_.running());
+    using spidy::vr_settings::Item;
+    naOption_ = true; // every row on this tab is Native Animation's (M2)
+    bool tabChanged = false;
+    const auto tabCombo = [&](const char* id, Item item) {
+        std::vector<std::string> labels;
+        for (const auto& row : spidy::vr_settings::rows())
+            if (row.item == item)
+                for (const char* choice : row.choices)
+                    labels.push_back(launcherCase(choice));
+        std::vector<const char*> texts;
+        for (const auto& label : labels)
+            texts.push_back(label.c_str());
+        int index = spidy::vr_settings::choice(item, tabOnly_);
+        ImGui::PushFont(fonts_.semibold, 14);
+        if (ImGui::Combo(id, &index, texts.data(), static_cast<int>(texts.size())))
+            tabChanged |= spidy::vr_settings::choose(item, index, tabOnly_);
+        ImGui::PopFont();
+    };
+    const auto tabToggle = [&](const char* id, Item item) {
+        bool on = spidy::vr_settings::choice(item, tabOnly_) != 0;
+        if (toggle(id, &on))
+            tabChanged |= spidy::vr_settings::choose(item, on ? 1 : 0, tabOnly_);
+    };
+    const float columnWidth = (width - gap) * 0.5f;
+    float columnY[2] = {top, top};
+    // A card of options in a column: webs, moving and walls on the left; you, the picture, the screens and
+    // troubleshooting on the right.
+    const auto group = [&](int column, const char* title, const std::function<void()>& rows) {
+        ImGui::SetCursorScreenPos(ImVec2(base.x + column * (columnWidth + gap), columnY[column]));
+        if (beginCard(title, ImVec2(columnWidth, 0), ImGuiChildFlags_AutoResizeY)) {
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(S(10), 0));
+            cardTitle(title);
+            ImGui::Dummy(ImVec2(0, S(8)));
+            rows();
+            ImGui::PopStyleVar();
+        }
+        endCard();
+        columnY[column] = ImGui::GetItemRectMax().y + gap;
+    };
+    group(0, "Native Animation", [&] {
+        option("Native Animation",
+               "On applies the recommended head, hands, torso, turn and run controls. "
+               "Off returns to the classic body without changing your independent run, web or swing choices.",
+               S(42), [&] { tabToggle("##nativeanimation", Item::nativeAnimation); });
+        option(
+            "Head",
+            "Level (the default) keeps the horizon level and turns only with you. Full follows the animated head, "
+            "including flips. Off unlocks it.",
+            S(150), [&] { tabCombo("##nativehead", Item::animatedHead); });
+        option("Level keeps him with you",
+               "Head Level with Hybrid and Headset first: the view's turn is yours alone (headset, right stick, "
+               "snap realign) and Spider-Man is turned back under it after dodges, rolls and landings, so you "
+               "don't end up behind him. The view stays level. Off: Level as beta3o. Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.levelHeadLock;
+                   if (toggle("##levelheadlock", &on)) {
+                       tabOnly_.levelHeadLock = on;
+                       tabChanged = true;
+                   }
+               });
+        option("Body follows view",
+               "Hybrid with Headset first: when you look well away from Spider-Man (60 degrees for 0.4 s, or 100 at "
+               "once), the game turns him round to face where you look; where it can't yet, his drawn body is "
+               "turned so you never look behind it. Your view is never moved. Off: as beta3p. Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.bodyFollowsView;
+                   if (toggle("##bodyfollowsview", &on)) {
+                       tabOnly_.bodyFollowsView = on;
+                       tabChanged = true;
+                   }
+               });
+        option("Unified handoff",
+               "A switch to or from Native Animation pre-poses the incoming body to your headset's position, "
+               "heading and speed, then hands over in one frame and keeps that momentum. Your heading is never "
+               "moved. Off: the beta3r handoff (snap, glide and the comfort cap). Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.unifiedHandoff;
+                   if (toggle("##unifiedhandoff", &on)) {
+                       tabOnly_.unifiedHandoff = on;
+                       tabChanged = true;
+                   }
+               });
+        option("Smooth view handoff",
+               "When Unified handoff is off: the view glides over about 0.3 s instead of jumping, and no more than "
+               "2 cm or 1 degree your head didn't make reaches your eyes in a frame while it does. Your heading is "
+               "never moved. Off: as beta3p. Default: on. Idle while Unified handoff is on.",
+               S(42), [&] {
+                   bool on = tabOnly_.smoothViewHandoff;
+                   if (toggle("##smoothviewhandoff", &on)) {
+                       tabOnly_.smoothViewHandoff = on;
+                       tabChanged = true;
+                   }
+               });
+        option("Body follows in fights",
+               "With Body follows view: in a fight's 3 s tail the hard catch (100 degrees) may turn him too. "
+               "Off: in a fight he waits and only his drawn body turns. Default: off.",
+               S(42), [&] {
+                   bool on = tabOnly_.bodyFollowFights;
+                   if (toggle("##bodyfollowfights", &on)) {
+                       tabOnly_.bodyFollowFights = on;
+                       tabChanged = true;
+                   }
+               });
+        option("Smoothing",
+               "How much animation wobble is calmed while Native Animation owns the view. "
+               "Off is as now. Headset look, leaning and travel stay with you.",
+               S(150), [&] { tabCombo("##nativesmoothing", Item::animatedHeadsetSmooth); });
+        option("Arms", "Your controllers track through the same animated-head frame as your headset.", S(42),
+               [&] { tabToggle("##nativearms", Item::animatedArms); });
+        option("Torso", "Bounded upper-body reach assist. The animation keeps the head, root and legs.",
+               S(42), [&] { tabToggle("##nativetorso", Item::animatedTorso); });
+        option("Torso twist",
+               "Native Animation arms: the most his chest turns toward you so the arms reach your hands, "
+               "the hips and legs stay animated. 40 degrees is the old limit; 80 by default.",
+               S(150), [&] { tabCombo("##nativetorsotwist", Item::animatedTorsoTwist); });
+        option("Model yaw",
+               "Run with the left stick and turn with the right without losing running strength.", S(42),
+               [&] { tabToggle("##nativemodelyaw", Item::animatedModelYaw); });
+        option("View yaw source",
+               "Stable: running steers by a steady heading that only your headset and the right stick turn, "
+               "so Spider-Man can't run in circles. Body (old): steering follows the animated head.",
+               S(150), [&] { tabCombo("##nativeviewyawsource", Item::viewYawSource); });
+        option("Jump to SpidyVR",
+               "Plain jumps, zip launches, vaults and wall launches hand over from the animation to SpidyVR "
+               "this long into the air. Stay to landing: the old way (animation until you land). Flips, grip "
+               "cancel, webs and walls still break at once; landing returns to the animation. A jump whose rise has slowed under 4 m/s hands over after a quarter second at the soonest. Default: 250 ms.",
+               S(150), [&] { tabCombo("##nativejumphandoff", Item::jumpHandoff); });
+        option("Fall to SpidyVR",
+               "A plain fall (a ledge or a stumble, no jump press) hands from the animation to SpidyVR this long "
+               "into the air; there is no takeoff to wait for. With the jump timer: it waits for that. "
+               "Default: 150 ms.",
+               S(150), [&] { tabCombo("##nativefallhandoff", Item::fallHandoff); });
+        option("Air landing blend",
+               "Just before you land, your body comes upright over the last third of a second so the game's "
+               "own landing animation starts from upright; the landing itself is still the game's. Your view "
+               "never turns for it. The log says how well the landing was predicted. On by default.",
+               S(42), [&] { tabToggle("##nativelandingblend", Item::airLandingBlend); });
+        option("Air landing release (experimental)",
+               "Hands the body to the game's animation a fifth of a second before touchdown, in the air. "
+               "UNVERIFIED: it relies on the game keeping your speed and choosing its normal landing. Off by "
+               "default; needs Air landing blend.",
+               S(42), [&] { tabToggle("##nativelandingrelease", Item::airLandingRelease); });
+        option("Hybrid speed",
+               "How long 15 m/s in the air takes to switch to SpidyVR. Off disables speed takeover; "
+               "webs, mid-air turns and wall runs still take over. Default: 200 ms.",
+               S(150), [&] {
+                   int ms = tabOnly_.animatedHybridSpeedMs;
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (slider("##nativehybridspeed", &ms, 0, 500, ms <= 0 ? "Off" : "%d ms")) {
+                       ms = ms < 3 ? 0 : std::clamp((ms + 2) / 5 * 5, 5, 500);
+                       if (ms != tabOnly_.animatedHybridSpeedMs) {
+                           tabOnly_.animatedHybridSpeedMs = ms;
+                           tabChanged = true;
+                       }
+                   }
+                   ImGui::PopFont();
+               });
+    });
+    // M2: the camera rows live on Options > Camera & Stabilization only (they were here twice).
+    group(0, "More Native Animation settings", [&] {
+        option("Camera, handoff, body & legs, kicks, Showtime, help",
+               "Every other Native Animation setting is in Options, on the cyan pages after Display (the NA tabs in "
+               "the headset's Settings). Rows with a cyan stripe and an NA mark are Native Animation's.",
+               S(150), [&] {
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (ImGui::Button("Open Camera", ImVec2(S(150), 0))) {
+                       tab_ = Tab::options;
+                       optionPage_ = static_cast<int>(spidy::vr_settings::Category::camera);
+                   }
+                   ImGui::PopFont();
+               });
+    });
+    group(1, "Run controls", [&] {
+        option("Native run",
+               "Hold the left stick far enough to use the game's own run and parkour. "
+               "Independent of the Native Animation switch.",
+               S(42), [&] { tabToggle("##nativerun", Item::nativeRun); });
+        option("Spidy run",
+               "Keep SpidyVR's ground run and speed carry where it owns movement. "
+               "Independent of the Native Animation switch.",
+               S(42), [&] { tabToggle("##spidyrun", Item::spidyRun); });
+        option("Run speed",
+               "Scales SpidyVR's own ground run (Spidy run, run from standing): 50% to 200%. "
+               "The game's native run and sprint animation keep the game's speed. Default: 100%.",
+               S(150), [&] {
+                   int percent = tabOnly_.runSpeedPercent;
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (slider("##runspeed", &percent, 50, 200, "%d%%")) {
+                       percent = std::clamp((percent + 2) / 5 * 5, 50, 200);
+                       if (percent != tabOnly_.runSpeedPercent) {
+                           tabOnly_.runSpeedPercent = percent;
+                           tabChanged = true;
+                       }
+                   }
+                   ImGui::PopFont();
+               });
+        option("Slow-mo length",
+               "How long L3 slow motion lasts on a full meter, up to 1:30. The last step is Infinite: "
+               "it lasts until you click L3 again. Default: 12 s.",
+               S(150), [&] {
+                   int seconds = tabOnly_.slowMotionSeconds;
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (slider("##slowmolength", &seconds, 3, spidy::vr_settings::slowMotionEndless,
+                              seconds >= spidy::vr_settings::slowMotionEndless ? "Infinite" : "%d s")) {
+                       seconds = std::clamp(seconds, 3, spidy::vr_settings::slowMotionEndless);
+                       if (seconds != tabOnly_.slowMotionSeconds) {
+                           tabOnly_.slowMotionSeconds = seconds;
+                           tabChanged = true;
+                       }
+                   }
+                   ImGui::PopFont();
+               });
+        option("Soft lock",
+               "Grip webs (and their aim marker) snap to an enemy or throwable prop near your aim, within "
+               "this distance; closer and nearer the aim wins. 0 is off. Default: 15 m.",
+               S(150), [&] {
+                   int metres = tabOnly_.softLockMetres;
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (slider("##softlock", &metres, 0, 40, metres <= 0 ? "Off" : "%d m")) {
+                       metres = std::clamp(metres, 0, 40);
+                       if (metres != tabOnly_.softLockMetres) {
+                           tabOnly_.softLockMetres = metres;
+                           tabChanged = true;
+                       }
+                   }
+                   ImGui::PopFont();
+               });
+    });
+    group(1, "Advanced", [&] {
+        option("Sound trace",
+               "Diagnostics only: logs the game's sound ids around jumps and landings. Changes no sound.",
+               S(42), [&] { tabToggle("##soundtrace", Item::soundTrace); });
+        // D3 (beta polish M3): the retired legacy rows, hidden in the headset, folded away here; kept for old files.
+        ImGui::PushFont(fonts_.semibold, 14);
+        const bool retired = ImGui::CollapsingHeader("Retired (no effect in Hybrid)");
+        ImGui::PopFont();
+        if (retired) {
+            firstOption_ = true;
+            option("Air", "Legacy animation in the air. Hybrid ignores this setting.", S(42),
+                   [&] { tabToggle("##nativeair", Item::animatedAir); });
+            option("Only", "Legacy animation-only ownership. Hybrid ignores this setting.", S(42),
+                   [&] { tabToggle("##nativeonly", Item::animatedOnly); });
+            option("Steering", "Legacy actor-relative steering. Hybrid ignores this setting.", S(42),
+                   [&] { tabToggle("##nativesteering", Item::animatedSteering); });
+            option("Air spin", "Legacy animated flips and momentum lean. Hybrid ignores this setting.", S(150),
+                   [&] { tabCombo("##nativeairspin", Item::animatedAirSpin); });
+        }
+    });
+    naOption_ = false;
+    ImGui::EndDisabled();
+    ImGui::SetCursorScreenPos(ImVec2(base.x, std::max(columnY[0], columnY[1]) - gap));
+    ImGui::Dummy(ImVec2(width, S(6)));
+    ImGui::EndChild();
+    if (tabChanged && !saveTabOnly(tabOnly_))
+        profileStatus("Could not save Native Animation settings.", true);
 }
 
 void App::options(ImVec2 origin, ImVec2 size) {
@@ -1740,8 +2044,18 @@ void App::options(ImVec2 origin, ImVec2 size) {
         const bool selected = optionPage_ == static_cast<int>(i);
         ImGui::PushStyleColor(ImGuiCol_Button,
                               selected ? ImGui::GetStyleColorVec4(ImGuiCol_Header) : ImVec4(0, 0, 0, 0));
-        if (ImGui::Button(title, ImVec2(ImGui::GetContentRegionAvail().x, S(40))))
-            optionPage_ = static_cast<int>(i);
+        // NA HIGHLIGHT (M2): Native Animation's pages in cyan, after the upstream ones.
+        const bool naPage = i >= static_cast<size_t>(spidy::vr_settings::Category::nativeAnimation) &&
+                            i < spidy::vr_settings::categoryCount;
+        ImGui::PushStyleColor(ImGuiCol_Text, naPage ? vec(kCyan) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+        const bool clicked = ImGui::Button(title, ImVec2(ImGui::GetContentRegionAvail().x, S(40)));
+        ImGui::PopStyleColor();
+        if (clicked) {
+            if (i == static_cast<size_t>(spidy::vr_settings::Category::nativeAnimation))
+                tab_ = Tab::nativeAnimation;
+            else
+                optionPage_ = static_cast<int>(i);
+        }
         ImGui::PopStyleColor();
     }
     ImGui::PopStyleColor(2);
@@ -1769,6 +2083,15 @@ void App::options(ImVec2 origin, ImVec2 size) {
         optionPage_ != static_cast<int>(spidy::vr_settings::categoryCount)) {
         top += captionBox(ImGui::GetWindowDrawList(), ImVec2(base.x, top), width - S(8),
                           profileStatus_, Caption::narrator) + gap;
+    }
+    // NA HIGHLIGHT legend (M2), on every settings page.
+    if (optionPage_ < static_cast<int>(spidy::vr_settings::categoryCount)) {
+        auto* draw = ImGui::GetWindowDrawList();
+        const ImVec2 at(base.x, top);
+        draw->AddRectFilled(ImVec2(at.x, at.y + S(2)), ImVec2(at.x + S(3), at.y + S(18)), col(kCyan), S(1.5f));
+        draw->AddText(fonts_.body, S(13.5f), ImVec2(at.x + S(10), at.y + S(2)), col(kPaperDim),
+                      "Cyan stripe and NA mark: a Native Animation setting (the NA tabs in the headset's Settings).");
+        top += S(26);
     }
     ImGui::BeginDisabled(running);
     if (optionPage_ == static_cast<int>(spidy::vr_settings::categoryCount)) {
@@ -1829,11 +2152,17 @@ void App::options(ImVec2 origin, ImVec2 size) {
         if (o.stockMonitorView && (item == Item::recordingFov || item == Item::recordingSmoothing))
             reason = "Turn Normal camera on the monitor off in Diagnostics first.";
         const std::string explanation = reason ? std::string(reason) + " " + help : help;
+        // A row shownWhenInactive (LEGS) stays usable; the note says what it needs.
+        const bool disabled = reason != nullptr && !spidy::vr_settings::shownWhenInactive(item);
+        naOption_ = item != Item::none ? spidy::vr_settings::isNativeAnimation(item)
+                                       : optionPage_ >= static_cast<int>(spidy::vr_settings::Category::nativeAnimation) &&
+                                             optionPage_ < static_cast<int>(spidy::vr_settings::categoryCount);
         option(title, explanation.c_str(), controlWidth, [&] {
-            ImGui::BeginDisabled(reason != nullptr);
+            ImGui::BeginDisabled(disabled);
             control();
             ImGui::EndDisabled();
         }, reason != nullptr);
+        naOption_ = false;
     };
     const bool twoColumns = width >= S(950);
     const float columnWidth = twoColumns ? (width - gap) * 0.5f : width;
@@ -1944,30 +2273,10 @@ void App::options(ImVec2 origin, ImVec2 size) {
                "Web balls and zips go where your eyes look. Only where the headset and its VR runtime track "
                "the eyes (Quest Pro, Varjo, Pimax Crystal...); elsewhere hands and head aim as before.",
                S(150), [&] { tabCombo("##eyeaim", Item::eyeAim); });
-        settingOption(Item::webAimSource, "Web aim (experimental)",
-               "Controller follows your controller. Model forearm follows the visible arm, with the blend "
-               "and angle limit below. Wrist shooters is a shortcut to full forearm aim when Controller is selected.",
-               S(150), [&] { tabCombo("##webaimsource", Item::webAimSource); });
-        settingOption(Item::forearmBlend, "Forearm blend",
-               "With web aim MODEL FOREARM: how much of the forearm's line the webs take, from 0% (the "
-               "controller's) to 100% (the forearm's). 100% by default.",
-               S(150), [&] { tabCombo("##forearmblend", Item::forearmBlend); });
-        settingOption(Item::forearmAimLimit,
-            "Forearm aim limit",
-            "How far web aim MODEL FOREARM and wrist shooters may turn your webs off the controller's line "
-            "onto the forearm. NO LIMIT by default; 35 degrees keeps the webs near the controller.",
-            S(150), [&] { tabCombo("##forearmaimlimit", Item::forearmAimLimit); });
-        settingOption(Item::wristShooters, "Wrist shooters",
-               "Uses full forearm aim when Web aim is Controller. Model forearm already provides this, "
-               "with adjustable blend. If the body cannot supply an arm pose, aiming falls back to the controller.",
-               S(42), [&] { tabToggle("##wristshooters", Item::wristShooters); });
-        settingOption(Item::palmShooters, "Palm shooters",
-               "Adds a palm-side quarter turn to your chosen aim direction. Combines with forearm aim and Web angle.",
-               S(42), [&] { tabToggle("##palmshooters", Item::palmShooters); });
-        settingOption(Item::webAngle, "Web angle",
-               "Tilts the line your webs leave your hands along, up or down from the controller's, 15 to 45 "
-               "degrees. 0: along the controller, as before. Punches keep the controller's own.",
-               S(150), [&] { tabCombo("##webangle", Item::webAngle); });
+        settingOption(Item::shooterMode, "Web shooters: see the Web Shooters page",
+               "Where your webs leave your hand (Controller, Locked to arm, Palm) is set on the Web Shooters "
+               "page, with lock strength and web angle.",
+               S(150), [&] { tabCombo("##shootermodeaiming", Item::shooterMode); });
     });
     group(1, 0, "Web tricks", [&] {
         settingOption(Item::webTie, "Web tie (experimental)",
@@ -2033,7 +2342,8 @@ void App::options(ImVec2 origin, ImVec2 size) {
                S(150), [&] { tabCombo("##nativerunatpercent", Item::nativeRunAt); });
         settingOption(Item::runCurve, "Run curve (experimental)",
                "On the ground the left stick reaches the game's full run at 80% of its tilt, with more of "
-               "its speed early. Off: the stick as it is, as before.",
+               "its speed early; Native run still sprints at the same stick tilt. On by default. Off: the "
+               "stick as it is.",
                S(42), [&] { tabToggle("##runcurve", Item::runCurve); });
         settingOption(Item::steadyStates, "Steady states (experimental)",
                "Native run's RT comes back only once nothing has stopped it for 0.15 s, so a kerb, a prompt "
@@ -2067,7 +2377,7 @@ void App::options(ImVec2 origin, ImVec2 size) {
         settingOption(Item::earlyJump, "Early jump (experimental)",
                "QUICK TAP: a tap of A jumps if let go within 0.1 s instead of 0.18 s. RUNNING: that, and "
                "while NATIVE RUN sprints A jumps the moment it is pressed (no charged leap while sprinting). "
-               "OFF: as before.",
+               "QUICK TAP by default. OFF: the old 0.18 s tap.",
                S(150), [&] { tabCombo("##earlyjump", Item::earlyJump); });
         settingOption(Item::softLanding, "Soft landing (experimental)",
                "Falling with no web, your fall eases to 9 m/s over the last 3 m (or 0.35 s) before the "
@@ -2115,6 +2425,22 @@ void App::options(ImVec2 origin, ImVec2 size) {
                "A hand moved fast closes into a fist even with nobody to punch. Off: only with an enemy "
                "marked or within reach, so hands at rest never close.",
                S(42), [&] { tabToggle("##airfists", Item::airFists); });
+        settingOption(Item::animatedWebGrip, "Web grip",
+               "While the animation has the body, a hand on its web closes on the line (the game's own fist "
+               "pose) and opens when the web lets go. Off: the animation's fingers stay, as before. Default: on.",
+               S(42), [&] { tabToggle("##animatedwebgrip", Item::animatedWebGrip); });
+        settingOption(Item::animatedPunchFists, "Punch fists",
+               "While the animation has the body, a punching hand closes into a fist (the game's own fist "
+               "pose). Off: the animation's fingers stay, as before. Default: on.",
+               S(42), [&] { tabToggle("##animatedpunchfists", Item::animatedPunchFists); });
+        settingOption(Item::none, "Rope grip", "Looks only: a hand holding a web closes all the way around it and the thumb tucks onto the first finger, so the line runs through a closed ring - while the animation has the body too. The wrist, forearm and elbow don't change. Off: the fist as beta3n. Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.webRopeGrip;
+                   if (toggle("##webropegrip", &on)) {
+                       tabOnly_.webRopeGrip = on;
+                       tabChanged = true;
+                   }
+               });
         // The guards (game_guard::setEnemyTypes has the choice from the game's settings, spidy_vr.ini's
         // enemy_types).
         settingOption(Item::enemyTypes, "Enemy types",
@@ -2190,6 +2516,10 @@ void App::options(ImVec2 origin, ImVec2 size) {
                [&] { tabToggle("##reelhaptics", Item::reelHaptics); });
         settingOption(Item::swingHaptics, "Swing haptics", "Swinging on a taut web ticks softly in that hand, faster as you speed up.",
                S(42), [&] { tabToggle("##swinghaptics", Item::swingHaptics); });
+        settingOption(Item::moveHaptics, "Move haptics",
+               "Jumps, wall jumps, zip launches and landings thump both controllers, scaled by speed; a point "
+               "jump gives a double thump. Its own strength (0-200%): Controller vibration does not scale it.",
+               S(150), [&] { tabCombo("##movehaptics", Item::moveHaptics); });
     });
     group(5, 1, "Body haptics", [&] {
         settingOption(Item::bodyHaptics, "Body haptics", "A bHaptics vest, sleeves and visor feel webs, blows, wind and Spider-Sense; the "
@@ -2325,7 +2655,940 @@ void App::options(ImVec2 origin, ImVec2 size) {
                "How softly the recording view turns with your head; the headset's view is never smoothed.",
                S(150), [&] { tabCombo("##recordingsmoothing", Item::recordingSmoothing); });
     });
-    group(8, 0, "Troubleshooting", [&] {
+    {
+        using spidy::vr_settings::Category;
+        const int cameraPage = static_cast<int>(Category::camera);
+        const int shootersPage = static_cast<int>(Category::shooters);
+        const int legsPage = static_cast<int>(Category::legs);
+        const int kicksPage = static_cast<int>(Category::kicks);
+        const int pointJumpPage = static_cast<int>(Category::pointJump);
+        const int showtimePage = static_cast<int>(Category::showtime);
+        group(cameraPage, 0, "Camera motion (how much)", [&] {
+            settingOption(Item::cameraMotion, "Camera motion preset",
+                   "How much of the animation's own camera motion reaches your view while Native Animation "
+                   "carries it. Full is as before; Light, Heavy and Comfort calm it step by step. Picking one "
+                   "fills the four rows below; changing any of them shows Custom.",
+                   S(150), [&] { tabCombo("##cameramotion", Item::cameraMotion); });
+            settingOption(Item::cameraPitch, "Pitch",
+                   "The animation nodding your view up and down. 0% keeps it level, 100% is all of it. Your "
+                   "own head always moves the view 1:1.",
+                   S(150), [&] { tabCombo("##camerapitch", Item::cameraPitch); });
+            settingOption(Item::cameraRoll, "Roll",
+                   "The animation leaning the horizon. 0% keeps it level (like Head: Level, but the view "
+                   "still turns with Spider-Man). Flips still turn fully.",
+                   S(150), [&] { tabCombo("##cameraroll", Item::cameraRoll); });
+            settingOption(Item::cameraBobVertical, "Bob up/down",
+                   "The head bobbing up and down with steps and landings. 0% steady, 100% all of it. Where "
+                   "you are (your feet) is never changed.",
+                   S(150), [&] { tabCombo("##camerabobv", Item::cameraBobVertical); });
+            settingOption(Item::cameraBobSide, "Bob side",
+                   "The head swaying side to side and fore-aft. 0% steady, 100% all of it.",
+                   S(150), [&] { tabCombo("##camerabobs", Item::cameraBobSide); });
+            settingOption(Item::cameraHeadAngle, "Head angle",
+                   "Tilts the animated view below (Down) or above (Up) the horizon, up to 30 degrees. Level "
+                   "is as before. Your own head still moves the view 1:1 on top.",
+                   S(150), [&] { tabCombo("##cameraheadangle", Item::cameraHeadAngle); });
+            settingOption(
+                Item::cameraHorizonLevel, "Horizon level",
+                "Removes this share of the view's roll and pitch tilt, in Native Animation and in SpidyVR "
+                "(swing, air, combat, wall). 100% keeps the horizon level. Flips still turn fully and your "
+                "own head always moves the view 1:1. Off by default.",
+                S(150), [&] { tabCombo("##camerahorizon", Item::cameraHorizonLevel); });
+        });
+        group(cameraPage, 1, "Camera smoothing (how smoothly)", [&] {
+            settingOption(
+                Item::cameraStabilization, "Stabilization",
+                "Off uses the Camera rows below; Light, Heavy and Steady use their own rows, with heavier "
+                "speed damping (Steady the most: 350/300/450 ms to start). Smooths only what the view adds; "
+                "your head stays 1:1.",
+                S(150), [&] { tabCombo("##camerastab", Item::cameraStabilization); });
+            settingOption(
+                Item::cameraVrStabilization, "VR stabilization",
+                "Also applies the Camera rows, Horizon level and the chosen bank's turn smoothing to the "
+                "view "
+                "tilt in SpidyVR (swinging, air, combat, walls), not only in Native Animation. It never "
+                "touches your headset's own look, the turn or where you are. On by default (nothing changes "
+                "until Stabilization or the amounts are set).",
+                S(150), [&] { tabCombo("##cameravrstab", Item::cameraVrStabilization); });
+            settingOption(Item::punchViewEase, "Punch view ease",
+                   "When a punch hands you from the animation back to VR, the view stays where the animation "
+                   "showed it and eases onto your feet over this time (fast at first, settling last; sooner "
+                   "while you move). Hands and webs move with the view. Off: the old instant jump. 250 ms by "
+                   "default.",
+                   S(150), [&] { tabCombo("##punchviewease", Item::punchViewEase); });
+            settingOption(Item::airViewEase, "Air view ease",
+                   "The same hold and ease for the timed jump handoff, a flip break and the grip cancel: the "
+                   "view stays where the animation showed it and eases onto your feet; hands and webs move with "
+                   "it. Off: the old instant snap. 200 ms by default.",
+                   S(150), [&] { tabCombo("##airviewease", Item::airViewEase); });
+            settingOption(Item::movementMode, "Movement mode",
+                   "HYBRID (default): the view stays on Spider-Man's head, its turn included. The left stick's "
+                   "front half is free movement (he runs where it points while the view keeps the right stick's "
+                   "heading; straight ahead, within 15 degrees, your head steers him inside a 30-degree window); "
+                   "pushing it into the rear half turns him and the view to that exact direction. STABLE: "
+                   "Step B, the view's turn on a steady heading of its own. OLD: head-bone steering.",
+                   S(150), [&] { tabCombo("##movementmode", Item::movementMode); });
+            settingOption(Item::rearSnap, "Rear snap turn",
+                   "HYBRID: how fast the view turns for the left stick's rear snap (over 100 degrees back snaps, "
+                   "back under 80 or to neutral re-arms). 200 ms by default, like a head turn; Instant is a frame "
+                   "switch. The hero turns at the game's pace. Used only with Headset first off (on, the back stick "
+                   "runs you backward and the view stays).",
+                   S(150), [&] { tabCombo("##rearsnap", Item::rearSnap); });
+            settingOption(Item::headsetFirst, "Headset first",
+                   "On (default): the left stick runs relative to where your headset looks at the moment you press "
+                   "it (afterwards it follows only your own head and right-stick turns), never relative to the body "
+                   "that is still turning, and pushing it back runs you backward: the body turns round, your view "
+                   "stays. Off: the old HYBRID heading.",
+                   S(42), [&] { tabToggle("##headsetfirst", Item::headsetFirst); });
+            settingOption(Item::animHeadRide, "Head ride",
+                   "In a landing, a perch or standing still, the view's turn rides Spider-Man's head bone (eased "
+                   "in and out). It turns your view without you, so it is off by default; with Headset first on, "
+                   "the animation otherwise never turns your view.",
+                   S(42), [&] { tabToggle("##animheadride", Item::animHeadRide); });
+            settingOption(Item::shoulderLimit, "Shoulder limit",
+                   "Turns the view back when your head is turned more than 90 degrees past his shoulders. It "
+                   "turns your view without you, so it is off by default.",
+                   S(42), [&] { tabToggle("##shoulderlimit", Item::shoulderLimit); });
+            settingOption(Item::animYawSway, "Anim yaw sway",
+                   "With Head lock Full and View yaw source Stable: the view's left-right turn comes from your "
+                   "steady heading, not the hero's head; this much of the animation's head sway is added back. "
+                   "100% is the old feel (the view on the head). 20% by default. With Headset first on, the head's "
+                   "sway is never shown.",
+                   S(150), [&] { tabCombo("##animyawsway", Item::animYawSway); });
+            settingOption(Item::turnInPlace, "Turn-in-place angle",
+                   "Standing still with the steady heading: once you look (or turn with the right stick) this far "
+                   "from where the hero faces, he turns to face it. Off: he never turns by himself. 35 degrees "
+                   "by default.",
+                   S(150), [&] { tabCombo("##turninplace", Item::turnInPlace); });
+            settingOption(Item::cameraVertical, "Camera vertical", "Up/down smoothing with Stabilization Off.",
+                   S(150), [&] { tabCombo("##cameravertical", Item::cameraVertical); });
+            settingOption(Item::cameraHorizontal, "Camera horizontal", "Side/forward smoothing with Stabilization Off.",
+                   S(150), [&] { tabCombo("##camerahorizontal", Item::cameraHorizontal); });
+            settingOption(Item::cameraAngle, "Camera angle", "Turn smoothing with Stabilization Off.",
+                   S(150), [&] { tabCombo("##cameraangle", Item::cameraAngle); });
+            settingOption(Item::lightVertical, "Light vertical", "Up/down smoothing with Stabilization Light.",
+                   S(150), [&] { tabCombo("##lightvertical", Item::lightVertical); });
+            settingOption(Item::lightHorizontal, "Light horizontal", "Side/forward smoothing with Stabilization Light.",
+                   S(150), [&] { tabCombo("##lighthorizontal", Item::lightHorizontal); });
+            settingOption(Item::lightAngle, "Light angle", "Turn smoothing with Stabilization Light.",
+                   S(150), [&] { tabCombo("##lightangle", Item::lightAngle); });
+            settingOption(Item::heavyVertical, "Heavy vertical", "Up/down smoothing with Stabilization Heavy.",
+                   S(150), [&] { tabCombo("##heavyvertical", Item::heavyVertical); });
+            settingOption(Item::heavyHorizontal, "Heavy horizontal", "Side/forward smoothing with Stabilization Heavy.",
+                   S(150), [&] { tabCombo("##heavyhorizontal", Item::heavyHorizontal); });
+            settingOption(Item::heavyAngle, "Heavy angle", "Turn smoothing with Stabilization Heavy.",
+                   S(150), [&] { tabCombo("##heavyangle", Item::heavyAngle); });
+            settingOption(Item::steadyVertical, "Steady vertical",
+                          "Up/down smoothing with Stabilization Steady.", S(150),
+                          [&] { tabCombo("##steadyvertical", Item::steadyVertical); });
+            settingOption(Item::steadyHorizontal, "Steady horizontal",
+                          "Side/forward smoothing with Stabilization Steady.", S(150),
+                          [&] { tabCombo("##steadyhorizontal", Item::steadyHorizontal); });
+            settingOption(Item::steadyAngle, "Steady angle", "Turn smoothing with Stabilization Steady.",
+                          S(150), [&] { tabCombo("##steadyangle", Item::steadyAngle); });
+        });
+        group(shootersPage, 0, "Web shooters", [&] {
+            settingOption(Item::shooterMode, "Shooters",
+                   "Controller: webs leave along the controller, as before. Locked to arm: along the forearm "
+                   "of the arm you see, in Native Animation too, falling back to your learned forearm when "
+                   "the arm cannot be read. Palm: a quarter turn out of the palm.",
+                   S(150), [&] { tabCombo("##shootermode", Item::shooterMode); });
+            settingOption(Item::shooterLock, "Lock strength",
+                   "With Locked to arm: how much of the arm's line your webs take. 100% is fully on your arm; "
+                   "lower leans back toward the controller.",
+                   S(150), [&] { tabCombo("##shooterlock", Item::shooterLock); });
+            settingOption(Item::webAngle, "Web angle",
+                   "Tilts the line your webs leave along, up or down, 15 to 45 degrees, on top of Shooters. "
+                   "0: as chosen above. Punches keep the controller's own.",
+                   S(150), [&] { tabCombo("##webangleshooters", Item::webAngle); });
+            settingOption(
+                Item::animForearmFallback, "Arm aim fallback",
+                "In Native Animation, webs aim along your controller once his forearm is this far off it "
+                "(his arm is deformed there). Off: always the forearm. 60 degrees by default.",
+                S(150), [&] { tabCombo("##animforearmfallback", Item::animForearmFallback); });
+            settingOption(
+                Item::swingLineFullLength, "Full-length swing lines",
+                "A swing web keeps the length it had when it caught: as you swing in close to the anchor the "
+                "extra hangs as slack (the combat webs' rope sim, gravity sag), and only reeling in with the "
+                "trigger shortens it, one for one. Looks only: the swing itself is unchanged. Off: the straight "
+                "line from your hand to the anchor, as before. On by default.",
+                S(42), [&] { tabToggle("##swinglinefulllength", Item::swingLineFullLength); });
+        });
+        group(shootersPage, 1, "Replaced settings", [&] {
+            ImGui::PushTextWrapPos(0);
+            ImGui::TextDisabled("Web aim, Forearm blend, Forearm aim limit, Wrist shooters and Palm shooters are "
+                                "now the two rows on the left. Your saved values carry over: Model forearm or "
+                                "Wrist shooters is Locked to arm, Forearm blend is Lock strength, Palm shooters "
+                                "is Palm. Forearm aim limit is no longer used.");
+            ImGui::PopTextWrapPos();
+        });
+        group(legsPage, 0, "Legs (advanced)", [&] {
+            settingOption(Item::legControl, "Leg control (advanced)",
+                   "Hold Y and X together in midair or while swinging and the right stick poses your legs: "
+                   "forward a jackknife, back a rearward splay, left and right splays. Y and X do nothing else "
+                   "while held together. Let go of them and the legs stay while you keep moving the stick (your "
+                   "left thumb is free for the left stick); the right stick back to centre ends them. Works with Controlled "
+                   "flips or Realistic flips (the legs' swing and spread feed Realistic flips' momentum); "
+                   "with neither, turning this on turns Controlled flips on.",
+                   S(42), [&] { tabToggle("##legcontrol", Item::legControl); });
+            settingOption(Item::legStiffness, "Leg stiffness",
+                   "How firmly the legs hold the stick's pose. Lower swings more.",
+                   S(150), [&] { tabCombo("##legstiffness", Item::legStiffness); });
+            settingOption(Item::legDamping, "Leg damping",
+                   "How fast the legs' swing settles. Lower keeps them swinging.",
+                   S(150), [&] { tabCombo("##legdamping", Item::legDamping); });
+            settingOption(Item::legCoupling, "Leg coupling",
+                   "How much the legs' swing turns your body in the air.",
+                   S(150), [&] { tabCombo("##legcoupling", Item::legCoupling); });
+            settingOption(Item::passiveLegs, "Passive legs",
+                   "In SpidyVR's air without Leg control engaged, the legs swing on their own with your "
+                   "momentum (swings, spins, slowing down). This much of it is shown; Off keeps the old legs. "
+                   "Works without Leg control; 60% by default.",
+                   S(150), [&] { tabCombo("##passivelegs", Item::passiveLegs); });
+            settingOption(Item::passiveCoupling, "Passive coupling",
+                   "How much the passive legs' swing turns you, as a share of Leg coupling (you still have to "
+                   "swing for a big effect). Needs Controlled or Realistic flips to turn you. 15% by default.",
+                   S(150), [&] { tabCombo("##passivecoupling", Item::passiveCoupling); });
+            settingOption(Item::legAirCrouch, "Air crouch",
+                   "Upright in the air with hang time or near the top of a jump, not spinning: the legs fold "
+                   "into the ground jump's midair crouch. On by default.",
+                   S(42), [&] { tabToggle("##legaircrouch", Item::legAirCrouch); });
+            settingOption(Item::legReachSpread, "Reach spread",
+                   "A hand reaching down between your legs: they spread and lift forward with bent knees to "
+                   "clear your arm. On by default.",
+                   S(42), [&] { tabToggle("##legreachspread", Item::legReachSpread); });
+            settingOption(Item::airPoses, "Midair poses",
+                   "Tuck in a flip, dive when looking down while falling fast, superhero with one fist up and the "
+                   "other low while rising, starfish with your arms spread wide. On by default.",
+                   S(42), [&] { tabToggle("##airposes", Item::airPoses); });
+        });
+        group(kicksPage, 1, "Swing kick (experimental)", [&] {
+            settingOption(
+                Item::swingKickManual, "Swing kick",
+                "Swinging on a web with the legs engaged (Y+X), flick the right stick up (a quick, firm "
+                "push; a slow push still poses the legs) to kick the enemy the ring marks: 3 to 14 m away, "
+                "within 30 degrees of the way you are swinging, at 9 m/s or faster. The web lengthens or "
+                "shortens a little and nudges you toward him, never adding speed; a hit is a hard blow that "
+                "sends him flying, and you keep most of your speed. A miss just fades out. Off by default.",
+                S(42), [&] { tabToggle("##swingkick", Item::swingKickManual); });
+            settingOption(
+                Item::swingKickAuto, "Auto dive kick",
+                "The dive you already have: a fast swing, zip or fall straight at the marked enemy lets go "
+                "of "
+                "the webs and kicks him feet first. Turn it off to kick only by hand with Swing kick. Both "
+                "can be on; the dive waits while a hand kick is under way. On by default.",
+                S(42), [&] { tabToggle("##swingkickauto", Item::swingKickAuto); });
+        });
+        group(kicksPage, 0, "Kicks", [&] {
+            settingOption(
+                Item::kicks, "Air kicks",
+                "Off the ground with the legs engaged (Y+X), flick the right stick (a quick, firm push; a slow "
+                "push still poses the legs): up is a two-leg dive, up-left or up-right a one-leg dive, a quarter "
+                "circle from a side up to the top a spinning roundhouse, and any other flick a lighter freeform "
+                "kick. Look at a head, chest or legs to aim at it; a fast foot that meets an enemy lands a "
+                "blow, harder the faster it goes. The swing kick keeps its own flick while swinging. Off by "
+                "default.",
+                S(42), [&] { tabToggle("##airkicks", Item::kicks); });
+            settingOption(
+                Item::groundKicks, "Ground kicks",
+                "Standing or walking (under 3 m/s) with the legs engaged (Y+X), flick the right stick: up is a "
+                "front kick, sideways a side kick, a half circle across the bottom a leg sweep. On by default.",
+                S(42), [&] { tabToggle("##groundkicks", Item::groundKicks); });
+            settingOption(
+                Item::enemyJoints, "Enemy joints (experimental)",
+                "Kicks use an enemy's own head and chest joints for their zones, not just his height. Off by default.",
+                S(42), [&] { tabToggle("##enemyjoints", Item::enemyJoints); });
+            settingOption(
+                Item::enemyLimbZones, "Enemy limb zones (experimental)",
+                "Arms and legs from his joints too (untested: run probe_c0_skeleton.py first). Needs Enemy joints on.",
+                S(42), [&] { tabToggle("##enemylimbzones", Item::enemyLimbZones); });
+            settingOption(
+                Item::kickGazeCone, "Air kick aim",
+                "How far from where you look a head, chest or legs can be and still be aimed at (10 to 50 "
+                "degrees). The foot bends toward it a little, never more than 25 cm. Needs Air kicks on.",
+                S(150), [&] { tabCombo("##kickaim", Item::kickGazeCone); });
+            settingOption(
+                Item::kickSpin, "Air kick spin",
+                "How much of a kick's turn on your body the legs keep (none to 100%). 30% by default: a "
+                "roundhouse turns you a little, not around. Needs Air kicks on.",
+                S(150), [&] { tabCombo("##kickspin", Item::kickSpin); });
+        });
+        group(legsPage, 1, "Handstand (experimental)", [&] {
+            settingOption(
+                Item::handstand, "Handstand",
+                "Come down upside down (at least 100 degrees over) with both palms on a flat floor and your "
+                "hands catch you and balance you; push off the palms to launch, lift them to drop to your "
+                "feet. Needs Realistic flips (VR FLIPS) on; the rows here say so while it is off. On by "
+                "default.",
+                S(42), [&] { tabToggle("##handstand", Item::handstand); });
+            settingOption(
+                Item::handstandAssist, "Balance assist",
+                "Steadies the balance on your palms as you lean (it steers the centre of pressure). Off: "
+                "you balance it entirely yourself. Needs Realistic flips. On by default.",
+                S(42), [&] { tabToggle("##handstandassist", Item::handstandAssist); });
+            settingOption(
+                Item::handstandFall, "Fall angle",
+                "How far you can lean before you drop to your feet (15 to 60 degrees). 50 by default. "
+                "Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandfall", Item::handstandFall); });
+            settingOption(
+                Item::handstandSupport, "Balance support",
+                "How far around your palms you can sway and still hold the handstand (10 to 30 cm). 18 by "
+                "default (it was 12). Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandsupport", Item::handstandSupport); });
+            settingOption(
+                Item::handstandGrace, "Sway time",
+                "How long you can be off balance before you fall (100 to 1500 ms). 500 by default (it was "
+                "120). Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandgrace", Item::handstandGrace); });
+            settingOption(
+                Item::handstandDamping, "Sway damping",
+                "How quickly a sway dies down (none to 600%). 250% by default (it was none). Needs "
+                "Realistic flips.",
+                S(150), [&] { tabCombo("##handstanddamping", Item::handstandDamping); });
+            settingOption(
+                Item::handstandLeap, "Handstand leap",
+                "Press A, hold the left stick hard, or push off the palms to leap out at once, up and "
+                "forward along where you look. Off: only the push-off leaves. On by default. Needs "
+                "Realistic flips.",
+                S(42), [&] { tabToggle("##handstandleap", Item::handstandLeap); });
+            settingOption(
+                Item::handstandPushGain, "Push-off strength",
+                "How hard a push of your palms into the floor launches you, as a share of the palms' speed "
+                "(100% to 400%). 220% by default. Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandpush", Item::handstandPushGain); });
+            settingOption(
+                Item::handstandPushMax, "Push-off top speed",
+                "The fastest a push-off can launch you, in metres per second (2 to 12). 7 by default. "
+                "Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandpushmax", Item::handstandPushMax); });
+            settingOption(
+                Item::handstandHeight, "Balance height",
+                "Where the balance counts your centre of mass over your palms (60 to 140 cm). 95 by "
+                "default. Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandheight", Item::handstandHeight); });
+            settingOption(
+                Item::handstandGain, "Balance assist strength",
+                "How strongly the balance assist steers (50% to 600%). 500% by default. Needs Realistic "
+                "flips.",
+                S(150), [&] { tabCombo("##handstandgain", Item::handstandGain); });
+            settingOption(
+                Item::handstandEyeDrop, "View drop",
+                "How far your view comes down toward the floor when you are upside down (0 to 120 cm). 90 "
+                "by default. Needs Realistic flips.",
+                S(150), [&] { tabCombo("##handstandeye", Item::handstandEyeDrop); });
+            settingOption(
+                Item::handstandSticky, "Sticky handstands",
+                "Easier to get into and harder to drop: the hands-over-head test is 5 cm easier and needs "
+                "0.08 s, "
+                "a tracking loss is held for 0.4 s (spidy_vr.ini: handstand_sticky_grace_ms), the headset "
+                "re-placing your hands and head together is no loss, and once caught the hands may lift a "
+                "little higher and for 0.15 s before it ends. Your arms still have to be up. On by default.",
+                S(42), [&] { tabToggle("##handstandsticky", Item::handstandSticky); });
+            // HANDSTAND ENTRY ANGLE (0.8.7-na-beta3): the catch and the tip-in angles, 5 degree steps.
+            const auto degreeSlider = [&](const char* id, int& field, int lowest, int highest) {
+                int value = field;
+                ImGui::PushFont(fonts_.semibold, 14);
+                if (slider(id, &value, lowest, highest, "%d deg")) {
+                    value = std::clamp((value - lowest + 2) / 5 * 5 + lowest, lowest, highest);
+                    if (value != field) {
+                        field = value;
+                        tabChanged = true;
+                    }
+                }
+                ImGui::PopFont();
+            };
+            settingOption(Item::none, "Catch angle",
+                "How far upside down you must be for your palms on the floor to catch a handstand (45 to 150). "
+                "60 by default (100 before beta3). Needs Realistic flips.",
+                S(150), [&] { degreeSlider("##handstandcatchdeg", tabOnly_.handstandCatchDeg, 45, 150); });
+            settingOption(Item::none, "Tip-in angle",
+                "Upside down at least this far with your hands over your head, you are tipped into the handstand "
+                "from up to 2 m (45 to 180). 60 by default (120 before beta3).",
+                S(150), [&] { degreeSlider("##handstandtipindeg", tabOnly_.handstandTipInDeg, 45, 180); });
+            settingOption(Item::none, "Grip holds the handstand", "Changes the feel: upside down near the floor, squeeze a grip and the handstand catches without the hands-over-head check. While you hold a grip the handstand stays locked - no falling, stepping down, pushing off or leaping, and the grip shoots no web. Let go of the grip to push off, leap or step out, as before. Off: a squeeze ends the handstand, as beta3m. Default: on.",
+                S(42), [&] {
+                    bool on = tabOnly_.handstandGripHold;
+                    if (toggle("##handstandgriphold", &on)) {
+                        tabOnly_.handstandGripHold = on;
+                        tabChanged = true;
+                    }
+                });
+        });
+        // BODY & LEGS / KICKS & COMBAT (beta polish M4): the NA rows that lived on MOVEMENT and FLIPS.
+        group(legsPage, 0, "Flips (Native Animation)", [&] {
+            settingOption(Item::airCorrect, "Air upright time",
+                       "How long A in the air takes to bring you upright, smoothly with no jerk at either end. "
+                       "Needs Realistic flips. 1 second by default.",
+                       S(150), [&] { tabCombo("##aircorrect", Item::airCorrect); });
+            // DOUBLE-TAP A: UPSIDE DOWN (0.8.7-na-beta3b; the owner, Nov 21 t88u).
+            settingOption(Item::none, "Double-tap A: upside down",
+                       "In the air, tap A twice quickly: you turn upside down as smoothly as A rights you; hold the "
+                       "second A to stay upside down until you let go (a held single A keeps you upright). One A still "
+                       "rights you at once. Needs Realistic flips. On by default.",
+                       S(42), [&] {
+                           bool on = tabOnly_.airFlipDoubleTap;
+                           if (toggle("##airflipdoubletap", &on)) {
+                               tabOnly_.airFlipDoubleTap = on;
+                               tabChanged = true;
+                           }
+                       });
+            settingOption(Item::none, "Double-tap window",
+                       "How quickly the second A must follow the first. Default: 300 ms.",
+                       S(150), [&] {
+                           int value = tabOnly_.airFlipDoubleTapMs;
+                           ImGui::PushFont(fonts_.semibold, 14);
+                           if (slider("##airflipdoubletapms", &value, 150, 600, "%d ms")) {
+                               value = std::clamp((value - 150 + 12) / 25 * 25 + 150, 150, 600);
+                               if (value != tabOnly_.airFlipDoubleTapMs) {
+                                   tabOnly_.airFlipDoubleTapMs = value;
+                                   tabChanged = true;
+                               }
+                           }
+                           ImGui::PopFont();
+                       });
+            settingOption(Item::directionalFlips, "Directional flips",
+                       "Standing, hold the left stick to a side, ahead or back and tap A (let go within 0.18 s): a side "
+                       "flip, front flip or backflip that way. Holding A is still the normal jump. On by default.",
+                       S(42), [&] { tabToggle("##directionalflips", Item::directionalFlips); });
+        });
+        group(legsPage, 0, "Grip and tethers (experimental)", [&] {
+            settingOption(
+                Item::wallBrake, "Wall brake (experimental)",
+                "On a wall (with hand climbing on), squeeze a grip with your palm on it while sliding or "
+                "falling along it: you slow down as friction would (about 1.2 s from 10 m/s with one hand, "
+                "half that with two; pressing the palm in harder grips harder), then you hold on as usual. "
+                "Your hands buzz with the slide. Off by default.",
+                S(42), [&] { tabToggle("##wallbrake", Item::wallBrake); });
+            settingOption(
+                Item::gripFling, "Grip fling (experimental)",
+                "Squeeze a grip with your palm on a surface (the ground, a wall, anything), pull your hand "
+                "and let go: you are flung the other way, about 1.3 times your hand speed, at most 9 m/s. "
+                "Slow pulls do nothing. Letting go with the other hand still holding does nothing. Works from "
+                "the ground too, and a palm on a surface will not shoot a web. Off by default.",
+                S(42), [&] { tabToggle("##gripfling", Item::gripFling); });
+            settingOption(
+                Item::physicalTethers, "Web tethers (experimental)",
+                "A simulated rope on each web you hold on a prop or an enemy, so the line sags and drapes, drawn "
+                "in the game's own web. Snap your hand and the wave runs down the line and jerks what is on it "
+                "toward you (up to 14 m/s, less for a heavy one). Circle your hand and what is on the web orbits "
+                "you; let go and it is slung. Let go of the grip with the trigger held and the line pays out "
+                "after the prop: the trigger's depth brakes it, fully squeezed it locks, and letting go of the "
+                "trigger cuts it. A sharp pull yanks it back. Off by default.",
+                S(42), [&] { tabToggle("##webtethers", Item::physicalTethers); });
+            settingOption(
+                Item::tetherParticles, "Tether points",
+                "How many points the rope is simulated with (12 to 32). Drawing is at most 6 bends either way. "
+                "Needs Web tethers on.",
+                S(150), [&] { tabCombo("##tetherpoints", Item::tetherParticles); });
+            settingOption(
+                Item::tetherSubsteps, "Tether steps",
+                "How many steps a frame the rope takes (4 to 16). Fewer is cheaper and a little stretchier. "
+                "Needs Web tethers on.",
+                S(150), [&] { tabCombo("##tethersteps", Item::tetherSubsteps); });
+        });
+        group(kicksPage, 0, "Punch and jump assist", [&] {
+            settingOption(Item::punchAutotarget, "Punch auto-target",
+                   "Punch toward an enemy you have targeted (the one the ring marks) and your body, your aim and the "
+                   "icons turn onto him that moment. Punches always do the same damage; only a targeted enemy is "
+                   "tracked. Needs the enemy within the cone and range below.",
+                   S(42), [&] { tabToggle("##punchautotarget", Item::punchAutotarget); });
+            settingOption(Item::punchTrackCone, "Punch track cone",
+                   "How far off the targeted enemy a punch can be thrown and still track him (60 degrees by default).",
+                   S(150), [&] { tabCombo("##punchtrackcone", Item::punchTrackCone); });
+            settingOption(Item::punchTrackRange, "Punch track range",
+                   "How far away the targeted enemy can be and still be tracked (8 m by default).",
+                   S(150), [&] { tabCombo("##punchtrackrange", Item::punchTrackRange); });
+            settingOption(Item::punchViewSnap, "Punch view snap",
+                   "A tracked punch turns your view onto the enemy too. Off by default: your view stays where you "
+                   "look and only your body and aim turn.",
+                   S(42), [&] { tabToggle("##punchviewsnap", Item::punchViewSnap); });
+            settingOption(Item::jumpPull, "Jump pull",
+                   "Jump toward an enemy and, in your own air with no web out, he pulls you a little: the enemy "
+                   "within the cone of where you look (or where the left stick points while you hold it) and the "
+                   "range below, until the jump has added the limit. Never in the game's own jump animation.",
+                   S(42), [&] { tabToggle("##jumppull", Item::jumpPull); });
+            settingOption(Item::jumpPullGaze, "Jump pull gaze",
+                   "How far off an enemy you can look and still be pulled toward him (20 degrees by default).",
+                   S(150), [&] { tabCombo("##jumppullgaze", Item::jumpPullGaze); });
+            settingOption(Item::jumpPullStick, "Jump pull stick",
+                   "How far off an enemy the left stick can point and still pull you toward him (25 degrees by "
+                   "default).",
+                   S(150), [&] { tabCombo("##jumppullstick", Item::jumpPullStick); });
+            settingOption(Item::jumpPullRange, "Jump pull range",
+                   "How far away an enemy can be and still pull you (12 m by default).",
+                   S(150), [&] { tabCombo("##jumppullrange", Item::jumpPullRange); });
+            settingOption(Item::jumpPullCap, "Jump pull limit",
+                   "The most speed a jump's pull adds in all (1.5 m/s by default).",
+                   S(150), [&] { tabCombo("##jumppullcap", Item::jumpPullCap); });
+        });
+        group(kicksPage, 1, "Hand grab (experimental)", [&] {
+            settingOption(
+                Item::handGrab, "Hand grab (experimental)",
+                "Squeeze a grip with your palm within 35 cm of an enemy (first) or a prop: you take hold of it "
+                "by hand instead of shooting a web. It rides 45 cm ahead of your palm; punch it with your "
+                "other fist; let go with your hand moving to throw it (up to 1.6 times your hand speed, at "
+                "most 18 m/s), or swing your hand down fast to slam it into the ground. One hand lifts a "
+                "normal enemy; bigger ones need two hands or only drag. Holding costs a normal enemy almost "
+                "nothing. Off by default.",
+                S(42), [&] { tabToggle("##handgrab", Item::handGrab); });
+            settingOption(
+                Item::handGrabForce, "Hand grab strength",
+                "One hand's force in newtons (400 to 4000). A hand lifts 7.5% of it in kilograms: 90 kg at "
+                "1200 N, the default, which holds a normal enemy; bigger ones need more, or two hands. "
+                "Needs Hand grab on.",
+                S(150), [&] { tabCombo("##handgrabforce", Item::handGrabForce); });
+            settingOption(
+                Item::enemyHoldCost, "Hand grab hold cost",
+                "How fast holding an enemy tires your grip (none, 1, 2, 3 or 5): a normal enemy costs "
+                "almost nothing at 1, a heavy one much more. None: it never tires. Needs Hand grab on.",
+                S(150), [&] { tabCombo("##holdcost", Item::enemyHoldCost); });
+            settingOption(
+                Item::handGrabClassRules, "Hand grab class rules",
+                "Heavies and bosses resist throws (a quarter of your hand speed, at most 4 m/s, no slam) unless "
+                "stunned or webbed up; shield guards and bosses tire your hand 3 times as fast; a stunned or "
+                "webbed-up enemy costs nothing to hold and throws fully. Off: every enemy as before. On by "
+                "default; needs Hand grab on.",
+                S(42), [&] { tabToggle("##handgrabclassrules", Item::handGrabClassRules); });
+        });
+        group(kicksPage, 1, "Air dodge", [&] {
+            settingOption(
+                Item::airDodge, "Air dodge",
+                "In SpidyVR's own air (no web held), B is a quick dodge the way your left stick points, from "
+                "where you look; with the stick at rest it dodges backward. A, X or Y pressed with B inside "
+                "50 ms keeps the point jump, Showtime and finishers as they were. The ground's B (dodge, "
+                "sidestep) is unchanged. Two dodges an air, half a second apart. On by default. spidy_vr.ini: "
+                "air_dodge_speed (9 m/s), air_dodge_chord_ms (50), air_dodge_cooldown_ms (500).",
+                S(42), [&] { tabToggle("##airdodge", Item::airDodge); });
+        });
+        group(pointJumpPage, 0, "Point jump (experimental)", [&] {
+            settingOption(Item::pointJump, "Point jump",
+                   "Whenever you touch a surface (the ground, a perch, a wall you run on), press A and B "
+                   "together to jump the way you are looking. A tap is a quick jump; hold up to the charge "
+                   "time for a bigger leap, with the charged leap's rumble. No point-launch smoke. Off by default.",
+                   S(42), [&] { tabToggle("##pointjump", Item::pointJump); });
+            settingOption(Item::pointJumpTrigger, "Trigger",
+                   "A+B together: press both within about 50 ms. Hold B, then A: hold B and press A; B let "
+                   "go of alone, or held a quarter second, is still the dodge, and a spider-sense warning "
+                   "makes B the dodge at once.",
+                   S(150), [&] { tabCombo("##pointjumptrigger", Item::pointJumpTrigger); });
+            settingOption(Item::pointJumpMinSpeed, "Tap speed",
+                   "How fast a quick tap launches you, metres per second. 9 by default.",
+                   S(150), [&] { tabCombo("##pointjumpmin", Item::pointJumpMinSpeed); });
+            settingOption(Item::pointJumpMaxSpeed, "Max speed",
+                   "How fast a full charge launches you, metres per second. 22 by default.",
+                   S(150), [&] { tabCombo("##pointjumpmax", Item::pointJumpMaxSpeed); });
+            settingOption(Item::pointJumpFull, "Charge time",
+                   "How long to hold both buttons for the full charge. 1 second by default.",
+                   S(150), [&] { tabCombo("##pointjumpfull", Item::pointJumpFull); });
+            settingOption(Item::pointJumpPush, "Surface push",
+                   "How much of the surface's own direction (up from the ground, out from a wall) is mixed "
+                   "into your look, so a flat look still leaves the surface. 25% by default; the jump never "
+                   "goes into the surface either way.",
+                   S(150), [&] { tabCombo("##pointjumppush", Item::pointJumpPush); });
+            settingOption(Item::pointJumpBullet, "Bullet body",
+                   "On a point jump your body turns along your eyes, any angle, straight down too, over about "
+                   "a tenth of a second, and comes upright when you land, web, press A or slow down. Your view "
+                   "never turns for it. On by default.",
+                   S(42), [&] { tabToggle("##pointjumpbullet", Item::pointJumpBullet); });
+            settingOption(
+                Item::pointJumpSound, "Jump sounds",
+                "Every jump SpidyVR launches plays Spidey's own jump sounds from the game: his grunt and the "
+                "game's launch sounds, on a point jump, a ground flip and a handstand leap. Skipped when the "
+                "game's own jump is already playing them, so you never hear them twice. On by default.",
+                S(42), [&] { tabToggle("##pointjumpsound", Item::pointJumpSound); });
+            settingOption(Item::wallJumpSound, "Wall jump sound",
+                   "SpidyVR's wall jump plays one of two sounds the game makes around its own wall jumps "
+                   "(Sound A by default, Sound B to compare). Tell us which fits better. Off: wall jumps stay "
+                   "silent as before.",
+                   S(150), [&] { tabCombo("##walljumpsound", Item::wallJumpSound); });
+        });
+        group(pointJumpPage, 1, "Point jump: more in spidy_vr.ini", [&] {
+            ImGui::PushTextWrapPos(0);
+            ImGui::TextDisabled("point_jump_chord_ms (50), point_jump_tap_ms (150), point_jump_curve (0 ease-out, "
+                                "1 linear), point_jump_min_out_degrees (10), point_jump_keep (25 percent of your "
+                                "speed kept across the jump), point_jump_coyote_ms (120), point_jump_buffer_ms "
+                                "(150), point_jump_cooldown_ms (250), point_jump_zip_guard_ms (400, after a game "
+                                "zip), point_jump_dodge_hold_ms (250) and point_jump_in_combat (1).");
+            ImGui::PopTextWrapPos();
+        });
+        group(showtimePage, 0, "Showtime (experimental)", [&] {
+            settingOption(Item::showtime, "Showtime",
+                   "Hold X and B together for a fifth of a second and your view steps outside Spidey, to watch him "
+                   "from behind and above; your head still looks and leans one to one. Let go and the "
+                   "view is back on his head, looking where it looked. X first: no dodge. B first: the dodge, then "
+                   "Showtime. Y held is the legs' flail, not Showtime. Off by default.",
+                   S(42), [&] { tabToggle("##showtime", Item::showtime); });
+            settingOption(Item::showtimeWhile, "While out",
+                   "Watch only: nothing you press starts anything (a web you already hold stays held). Keep "
+                   "control: the left stick walks the way the camera faces, A jumps, B dodges; webs, punches and "
+                   "flips stay off.",
+                   S(150), [&] { tabCombo("##showtimewhile", Item::showtimeWhile); });
+            settingOption(Item::showtimeFade, "Fade time",
+                   "The fade to black and back under each step out and in (150 ms by default). Cut: none.",
+                   S(150), [&] { tabCombo("##showtimefade", Item::showtimeFade); });
+            settingOption(Item::showtimeDistance, "Distance",
+                   "How far behind him the outside camera sits: 2.5 m by default. The camera never gets nearer "
+                   "than 0.8 m; nearer than that the picture goes black.",
+                   S(150), [&] { tabCombo("##showtimedistance", Item::showtimeDistance); });
+            settingOption(Item::showtimeHeight, "Height",
+                   "How high above his waist the camera sits (+0.3 m by default). While you are outside, the "
+                   "right stick up and down raises and lowers it from -0.5 m to +1.5 m in all.",
+                   S(150), [&] { tabCombo("##showtimeheight", Item::showtimeHeight); });
+            settingOption(Item::showtimeAngle, "Orbit angle",
+                   "Where the camera starts, off his back: 0 is straight behind him, 90 is beside him (35 "
+                   "degrees by default, an over-the-shoulder view).",
+                   S(150), [&] { tabCombo("##showtimeangle", Item::showtimeAngle); });
+            settingOption(Item::showtimeTurn, "Orbit turn",
+                   "The right stick orbits the camera round him while you are outside. Smooth turns at your own "
+                   "turn speed; Snap goes 30 degrees a flick under a 100 ms blink. Only the stick turns it, "
+                   "never his animation.",
+                   S(150), [&] { tabCombo("##showtimeturn", Item::showtimeTurn); });
+            settingOption(Item::showtimeFollow, "Follow",
+                   "How closely the camera keeps up with him. Always a smooth spring, never a cut: Soft trails "
+                   "more, Tight less. It catches up faster the further he gets.",
+                   S(150), [&] { tabCombo("##showtimefollow", Item::showtimeFollow); });
+            settingOption(Item::showtimeVignette, "Vignette",
+                   "Darkens the edges of the view as the camera itself moves fast (a swing, a zip): Light 25%, "
+                   "Strong 45%. It follows the camera's speed, never your head.",
+                   S(150), [&] { tabCombo("##showtimevignette", Item::showtimeVignette); });
+            settingOption(
+                Item::showtimeRayFan, "Ray fan",
+                "While Showtime's camera is out, the native world rays the head uses in play go from Spidey "
+                "to where the camera wants to sit; the nearest wall pulls it in fast and lets it out slowly, "
+                "so it stays out of walls. At swing speed the camera is also carried with him, so it trails "
+                "less (spidy_vr.ini: showtime_speed_lead_pct, 60; 0: as before). On by default.",
+                S(42), [&] { tabToggle("##showtimerayfan", Item::showtimeRayFan); });
+            settingOption(Item::showtimeSlowMo, "Slow motion in Showtime",
+                   "While you are outside, a click of the left stick starts slow motion as it does in play, "
+                   "drains the same meter and ends the same way. Off: the click does nothing out there.",
+                   S(42), [&] { tabToggle("##showtimeslowmo", Item::showtimeSlowMo); });
+            settingOption(Item::showtimeLatch, "Latch",
+                   "Double press: press and hold X+B again within a second of letting go and the camera stays "
+                   "out after you let go; press X+B once more to come back. Off: out only while held.",
+                   S(150), [&] { tabCombo("##showtimelatch", Item::showtimeLatch); });
+            settingOption(Item::showtimeChord, "Chord",
+                   "Hold X+B: you step outside by hand (the default). Auto only: the chord does nothing and X and B "
+                   "are the game's as always; only the automatic moments below take the camera out.",
+                   S(150), [&] { tabCombo("##showtimechord", Item::showtimeChord); });
+            // AUTO MOMENTS (beta3b; the owner, Nov 21 t88u): a switch per kind and how often each fires.
+            const auto autoToggle = [&](const char* id, bool& field) {
+                bool on = field;
+                if (toggle(id, &on)) {
+                    field = on;
+                    tabChanged = true;
+                }
+            };
+            const auto autoSlider = [&](const char* id, int& field, int lowest, int highest, int step, const char* format,
+                                        const char* zero) {
+                int value = field;
+                ImGui::PushFont(fonts_.semibold, 14);
+                if (slider(id, &value, lowest, highest, zero && value <= 0 ? zero : format)) {
+                    value = std::clamp((value - lowest + step / 2) / step * step + lowest, lowest, highest);
+                    if (value != field) {
+                        field = value;
+                        tabChanged = true;
+                    }
+                }
+                ImGui::PopFont();
+            };
+            settingOption(Item::none, "Auto: finishers",
+                   "The camera steps outside on its own when the game's Y+B finisher starts, and comes back the usual "
+                   "way 0.3 s after it ends. Needs Showtime. On by default.",
+                   S(42), [&] { autoToggle("##showtimeautofinisher", tabOnly_.showtimeAutoFinisher); });
+            settingOption(Item::none, "Finishers: every",
+                   "Out on every Nth finisher (1: every one). Default: 1.",
+                   S(150), [&] { autoSlider("##showtimeautofinisherevery", tabOnly_.showtimeAutoFinisherEvery, 1, 10, 1, "every %d", nullptr); });
+            settingOption(Item::none, "Finishers: cooldown",
+                   "The least time between two automatic finisher cameras. Default: none.",
+                   S(150), [&] { autoSlider("##showtimeautofinishercd", tabOnly_.showtimeAutoFinisherCooldownMs, 0, 60000, 500, "%d ms", "None"); });
+            settingOption(Item::none, "Auto: web strikes",
+                   "The camera steps outside on its own while the game's own animated web strike carries you to "
+                   "an enemy, and comes back 0.3 s after. Your own SpidyVR punches are Auto: punches. Needs "
+                   "Showtime. On by default.",
+                   S(42), [&] { autoToggle("##showtimeautostrike", tabOnly_.showtimeAutoStrike); });
+            settingOption(Item::none, "Strikes: every",
+                   "Out on every Nth web strike (1: every one). Default: 1.",
+                   S(150), [&] { autoSlider("##showtimeautostrikeevery", tabOnly_.showtimeAutoStrikeEvery, 1, 10, 1, "every %d", nullptr); });
+            settingOption(Item::none, "Strikes: cooldown",
+                   "The least time between two automatic web strike cameras. Default: none.",
+                   S(150), [&] { autoSlider("##showtimeautostrikecd", tabOnly_.showtimeAutoStrikeCooldownMs, 0, 60000, 500, "%d ms", "None"); });
+            settingOption(Item::none, "Auto: punches",
+                   "The camera steps outside on its own while one of your own SpidyVR punches flies you to an "
+                   "enemy (or dives), and comes back 0.3 s after. Needs Showtime. Off by default.",
+                   S(42), [&] { autoToggle("##showtimeautopunch", tabOnly_.showtimeAutoPunch); });
+            settingOption(Item::none, "Punches: every",
+                   "Out on every Nth punch that flies you (1: every one). Default: 1.",
+                   S(150), [&] { autoSlider("##showtimeautopunchevery", tabOnly_.showtimeAutoPunchEvery, 1, 10, 1, "every %d", nullptr); });
+            settingOption(Item::none, "Punches: cooldown",
+                   "The least time between two automatic punch cameras. Default: none.",
+                   S(150), [&] { autoSlider("##showtimeautopunchcd", tabOnly_.showtimeAutoPunchCooldownMs, 0, 60000, 500, "%d ms", "None"); });
+            settingOption(Item::none, "Dodges: every",
+                   "With Auto: dodges on, out on every Nth dodge it counts (1: every one). Default: 1.",
+                   S(150), [&] { autoSlider("##showtimeautododgeevery", tabOnly_.showtimeAutoDodgeEvery, 1, 10, 1, "every %d", nullptr); });
+            settingOption(Item::none, "Dodges: cooldown",
+                   "The least time between two automatic dodge cameras. Default: none.",
+                   S(150), [&] { autoSlider("##showtimeautododgecd", tabOnly_.showtimeAutoDodgeCooldownMs, 0, 60000, 500, "%d ms", "None"); });
+            settingOption(Item::showtimeAutoDodge, "Auto: dodges",
+                   "The camera steps outside by itself for a dodge and comes back 0.3 s after it ends (and not "
+                   "while you hold X+B). Perfect only: just the dodge the game slows time for. All: every dodge. "
+                   "A dodge keeps its own B while you are out.",
+                   S(150), [&] { tabCombo("##showtimeautododge", Item::showtimeAutoDodge); });
+            settingOption(Item::showtimeAutoFinish, "Auto: finishers (log only)",
+                   "Not in this build: when on, the session log notes each first-person scene that starts "
+                   "(whether the scene camera is the view) so the next build can tell finishers from cutscenes. "
+                   "It never moves the camera. Off by default.",
+                   S(42), [&] { tabToggle("##showtimeautofinish", Item::showtimeAutoFinish); });
+            settingOption(Item::showtimeBody, "Body (advanced)",
+                   "What you see of him from outside. Game pose: his head is shown (in play it is hidden because "
+                   "your eyes are inside it) and the body is whatever drives him now, the game's animation or "
+                   "your own body. As in play: the head stays hidden, to compare. Natural arms: his own arm "
+                   "length (not stretched to your reach) and, under the game's animation, the game's own arms. "
+                   "Game swing pose (experimental): as natural arms, and in your swings the game's own swing "
+                   "pose is shown while SpidyVR keeps the physics.",
+                   S(150), [&] { tabCombo("##showtimebody", Item::showtimeBody); });
+        });
+        const int handoffPage = static_cast<int>(Category::handoff);
+        // HANDOFF TIMING (Nov 18, the owner: "Handoff is still jumpy, and I'm feeling like it takes to long. Maybe give
+        // me smaller increments to set."): every handoff and landing time, speed and distance in fine steps (the game's
+        // own rows hold eleven choices; these sliders any multiple of their step). The same spidy_vr.ini keys.
+        const auto fineSlider = [&](const char* id, int& field, int lowest, int highest, int step, const char* format,
+                                    const char* zero) {
+            int value = field;
+            ImGui::PushFont(fonts_.semibold, 14);
+            if (slider(id, &value, lowest, highest, zero && value <= 0 ? zero : format)) {
+                value = std::clamp((value - lowest + step / 2) / step * step + lowest, lowest, highest);
+                if (value != field) {
+                    field = value;
+                    tabChanged = true;
+                }
+            }
+            ImGui::PopFont();
+        };
+        group(handoffPage, 0, "Handoff timing (fine steps)", [&] {
+            settingOption(Item::none, "Jump to SpidyVR", "How long into a jump the animation hands you to SpidyVR. 25 ms steps. Default: 250 ms.",
+                   S(150), [&] { fineSlider("##finejumphandoff", tabOnly_.jumpHandoffMs, 0, 1000, 25, "%d ms", "Stay to landing"); });
+            settingOption(Item::none, "Fall to SpidyVR", "How long into a plain fall SpidyVR takes over. 25 ms steps. Default: 150 ms.",
+                   S(150), [&] { fineSlider("##finefallhandoff", tabOnly_.fallHandoffMs, 0, 1000, 25, "%d ms", "With the jump timer"); });
+            settingOption(Item::none, "Air view ease", "Takeover: how long the view eases from the animation's onto your feet. Default: 200 ms.",
+                   S(150), [&] { fineSlider("##fineairviewease", tabOnly_.airViewEaseMs, 0, 1000, 25, "%d ms", "Off (snap)"); });
+            settingOption(Item::none, "Punch view ease", "The same ease for a punch's switch to VR. Default: 250 ms.",
+                   S(150), [&] { fineSlider("##finepunchviewease", tabOnly_.punchViewEaseMs, 0, 1000, 25, "%d ms", "Off (snap)"); });
+            settingOption(Item::none, "Punch camera lock", "A ground punch holds the view this long before its ease. Default: 300 ms.",
+                   S(150), [&] { fineSlider("##finepunchlock", tabOnly_.punchCameraLockMs, 0, 1000, 25, "%d ms", "Off"); });
+            settingOption(Item::none, "Head height fade", "Takeover: the animation head's extra height fades over this. Default: 275 ms.",
+                   S(150), [&] { fineSlider("##fineheightfade", tabOnly_.headHeightFadeMs, 0, 1500, 25, "%d ms", "Off"); });
+            settingOption(Item::none, "Handoff angle time", "The animation head's pitch and roll fade after a switch. Default: 200 ms.",
+                   S(150), [&] { fineSlider("##fineangle", tabOnly_.handoffAngleMs, 0, 1500, 25, "%d ms", "Blend length"); });
+            settingOption(Item::none, "Landing blend", "A landing: the view's glide onto the hero's head. Default: 200 ms.",
+                   S(150), [&] { fineSlider("##finelandingblend", tabOnly_.landingBlendMs, 0, 1500, 25, "%d ms", "Air view ease"); });
+            settingOption(Item::none, "Head seat glide", "The view's slide when your head is re-seated on the hero's. Default: 165 ms.",
+                   S(150), [&] { fineSlider("##fineheadseat", tabOnly_.headSeatGlideMs, 60, 1000, 10, "%d ms", nullptr); });
+            settingOption(Item::none, "Landing body ease", "How long the drawn body eases onto your view after a landing. Default: 500 ms.",
+                   S(150), [&] { fineSlider("##finebodyease", tabOnly_.landingBodyEaseMs, 100, 1500, 25, "%d ms", nullptr); });
+            settingOption(Item::none, "Handoff glide speed", "Long glides stretch so the view moves no faster than this; faster is shorter. Default: 350 cm/s.",
+                   S(150), [&] { fineSlider("##fineglidespeed", tabOnly_.handoffGlideCmS, 0, 1000, 10, "%d cm/s", "Off (base time)"); });
+            settingOption(Item::none, "Handoff glide longest", "The longest a glide is stretched to. Default: 450 ms.",
+                   S(150), [&] { fineSlider("##fineglidemax", tabOnly_.handoffGlideMaxMs, 150, 2000, 25, "%d ms", nullptr); });
+            settingOption(Item::none, "Handoff place", "A landing or zip view farther than this from the head is placed, not glided. Default: 125 cm.",
+                   S(150), [&] { fineSlider("##fineplace", tabOnly_.handoffPlaceCm, 0, 2000, 10, "%d cm", "Always glide"); });
+        });
+        // BETA3 HANDOFF FIXES (0.8.7-na-beta3): the new handoff switches, each on by default for testing. The same
+        // spidy_vr.ini keys as the game's NA tabs.
+        const auto flagToggle = [&](const char* id, bool& field) {
+            bool on = field;
+            if (toggle(id, &on)) {
+                field = on;
+                tabChanged = true;
+            }
+        };
+        group(handoffPage, 1, "Handoff fixes (beta3)", [&] {
+            settingOption(Item::none, "Head first", "A switch into the animation reads his head first; your body stays drawn until then (2 frames at most). Default: on.",
+                   S(42), [&] { flagToggle("##headfirst", tabOnly_.handoffHeadFirst); });
+            settingOption(Item::none, "Landing view snap", "A landing, zip or mount puts the view near his head at once, then a short glide. Default: on.",
+                   S(42), [&] { flagToggle("##landingsnap", tabOnly_.landingViewSnap); });
+            settingOption(Item::none, "Snap distance", "How far from his head the snap leaves the view; the rest glides. Default: 15 cm.",
+                   S(150), [&] { fineSlider("##landingsnapcm", tabOnly_.landingViewSnapCm, 0, 100, 1, "%d cm", "Onto the head"); });
+            settingOption(Item::none, "Snap glide", "The glide over the last few centimetres after the snap. Default: 120 ms.",
+                   S(150), [&] { fineSlider("##landingsnapms", tabOnly_.landingViewSnapMs, 40, 400, 10, "%d ms", nullptr); });
+            settingOption(Item::none, "Neck pull", "Past a few centimetres off his neck your view follows back smoothly, not a jump every few steps. Default: on.",
+                   S(42), [&] { flagToggle("##headseatpull", tabOnly_.headSeatPull); });
+            settingOption(Item::none, "Neck pull starts", "How far off his neck your view may lean before the pull. Default: 5 cm.",
+                   S(150), [&] { fineSlider("##headseatpullcm", tabOnly_.headSeatPullCm, 0, 20, 1, "%d cm", "At once"); });
+            settingOption(Item::none, "Neck pull speed", "The pull at most; faster steps still re-seat at 20 cm. Default: 50 cm/s.",
+                   S(150), [&] { fineSlider("##headseatpullcms", tabOnly_.headSeatPullCmS, 5, 200, 5, "%d cm/s", nullptr); });
+            // BETA3 LAUNCHER END
+        });
+        // WEBS ACROSS THE GAME (0.8.7-na-beta3c): the swing lines in every web state, and the rope's pull on the swing,
+        // each on by default for testing. The same spidy_vr.ini keys as the game's NA tabs.
+        group(shootersPage, 1, "Webs across the game (beta3c)", [&] {
+            settingOption(Item::none, "Wrap slack", "A full-length line round edges keeps its length; the slack hangs between your hand and the first edge. Default: on.",
+                   S(42), [&] { flagToggle("##webwrapslack", tabOnly_.webWrapSlack); });
+            settingOption(Item::none, "Second hand", "A web your other hand takes keeps its line; climbing hand over hand takes line in. Default: on.",
+                   S(42), [&] { flagToggle("##websharedslack", tabOnly_.webSharedSlack); });
+            settingOption(Item::none, "Physics until fade", "A line you let go of swings free from where it sticks, then dissolves. Default: on.",
+                   S(42), [&] { flagToggle("##webfadephysics", tabOnly_.webFadePhysics); });
+            settingOption(Item::none, "Fade time", "How long a let-go line swings before it dissolves. Default: 1200 ms.",
+                   S(150), [&] { fineSlider("##webfadems", tabOnly_.webFadeMs, 300, 3000, 100, "%d ms", nullptr); });
+            settingOption(Item::none, "Connect handoff", "A web line or web tie made with the stick click takes the hands' webs at once. Default: on.",
+                   S(42), [&] { flagToggle("##webconnecthandoff", tabOnly_.webConnectHandoff); });
+            settingOption(Item::none, "Rope physics on the swing", "Changes the feel: the hanging line pulls you - its weight, a coil whipping out, the drag of a trailing line. Needs full-length swing lines. Off: the swing as before. Default: on.",
+                   S(42), [&] { flagToggle("##swingropephysics", tabOnly_.swingRopePhysics); });
+            settingOption(Item::none, "Rope pull strength", "How hard the line pulls. 100% is moderate; 0% is none. Default: 100%.",
+                   S(150), [&] { fineSlider("##swingropephysicspct", tabOnly_.swingRopePhysicsPct, 0, 300, 10, "%d%%", "Off"); });
+            settingOption(Item::none, "Rope weight", "How heavy the swing line is: a heavier line hangs and swings on with what it has, so you can lean on its momentum, and pulls harder. Rescaled in beta3g: 100% is now Spidey's own match (the old 250%). Default: 100%.",
+                   S(150), [&] { fineSlider("##swingropeweightpct", tabOnly_.swingRopeWeightPct, 0, 300, 10, "%d%%", "Weightless"); });
+            settingOption(Item::none, "Rope drag", "The air on the swing line. Lower: the slack tugs and flings you less while the rope still swings and hangs. 100% is the beta3d line. Default: 100%.",
+                   S(150), [&] { fineSlider("##swingropedragpct", tabOnly_.swingRopeDragPct, 0, 300, 10, "%d%%", "No drag"); });
+            // BETA3C LAUNCHER END
+        });
+        // SWINGING (0.8.7-na-beta3d): reel out and the air's physics on a swing, each on by default for testing. The
+        // same spidy_vr.ini keys as the game's NA tabs.
+        group(shootersPage, 1, "Swinging (beta3d)", [&] {
+            settingOption(Item::none, "Reel out", "With a web attached, double tap that hand's reel trigger and hold: the line pays out until you let go (the first tap reels in a little, as always). Default: on.",
+                   S(42), [&] { flagToggle("##swingreelout", tabOnly_.swingReelOut); });
+            settingOption(Item::none, "Reel out: double tap", "How quickly the second press must follow the first. Default: 300 ms.",
+                   S(150), [&] { fineSlider("##swingreelouttap", tabOnly_.swingReelOutTapMs, 150, 600, 10, "%d ms", nullptr); });
+            settingOption(Item::none, "Reel out: speed", "How fast the line pays out while held (the reel takes in at 8 m/s). Default: 400 cm/s.",
+                   S(150), [&] { fineSlider("##swingreeloutspeed", tabOnly_.swingReelOutSpeed, 50, 1500, 25, "%d cm/s", nullptr); });
+            settingOption(Item::none, "Air physics while swinging", "Changes the feel: on a web your arm swings build their own spin over the swing, the midair poses (dive, superhero, starfish) and the air dodge work, and the landing blend uprights you before a touchdown. Off: the swing as before. Default: on.",
+                   S(42), [&] { flagToggle("##swingairphysics", tabOnly_.swingAirPhysics); });
+            // BETA3D LAUNCHER END
+        });
+        // WALLS (0.8.7-na-beta3e): the point jump off a wall grab, and grip to stick, each on by default for testing.
+        // The same spidy_vr.ini keys as the game's NA tabs.
+        group(legsPage, 0, "Walls (beta3e)", [&] {
+            settingOption(Item::none, "Point jump cancels wall grabs", "A + B on a wall fires the point jump off it: a grip held on the wall no longer cancels the charge, and the game's own wall crawl lets you go. Default: on.",
+                   S(42), [&] { flagToggle("##pointjumpwallcancel", tabOnly_.pointJumpWallCancel); });
+            settingOption(Item::none, "Grip to stick", "Changes the feel: hitting a wall no longer sticks you to it. You slide down and along it with friction, keeping your speed; squeeze a grip with your palm on the wall to stick, then crawl as usual. The game's own wall crawl is unchanged. Off: walls hold you at once, as before. Default: on.",
+                   S(42), [&] { flagToggle("##wallgriptostick", tabOnly_.wallGripToStick); });
+            settingOption(Item::none, "Wall slide friction", "How hard a wall you slide on holds you back, as a share of gravity: 0% slides freely, 100% stops you. Default: 50%.",
+                   S(150), [&] { fineSlider("##wallslidefriction", tabOnly_.wallSlideFriction, 0, 100, 5, "%d%%", "Free"); });
+            settingOption(Item::none, "Wall run push", "Changes the feel: sliding on a wall, push the stick toward the wall and the slide smoothly turns into a wall run in the stick's direction (straight at the wall runs up it, angled runs up and along). Let go and you slide again. Off: the stick does nothing while you slide, as beta3m. Default: on.",
+                   S(42), [&] { flagToggle("##wallrunpush", tabOnly_.wallRunPush); });
+            settingOption(Item::none, "Wall run push: blend", "How long the slide takes to become the run, and the run the slide again. 0 ms: at once. Default: 250 ms.",
+                   S(150), [&] { fineSlider("##wallrunblend", tabOnly_.wallRunBlendMs, 0, 1000, 25, "%d ms", "At once"); });
+            settingOption(Item::none, "Wall fling any way", "Changes the feel: holding a wall with a grip, pull and let go to fling off it in any direction - up, down, sideways or out. A fling into the wall still carries you along it. Needs Grip fling on. Off: only a hard push straight out leaves the wall, as beta3m. Default: on.",
+                   S(42), [&] { flagToggle("##wallflinganyway", tabOnly_.wallFlingAnyWay); });
+            settingOption(Item::none, "Sticky palms", "Changes the feel: an open hand touching the wall you slide or run on holds softly, only while it touches. Hold it still to slow a slide; sweep it back along a wall run to push on faster; sweep it down to lift. SpidyVR's walls only. Off: a palm does nothing until you grip, as beta3m. Default: on.",
+                   S(42), [&] { flagToggle("##stickypalms", tabOnly_.stickyPalms); });
+            settingOption(Item::none, "Sticky palms: strength", "How firmly a touching palm holds. 100%: a still palm takes a quick slide to a crawl in about half a second. 0%: none. Default: 100%.",
+                   S(150), [&] { fineSlider("##stickypalmspct", tabOnly_.stickyPalmsPct, 0, 200, 10, "%d%%", "None"); });
+            settingOption(Item::none, "Wall slide pose", "Looks only: while you slide down one of SpidyVR's walls (before a grip sticks you), his legs brace in a crouch - knees up and wide, one foot higher - like the classic wall slide. A slide you run along the wall keeps the wall run's legs. Off: the crawl's or the run's legs, as beta3n. Default: on.",
+                   S(42), [&] { flagToggle("##wallslidepose", tabOnly_.wallSlidePose); });
+            settingOption(Item::none, "Grip locks the wall jump", "Changes the feel: while you grip one of SpidyVR's walls, A does not jump off it - let go of the grip first. A+B, the point jump, still fires through the grip. Off: A wall jumps with a grip held, as beta3n. Default: on.",
+                   S(42), [&] { flagToggle("##wallgripjumplock", tabOnly_.wallGripJumpLock); });
+            // BETA3E LAUNCHER END
+        });
+        // KICKS (0.8.7-na-beta3f): the air kick's lunge and the kicks' feel, each on by default for testing. The same
+        // spidy_vr.ini keys as the game's NA tabs.
+        group(kicksPage, 0, "Kicks (beta3f)", [&] {
+            settingOption(Item::none, "Kick lunge", "Changes the feel of air kicks: kick at an enemy a little out of your leg's reach and you fly at him to land it, stopping at him on the blow. In the air only; standing kicks are unchanged. Off: the leg's reach only, as before. Default: on.",
+                   S(42), [&] { flagToggle("##kicklunge", tabOnly_.kickLunge); });
+            settingOption(Item::none, "Kick lunge reach", "How far past your leg's reach an enemy may be for the lunge. Default: 250 cm.",
+                   S(150), [&] { fineSlider("##kicklungereach", tabOnly_.kickLungeReachCm, 0, 400, 10, "%d cm", "Leg only"); });
+            settingOption(Item::none, "Kick feel", "A kick that starts ticks both controllers, and a lunge adds the web strike's rush thump and sound. Landed kicks feel as before. Default: on.",
+                   S(42), [&] { flagToggle("##kickfeel", tabOnly_.kickFeel); });
+            // BETA3F LAUNCHER END
+        });
+        // WEB ROPE AND KICKS (0.8.7-na-beta3g): the swing line's steps, load and wraps, and the kicks' ring, lunge,
+        // lean, momentum, rebound and rope assist, each on by default for testing. The same spidy_vr.ini keys as
+        // the game's NA tabs.
+        group(shootersPage, 1, "Web rope (beta3g)", [&] {
+            settingOption(Item::none, "Steady rope steps", "Changes the feel: the swing line's physics step at a steady rate whatever the frame rate, damp out instead of building up, and no longer stall the line in midair. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##swingropestable", tabOnly_.swingRopeStable); });
+            settingOption(Item::none, "Taut under load", "Changes the look: when you swing or hang on the web the line pulls straight and tight; its slack comes back when the load comes off. Off: the slack always hangs, as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##swingropeloadtaut", tabOnly_.swingRopeLoadTaut); });
+            settingOption(Item::none, "Keep lines through wraps", "A web that wraps round an edge or comes off one keeps its line as it lies instead of a new line appearing. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##webwrapkeep", tabOnly_.webWrapKeep); });
+            // BETA3G ROPE LAUNCHER END
+        });
+        group(kicksPage, 0, "Kicks (beta3g)", [&] {
+            settingOption(Item::none, "Kick target ring", "With the legs engaged, a turning ring shows the enemy a kick would go for. Default: on.",
+                   S(42), [&] { flagToggle("##kicktargetring", tabOnly_.kickTargetRing); });
+            settingOption(Item::none, "Ground lunge", "Changes the feel: a standing kick at an enemy a step or two out of reach steps you in to land it. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##kickgroundlunge", tabOnly_.kickGroundLunge); });
+            settingOption(Item::none, "Kick chamber", "Changes the look of air kicks: the leg winds up with the knee drawn in, snaps out through its line and folds back as it recoils, and comes in faster. Off: the stiff leg, as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##kickchamber", tabOnly_.kickChamber); });
+            settingOption(Item::none, "Kick lean", "Air kicks lean your upper body into the kick. Off: the legs only. Default: on.",
+                   S(42), [&] { flagToggle("##kicklean", tabOnly_.kickLean); });
+            settingOption(Item::none, "Kick momentum", "Air kicks' legs carry your travel and swing in a little softer. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##kickmomentum", tabOnly_.kickMomentum); });
+            settingOption(Item::none, "Kick rebound", "Changes the feel: an air kick that lands springs you up and back off the enemy. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##kickrebound", tabOnly_.kickRebound); });
+            settingOption(Item::none, "Kick rope assist", "An air kick while on a web steers the swing at the enemy. Off: as beta3f. Default: on.",
+                   S(42), [&] { flagToggle("##kickropeassist", tabOnly_.kickRopeAssist); });
+            settingOption(Item::none, "Ground kick speed", "The fastest you may move and still start a standing kick. 300 was the old value. Default: 450 cm/s.",
+                   S(150), [&] { fineSlider("##kickgroundspeed", tabOnly_.kickGroundSpeedCms, 100, 1000, 10, "%d cm/s", "Slow"); });
+            // BETA3G LAUNCHER END
+        });
+        // CRIME RUN (prototype; the owner, Nov 22 t103u; crime_run.hpp): a roguelike random-crime mode, off by default.
+        // The same spidy_vr.ini keys the game reads (crime_*); the best is written by the game.
+        group(kicksPage, 1, "Crime Run (prototype)", [&] {
+            settingOption(Item::none, "Crime Run", "A roguelike mode: start a run from anywhere in the open world with the phone's CRIME RUN app (pull the phone from your back pocket, pick CRIME RUN, press A; A twice quits). Crimes appear on a ring around you at regular times as pillars of light; reach each before its timer runs out. Where the game's own thugs are fighting near you, they become the crime and you stop it by taking them all down; otherwise you stop it by reaching the beacon and staying in its ring. Stops score points (more the faster you are), misses cost points. You start at 20,000: hit zero and the run is lost, stop enough crimes and it is won. Off: no app, nothing changes. Default: off.",
+                   S(42), [&] { flagToggle("##crimerun", tabOnly_.crimeRun); });
+            settingOption(Item::none, "Real crimes", "The game's own enemies in play near you become the crimes (take them all down to stop it). Off: always a beacon to reach. Default: on.",
+                   S(42), [&] { flagToggle("##crimereal", tabOnly_.crimeRealCrimes); });
+            settingOption(Item::none, "Run HUD", "The score, stops, rank and an arrow to the next crime, held below your gaze. The beacons show either way. Default: on.",
+                   S(42), [&] { flagToggle("##crimehud", tabOnly_.crimeHud); });
+            settingOption(Item::none, "Starting score", "Where the score starts; the run is lost at zero. Default: 20,000.",
+                   S(150), [&] { fineSlider("##crimestart", tabOnly_.crimeStartScore, 1000, 100000, 1000, "%d", nullptr); });
+            settingOption(Item::none, "Crimes to win", "Stops that win the run. The ranks (Rookie, Street-Level, Friendly Neighborhood, Spectacular, Sensational, Amazing) are shares of it. Default: 20.",
+                   S(150), [&] { fineSlider("##crimewin", tabOnly_.crimeWinStops, 1, 200, 1, "%d stops", nullptr); });
+            settingOption(Item::none, "Time between crimes", "How often a new crime appears (if fewer than the most at once are open). Default: 45 s.",
+                   S(150), [&] { fineSlider("##crimespawn", tabOnly_.crimeSpawnS, 10, 300, 5, "%d s", nullptr); });
+            settingOption(Item::none, "Time per crime", "Each crime's timer. Default: 120 s.",
+                   S(150), [&] { fineSlider("##crimetimer", tabOnly_.crimeTimerS, 20, 600, 5, "%d s", nullptr); });
+            settingOption(Item::none, "Most crimes at once", "How many crimes may be open together. Default: 2.",
+                   S(150), [&] { fineSlider("##crimemax", tabOnly_.crimeMaxSites, 1, 4, 1, "%d", nullptr); });
+            settingOption(Item::none, "Nearest beacon", "The ring beacons appear on: the nearest they come. Default: 150 m.",
+                   S(150), [&] { fineSlider("##crimermin", tabOnly_.crimeRadiusMinM, 30, 1000, 10, "%d m", nullptr); });
+            settingOption(Item::none, "Farthest beacon", "The farthest a crime appears (real crimes too). Default: 400 m.",
+                   S(150), [&] { fineSlider("##crimermax", tabOnly_.crimeRadiusMaxM, 40, 1500, 10, "%d m", nullptr); });
+            settingOption(Item::none, "Points per stop", "A stop's points before the speed bonus. Default: 1,000.",
+                   S(150), [&] { fineSlider("##crimepoints", tabOnly_.crimeStopPoints, 0, 10000, 100, "%d", nullptr); });
+            settingOption(Item::none, "Speed bonus", "A stop the moment a crime appears scores this much more; one at the last second scores none. Default: 100%.",
+                   S(150), [&] { fineSlider("##crimebonus", tabOnly_.crimeSpeedBonusPct, 0, 300, 10, "%d%%", nullptr); });
+            settingOption(Item::none, "Points per thug", "Added for each enemy a real crime had. Default: 200.",
+                   S(150), [&] { fineSlider("##crimethug", tabOnly_.crimeThugPoints, 0, 2000, 50, "%d", nullptr); });
+            settingOption(Item::none, "Miss penalty", "Points lost when a crime's timer runs out. Default: 2,000.",
+                   S(150), [&] { fineSlider("##crimemiss", tabOnly_.crimeMissPenalty, 0, 20000, 100, "%d", nullptr); });
+            settingOption(Item::none, "Beacon zone", "How close (across) counts as at a beacon; up to 25 m above or below once its ground is found. Default: 15 m.",
+                   S(150), [&] { fineSlider("##crimereach", tabOnly_.crimeReachM, 3, 60, 1, "%d m", nullptr); });
+            settingOption(Item::none, "Hold at a beacon", "How long to stay in a beacon's zone to stop it. Default: 3 s.",
+                   S(150), [&] { fineSlider("##crimehold", tabOnly_.crimeHoldS, 0, 30, 1, "%d s", "At once"); });
+            settingOption(Item::none, "Best", "The highest final score of a won run, and the most stops in any run, saved by the game.",
+                   S(150), [&] {
+                       ImGui::Text("%d  (%d stops)", tabOnly_.crimeBest, tabOnly_.crimeBestStops);
+                   });
+            // CRIME RUN LAUNCHER END
+        });
+        // NA HELP (beta polish M5): the same pages as the game's NA · HELP tab (na_help.hpp), a card per topic.
+        const int helpPage = static_cast<int>(Category::help);
+        static const std::vector<std::pair<const char*, std::string>> helpTopics = [] {
+            std::vector<std::pair<const char*, std::string>> topics;
+            for (const auto& page : spidy::na_help::pages) {
+                if (topics.empty() || std::strcmp(topics.back().first, page.topic) != 0)
+                    topics.emplace_back(page.topic, std::string());
+                else
+                    topics.back().second += ' ';
+                topics.back().second += page.text;
+            }
+            return topics;
+        }();
+        for (size_t t = 0; t < helpTopics.size(); ++t)
+            group(helpPage, static_cast<int>(t % 2), helpTopics[t].first, [&] {
+                ImGui::PushFont(fonts_.body, 14);
+                ImGui::PushStyleColor(ImGuiCol_Text, vec(kPaperDim));
+                ImGui::PushTextWrapPos(0);
+                ImGui::TextUnformatted(helpTopics[t].second.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::PopStyleColor();
+                ImGui::PopFont();
+                ImGui::Dummy(ImVec2(0, S(6)));
+            });
+    }
+    group(static_cast<int>(spidy::vr_settings::categoryCount) + 1, 0, "Troubleshooting", [&] {
         settingOption(Item::none, "Normal camera on the monitor",
                "Only for a display driver error as VR starts: the game keeps its own camera, and the "
                "monitor shows it. Costs frame rate; shadows and far detail follow that camera, and "
@@ -2336,6 +3599,35 @@ void App::options(ImVec2 origin, ImVec2 size) {
                "console (diag lines) and a -diag.log file beside the session report, for sending back. "
                "Off, none of it is written. Changes nothing in play.",
                S(42), [&] { tabToggle("##runlogs", Item::runLogs); });
+        // ASW advice (the owner, Nov 28 t66u/t67u): shown only when this session will use
+        // Meta's runtime (chosen, or Automatic and Meta Quest Link is installed). Advice only.
+        {
+            const auto looksMeta = [](const Runtime& r) {
+                std::string name = r.name;
+                std::string manifest(r.manifest.begin(), r.manifest.end());
+                for (char& c : name)
+                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                for (char& c : manifest)
+                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return name.find("oculus") != std::string::npos || name.find("meta") != std::string::npos ||
+                       manifest.find("oculus") != std::string::npos;
+            };
+            bool showAsw = false;
+            if (const Runtime* chosen = runtime())
+                showAsw = looksMeta(*chosen);
+            else if (settings_.runtime == kAutoRuntime)
+                for (const auto& r : scan_.runtimes)
+                    if (looksMeta(r))
+                        showAsw = true;
+            if (showAsw) {
+                ImGui::Dummy(ImVec2(0, S(6)));
+                ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + ImGui::GetContentRegionAvail().x);
+                ImGui::TextUnformatted(
+                    "On Meta Quest Link, set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool "
+                    "(Service). This is advice only; the game does not change that setting.");
+                ImGui::PopTextWrapPos();
+            }
+        }
     });
     ImGui::EndDisabled();
     if (changed)
@@ -3069,6 +4361,16 @@ void App::about(ImVec2 origin, ImVec2 size) {
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(S(10), S(10)));
         ImGui::PushStyleColor(ImGuiCol_Text, vec(kLogText));
         ImGui::PushTextWrapPos(0);
+        ImGui::TextUnformatted(
+            "This build includes SpidyVR Native Animation: a community layer on Ilya "
+            "Mezerowsky's SpidyVR. Insomniac's animation keeps playing while SpidyVR controls "
+            "and your tracked arms sit on top. Inspired by vrfloofy's first-person mod.");
+        ImGui::TextUnformatted(
+            "Modified community build, GPL-3.0. Not an official Marvel or Insomniac product. "
+            "For Native Animation support, use the tyronmiller55-spec/SpidyVR fork, "
+            "not upstream Spidy's bug tracker.");
+        ImGui::TextUnformatted("The existing updater installs official Spidy, replacing this community layer. "
+                               "Use Native Animation packages from the fork to keep this mode.");
         ImGui::TextUnformatted("Spidy puts you inside Marvel's Spider-Man Remastered: your head is the camera, each hand "
                                "shoots its own web, and you swing, zip and throw with your own arms.");
         ImGui::TextUnformatted("Spidy changes nothing in the game's folder. It attaches to the game while it runs and "
