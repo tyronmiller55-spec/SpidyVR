@@ -2254,6 +2254,7 @@ DWORD WINAPI run(void*) {
         // and when each last logged its reel.
         swing_line::Line swingLines[2];
         uint64_t swingLineReelLogMs[2]{};
+        uint64_t ropeResidualLogMs[2]{};
         // WEBS ACROSS THE GAME (beta3c): per game rope (slot), the last frame's drawn line - its key, the end
         // of its free run, where it sticks, the edges past the free run - for the fade; and the web's account
         // for its let-go line (the most slack, the most pull, how long it pulled).
@@ -2263,7 +2264,7 @@ DWORD WINAPI run(void*) {
             unsigned from{};
             Vec3 runEnd{}, anchor{};
             native_webs::Bent edges{};
-            float drawnM{}, peakSlack{}, peakPull{}, pulledSeconds{}, climbed{};
+            float drawnM{}, peakSlack{}, peakPull{}, pulledSeconds{}, climbed{}, slack{};
             uint32_t edgeCount{};
             bool shared{};
         };
@@ -8653,6 +8654,24 @@ DWORD WINAPI run(void*) {
                                         last.peakPull = std::max(last.peakPull, pulled);
                                         if (pulled > .05f)
                                             last.pulledSeconds += std::max(frame.seconds, 0.f);
+                                        // Throttled residual for remaining swing jitter (t74u): slack/taut
+                                        // crossings and the hanging pull, at most 5 Hz, plus every time
+                                        // slack crosses minSlack (the old snap-to-zero edge).
+                                        const bool crossed =
+                                            (last.slack > swing_line::minSlack) !=
+                                            (out.slack > swing_line::minSlack);
+                                        const float tautness = line.tautness();
+                                        if (crossed ||
+                                            (nowMs - ropeResidualLogMs[i] >= 200 &&
+                                             (pulled > .02f || (tautness > .01f && tautness < .99f)))) {
+                                            diag_log::writef(
+                                                "rope residual: %c slack %.2f m taut %.2f tension %.2f "
+                                                "pull %.2f m/s^2%s",
+                                                from ? 'R' : 'L', out.slack, tautness, web.tension, pulled,
+                                                crossed ? " (slack crossed 5 cm)" : "");
+                                            ropeResidualLogMs[i] = nowMs;
+                                        }
+                                        last.slack = out.slack;
                                     }
                                 }
                             }

@@ -985,7 +985,8 @@ class Swing {
     }
     // ROPE PHYSICS ON THE SWING (beta3c, swing_line::Line::pull): the swing lines' pull (m/s^2, world), set
     // each sample; zero (or never set) pulls nothing. Applied in SpidyVR's own air only, while a web is
-    // attached, before the taut rope's constraint (which takes the outward part), so it mostly bends the arc.
+    // attached, before the taut rope's constraint (which takes the outward part). A taut web keeps only the
+    // tangent (beta3v); the taut latch has hysteresis so a 5 mm edge does not flip it each frame (beta3w).
     void ropePull(Vec3 accel) {
         ropePull_ = finite(accel) && length(accel) < 50.f ? accel : Vec3{};
     }
@@ -1208,6 +1209,8 @@ class Swing {
     // JUMP PULL: the pick in force, the speed this jump has had added, and how long it has been in the air.
     bool pullOn_{};
     Vec3 ropePull_{};
+    // Per-hand taut latch for the hanging-line pull (rope_pull::isTautSpan).
+    bool hangingPullTaut_[2]{};
     reel_out::Params reelOut_{false};
     jump_pull::Config pullConfig_{};
     Vec3 pullAim_{};

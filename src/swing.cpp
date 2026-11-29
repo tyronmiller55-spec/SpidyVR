@@ -1071,6 +1071,7 @@ void Swing::release(int i, EventKind reason) {
     hands_[i].pullDistance = hands_[i].pullTime = hands_[i].obstructed = hands_[i].winch = 0;
     hands_[i].slack = 0;
     hands_[i].passing = false;
+    hangingPullTaut_[i] = false;
 }
 bool Swing::blocks(const RayHit& hit, Vec3 from, Vec3 anchor, bool bend) const {
     const float clearance =
@@ -1984,7 +1985,8 @@ void Swing::step(float dt, const Input& in, const WorldQueries& world, const Wor
             const float lengths[2] = {webs_[0].length, webs_[1].length};
             const bool bearing[2] = {bears(0), bears(1)};
             const Vec3 pull =
-                rope_pull::tangentialFromWebs(ropePull_, body_.position, holds, lengths, bearing);
+                rope_pull::tangentialFromWebs(ropePull_, body_.position, holds, lengths, bearing,
+                                              hangingPullTaut_);
             if (finite(pull) && (pull.x != 0 || pull.y != 0 || pull.z != 0))
                 body_.velocity += pull * dt;
         }

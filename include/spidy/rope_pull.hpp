@@ -7,14 +7,20 @@
 // session: swing_rope_physics on at 50%, weight 100%, drag 50%, stable and taut
 // under load on, elastic web 3). `tangential` drops the component along each taut
 // web's radial (one web: the tangent plane; two webs: along their common tangent).
-// A slack web (the span is shorter than its length by more than nearlyTaut) does
-// not own the radial, so that pull is left as it is. The trailing drag and the
+// A slack web (the span is shorter than its length by more than nearlyTaut, or,
+// once it was taut, by more than tautLeave) does not own the radial, so that
+// pull is left as it is. The trailing drag and the
 // coil's fling along the arc are kept. Never writes view yaw. Portable, pure.
 #include "spidy/math.hpp"
+#include <cmath>
 
 namespace spidy::rope_pull {
 
 inline constexpr float nearlyTaut = .005f;
+// Leave the taut set only once the span is this much shorter than the length (metres). Entering
+// still uses nearlyTaut (5 mm). Without this, a web that hovers around the 5 mm edge flips
+// full hanging pull on and off each frame (beta3v2, t74u).
+inline constexpr float tautLeave = .05f;
 
 // `radials[0..count)` are unit vectors from that web's hold toward the body, only
 // for webs that are bearing and nearly taut. `count` is 0, 1 or 2.
@@ -47,20 +53,50 @@ inline Vec3 tangential(Vec3 pull, const Vec3* radials, int count) {
     return pull - ua * dot(pull, ua);
 }
 
+// Ease `current` toward `target` with time constant `tau` (the hanging pull's 80 ms ease).
+// A non-finite either side is treated as zero. `dt` <= 0 or `tau` <= 0 snaps to the target.
+inline Vec3 easeToward(Vec3 current, Vec3 target, float dt, float tau = .08f) {
+    if (!finite(target))
+        target = {};
+    if (!finite(current))
+        current = {};
+    if (!(dt > 0) || !(tau > 0))
+        return target;
+    const Vec3 next = current + (target - current) * (1.f - std::exp(-dt / tau));
+    return finite(next) ? next : Vec3{};
+}
+
+// A web is taut enough to own its radial. `wasTaut` is last step's flag (false if none):
+// enter at nearlyTaut, leave only past tautLeave.
+inline bool isTautSpan(float dist, float length, bool wasTaut = false) {
+    if (!(dist > 1e-5f) || !std::isfinite(dist) || !std::isfinite(length))
+        return false;
+    return dist >= length - (wasTaut ? tautLeave : nearlyTaut);
+}
+
 // `holds` / `lengths` / `bearing` are left and right (index 0 and 1). A bearing
 // web whose current span is at least its length minus nearlyTaut owns its radial.
+// When `tautState` is given (per hand, 0/1), it is the Schmitt latch: updated here.
+// When it is null, each call uses only nearlyTaut (the beta3v one-shot test).
 inline Vec3 tangentialFromWebs(Vec3 pull, Vec3 body, const Vec3 holds[2], const float lengths[2],
-                               const bool bearing[2]) {
+                               const bool bearing[2], bool tautState[2] = nullptr) {
     if (!finite(pull) || !finite(body) || !holds || !lengths || !bearing)
         return finite(pull) ? pull : Vec3{};
     Vec3 radials[2]{};
     int count = 0;
     for (int i = 0; i < 2; ++i) {
-        if (!bearing[i] || !finite(holds[i]) || !std::isfinite(lengths[i]))
+        if (!bearing[i] || !finite(holds[i]) || !std::isfinite(lengths[i])) {
+            if (tautState)
+                tautState[i] = false;
             continue;
+        }
         const Vec3 delta = body - holds[i];
         const float dist = length(delta);
-        if (dist < lengths[i] - nearlyTaut || dist < 1e-5f)
+        const bool was = tautState ? tautState[i] : false;
+        const bool taut = isTautSpan(dist, lengths[i], was);
+        if (tautState)
+            tautState[i] = taut;
+        if (!taut)
             continue;
         radials[count++] = delta / dist;
     }

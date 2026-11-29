@@ -252,23 +252,36 @@ class Line {
         if (stable_)
             f.handVelocity = handVelocity_;
         const auto r = rope_.step(f);
-        if (!(slack > minSlack)) {
-            pull_ = {};
-            return o; // taut: the straight line, as before (the rope keeps running for the next slack)
+        // When slack is under minSlack the line is drawn straight (the rope keeps running for
+        // the next slack). The hanging pull's target is then zero, but it is eased out over
+        // 80 ms like the ease in: snapping it to zero the frame slack crossed minSlack shook
+        // the body (beta3v2, t74u; taut under load often crosses that edge as tension moves).
+        Vec3 want{};
+        if (slack > minSlack) {
+            const int most = std::clamp(in.most, 0, tether::maxDrawn);
+            if (most > 0 && (r.active || r.asleep)) {
+                o.count = rope_.draw(o.points, most);
+                o.simulated = o.count > 0;
+            }
+            if (!o.simulated && most > 0)
+                o.count = sagPoints(wrist, anchor, o.drawn - beyond, most, o.points);
+            if (in.pullStrength > 0 && !in.grounded && (r.active || r.asleep))
+                want = pull(slack, in.pullStrength, weight_, drag_);
         }
-        const int most = std::clamp(in.most, 0, tether::maxDrawn);
-        if (most > 0 && (r.active || r.asleep)) {
-            o.count = rope_.draw(o.points, most);
-            o.simulated = o.count > 0;
-        }
-        if (!o.simulated && most > 0)
-            o.count = sagPoints(wrist, anchor, o.drawn - beyond, most, o.points);
-        if (in.pullStrength > 0 && !in.grounded && (r.active || r.asleep))
-            o.pull = pull(slack, in.pullStrength, weight_, drag_);
-        // ROPE STABILITY: the pull eased (80 ms), so a jitter of the line's first segment does not shake him.
+        // ROPE STABILITY: the pull eased (80 ms), so a jitter of the line's first segment,
+        // or a taut/slack flip, does not shake him.
         if (stable_) {
-            pull_ += (o.pull - pull_) * (dt > 0 ? 1.f - std::exp(-dt / .08f) : 0.f);
-            o.pull = finite(pull_) ? pull_ : Vec3{};
+            if (!finite(pull_))
+                pull_ = {};
+            if (!finite(want))
+                want = {};
+            pull_ += (want - pull_) * (dt > 0 ? 1.f - std::exp(-dt / .08f) : 0.f);
+            if (!finite(pull_) || length(pull_) < 1e-4f)
+                pull_ = {};
+            o.pull = pull_;
+        } else {
+            o.pull = finite(want) ? want : Vec3{};
+            pull_ = {};
         }
         return o;
     }
