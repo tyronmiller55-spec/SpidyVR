@@ -83,7 +83,7 @@ or our logs.
 | beta3v | `55c2618` hanging-line pull stays on the arc, docs `a228ab7` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-a228ab7.zip` | 19,440,532 | `015c84bffe7923af59f27804d76776b20258ac96c29921c9bb8ba884eb118b4a` |
 | beta3v2 | same game as beta3v (`55c2618`), SxS manifest `dd768a7`, docs `f5604e8` | local `/workspace/spidy-local-build.sh beta3v2` (no Actions) | `Spidy-0.8.7-na-beta3v2-win64-f5604e8.zip` | 19,440,484 | `a4098d2513ff8420c4564162e0548909455ecc7338824a83a57305758036b48a` |
 | beta3w | hanging-line pull eases off `cdd42eb`, docs `901b039` | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-901b039.zip` | 19,440,972 | `2c894812e65fb261f04fb4510f99b717710b39ce3d1d3bd9a645fd042db81a4f` |
-| beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs *after this commit* | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-<docs-sha7>.zip` | *after pack* | *after pack* |
+| beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs `2389c77` | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-2389c77.zip` | 19,441,056 | `a0508f9d55a427fcfb09e616ffef412fbd6b91d7a545c49939e231b743016112` |
 
 ### 0.3 CURRENT release state
 
