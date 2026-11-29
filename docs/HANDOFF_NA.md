@@ -80,7 +80,7 @@ or our logs.
 | beta3u | `0748f12` handoff polish, docs `eb2794b` | local `/workspace/spidy-local-build.sh beta3u` (no Actions) | `Spidy-0.8.7-na-beta3u-win64-eb2794b.zip` | 19,439,158 | `197fff0269c24d93efce8389c211686b7cdecb685adc27b83527d0135467759f` |
 | beta3v | `55c2618` hanging-line pull stays on the arc, docs `a228ab7` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-a228ab7.zip` | 19,440,532 | `015c84bffe7923af59f27804d76776b20258ac96c29921c9bb8ba884eb118b4a` |
 | beta3v2 | same game as beta3v (`55c2618`), SxS manifest `dd768a7`, docs `f5604e8` | local `/workspace/spidy-local-build.sh beta3v2` (no Actions) | `Spidy-0.8.7-na-beta3v2-win64-f5604e8.zip` | 19,440,484 | `a4098d2513ff8420c4564162e0548909455ecc7338824a83a57305758036b48a` |
-| beta3w | hanging-line pull eases off `cdd42eb`, docs *this commit* | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-<sha7>.zip` | *after the local pack* | *after the local pack* |
+| beta3w | hanging-line pull eases off `cdd42eb`, docs `901b039` | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-901b039.zip` | 19,440,972 | `2c894812e65fb261f04fb4510f99b717710b39ce3d1d3bd9a645fd042db81a4f` |
 
 ### 0.3 CURRENT release state
 
