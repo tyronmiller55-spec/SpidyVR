@@ -89,6 +89,8 @@ enum class EnterVr : uint8_t {
 // after it (handstand::Params::touchdownGrace is the same 0.25 s): the catch is judged on the
 // handoff's own frame, but the palms often come down a few frames later.
 constexpr int64_t handstandLandNs = 250'000'000;
+// KICKS PLAY OUT: a mid-kick animation is held this long at most (a kick is typically under 0.7 s).
+constexpr int64_t kickFinishCapNs = 1'200'000'000ll; // 1.2 s
 
 // JUMP TO SPIDYVR (the user, November 12 04:56 / 05:07 / 05:41: "All jumps
 // should switch to Spidy VR after about a half of a second"; plain jumps, zip
@@ -413,6 +415,11 @@ struct Frame {
     // game's ground on a perch it holds him on (a pole, a zip's point) - no
     // web, no wall, the swing not driving. The animation's, as the ground is.
     bool perched{};
+    // KICKS PLAY OUT (kick_finish): hold a mid-kick animation (air or swing kick, or a dive)
+    // until it ends, then hand to SpidyVR; kickFinishCapNs is the safety cap.
+    bool kickFinish{};
+    bool kickBusy{};
+    int64_t kickFinishCapNs = hybrid_owner::kickFinishCapNs;
 };
 
 // The view ease (view_ease.hpp) a switch to VR takes, in ms (0: the snap):
@@ -584,6 +591,10 @@ struct HybridOwner {
     int64_t lastVrNs{};
     EnterVr vrBy = EnterVr::none;
     bool enterVr{};
+    // KICKS PLAY OUT: 0 none, 1 holding the animation, 2 the kick ended, 3 the 1.2 s cap.
+    int kickFinishWhy{};
+    int64_t kickFinishHeldNs{};
+
     bool enterAnim{};
     // Retired (always false / 0): kept so old diagnostics compile unchanged.
     bool cancelSticky{};
@@ -643,6 +654,8 @@ struct HybridOwner {
         lastEnterVr = EnterVr::none;
         lastEnterAnim = EnterAnim::none;
         animEndSeen = false;
+        kickFinishWhy = 0;
+        kickFinishHeldNs = 0;
         // A flip break earlier this frame: its switch is this frame's.
         if (carry_ != EnterVr::none) {
             enterVr = true;
@@ -967,6 +980,34 @@ struct HybridOwner {
                 return domain;
             }
         }
+        // KICKS PLAY OUT: a mid-kick animation stays the animation's until the kick
+        // ends, or the cap (1.2 s). Cancel, a web, a point jump and a landing still
+        // take it above, at once. Off: the jump timer below still cuts in, as beta4a.
+        if (f.kickFinish) {
+            const int64_t cap = f.kickFinishCapNs > 0 ? f.kickFinishCapNs : kickFinishCapNs;
+            if (f.kickBusy) {
+                if (kickHoldNs_ < 0)
+                    kickHoldNs_ = nowNs;
+                kickFinishHeldNs = nowNs - kickHoldNs_;
+                if (nowNs - kickHoldNs_ < cap) {
+                    kickFinishWhy = 1;
+                    return domain;
+                }
+                kickFinishWhy = 3;
+                kickHoldNs_ = -1;
+                goVr(EnterVr::move, nowNs);
+                return domain;
+            }
+            if (kickHoldNs_ >= 0) {
+                kickFinishHeldNs = nowNs - kickHoldNs_;
+                kickFinishWhy = 2;
+                kickHoldNs_ = -1;
+                goVr(EnterVr::move, nowNs);
+                return domain;
+            }
+        } else {
+            kickHoldNs_ = -1;
+        }
         // JUMP TO SPIDYVR: the timer ends the midair animation (never during a
         // fight, a dodge or a zip; landing first keeps it the animation's).
         // AIR TAKEOVER (the user, Nov 14 t71u, t73u, t73s656: "give the air to SpidyVR completely", "take over 0.3 s after
@@ -1042,6 +1083,7 @@ struct HybridOwner {
         return true;
     }
     bool animEndLatched_{}; // the end read once per midair animation
+    int64_t kickHoldNs_{-1}; // KICKS PLAY OUT: when the hold began
     void clearZip() {
         zipNs = zipPressNs = -1;
         zipFromHold = false;
@@ -1049,6 +1091,7 @@ struct HybridOwner {
     }
     void goVr(EnterVr why, int64_t nowNs) {
         domain = Domain::vr;
+        kickHoldNs_ = -1;
         handedBack_ = false;
         landHeldThisStint_ = false;
         sinceNs = nowNs;
@@ -1063,6 +1106,7 @@ struct HybridOwner {
     }
     void goAnim(int64_t nowNs, EnterAnim why) {
         lastVrNs = nowNs - sinceNs;
+        kickHoldNs_ = -1;
         domain = Domain::anim;
         sinceNs = nowNs;
         enterAnim = true;

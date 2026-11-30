@@ -3512,6 +3512,11 @@ void App::options(ImVec2 origin, ImVec2 size) {
                    S(150), [&] { fineSlider("##kicklungereach", tabOnly_.kickLungeReachCm, 0, 400, 10, "%d cm", "Leg only"); });
             settingOption(Item::none, "Kick feel", "A kick that starts ticks both controllers, and a lunge adds the web strike's rush thump and sound. Landed kicks feel as before. Default: on.",
                    S(42), [&] { flagToggle("##kickfeel", tabOnly_.kickFeel); });
+            settingOption(Item::none, "Kicks play out",
+                "A kick or dive that is already playing in Native Animation is not handed to SpidyVR until it "
+                "ends, or 1.2 seconds if it sticks. Off: as beta4a (the jump timer or a kick gesture can cut "
+                "in at once). Default: on.",
+                S(42), [&] { flagToggle("##kickfinish", tabOnly_.kickFinish); });
             // BETA3F LAUNCHER END
         });
         // WEB ROPE AND KICKS (0.8.7-na-beta3g): the swing line's steps, load and wraps, and the kicks' ring, lunge,

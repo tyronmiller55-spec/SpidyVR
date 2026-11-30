@@ -3439,6 +3439,7 @@ constexpr TabOnly tabOnly[] = {
     {"kick_lunge", &Values::kickLunge, nullptr},
     {"kick_lunge_reach_cm", nullptr, &Values::kickLungeReachCm},
     {"kick_feel", &Values::kickFeel, nullptr},
+    {"kick_finish", &Values::kickFinish, nullptr},
     {"swing_rope_stable", &Values::swingRopeStable, nullptr},
     {"swing_rope_load_taut", &Values::swingRopeLoadTaut, nullptr},
     {"web_wrap_keep", &Values::webWrapKeep, nullptr},
@@ -3868,6 +3869,12 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // HANDSTAND CATCH comes on once (a new key); a 0 chosen after this revision stays.
         // Off equals beta4a (60 deg, 10 cm, the slider's window, grip-hold as it was).
         v.handstandCatchLoose = true;
+    }
+    if (seen < 32) {
+        // Revision 32 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): KICKS PLAY OUT
+        // comes on once (a new key); a 0 chosen after this revision stays. Off equals
+        // beta4a (a mid-kick animation can still be handed to SpidyVR at once).
+        v.kickFinish = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

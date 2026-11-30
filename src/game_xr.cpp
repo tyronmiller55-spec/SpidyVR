@@ -1943,7 +1943,7 @@ DWORD WINAPI run(void*) {
         native_body::Forearms kinematicsArms{};
         // FULL ARMS (review M3/M4): this frame's strike sample and its hold.
         hybrid_owner::StrikeHold strikeHold;
-        bool strikeRead{}, strikeUnderWay{};
+        bool strikeRead{}, strikeUnderWay{}, diveKickFlying{};
         int64_t strikeSequence{};
         int64_t trackingLockDiagAt{};
         int64_t animatedMovesDiagAt{};
@@ -2058,6 +2058,7 @@ DWORD WINAPI run(void*) {
         uint32_t airSerial{}, airFlagsSent = ~0u, airEventsSeen{}, airState{};
         uint32_t kickBusyRefused{}; // AIR KICKS: stacked gestures refused while a kick ran, since the first logged
         bool kickBusyLogged{};
+        bool kickFinishHoldLogged{}; // KICKS PLAY OUT: the hold line once per hold
         float airSentAge{}, airAngle{}, airSeconds{};
         // GROUND KICKS: the player stands slow with the setting on (this frame); the kick under way began
         // standing, and its foot from the feet (the swing's account).
@@ -3721,7 +3722,9 @@ DWORD WINAPI run(void*) {
                         // rest, so that flick was lost. It is still only taken in SpidyVR.
                         const bool kickWatch = swingKick && values.swingKickManual && !flatScreen &&
                                                !calibrationInput && legHoldOut.engaged && frame.hands[1].valid;
-                        const bool kickHere = kickWatch && hybridOwner.domain == hybrid_owner::Domain::vr;
+                        const bool kickHere = kickWatch && (hybridOwner.domain == hybrid_owner::Domain::vr ||
+                                                            (values.kickFinish &&
+                                                             hybridOwner.domain == hybrid_owner::Domain::anim));
                         bool flicked = kickFlick.update(frame.seconds, frame.hands[1].stickX,
                                                         frame.hands[1].stickY, kickWatch);
                         // A flick finished while the animation still had him (the stick past 0.8 on the very
@@ -3732,7 +3735,7 @@ DWORD WINAPI run(void*) {
                             flicked = false;
                         } else if (swingFlickHeld >= 0) {
                             swingFlickHeld += kickDt;
-                            if (!kickWatch || swingFlickHeld > kickHoldSeconds) {
+                            if (!kickWatch || swingFlickHeld > (values.kickFinish ? 1.2f : kickHoldSeconds)) {
                                 diag_log::writef("swing kick: flick in the animation, not taken (%.0f ms)",
                                                  swingFlickHeld * 1000.f);
                                 swingFlickHeld = -1;
@@ -3773,7 +3776,9 @@ DWORD WINAPI run(void*) {
                         // sideways flick does not break it) is logged and not taken.
                         const bool kickWatch = airKick && values.kicks && !flatScreen && !calibrationInput &&
                                                legHoldOut.engaged && frame.hands[1].valid && !groundStand;
-                        const bool kickHere = kickWatch && hybridOwner.domain == hybrid_owner::Domain::vr;
+                        const bool kickHere = kickWatch && (hybridOwner.domain == hybrid_owner::Domain::vr ||
+                                                            (values.kickFinish &&
+                                                             hybridOwner.domain == hybrid_owner::Domain::anim));
                         air_kick::Flick airFlick = airGestures.update(
                             frame.seconds, frame.hands[1].stickX, frame.hands[1].stickY, kickWatch);
                         const float airDt = std::isfinite(frame.seconds) ? std::clamp(frame.seconds, 0.f, .1f) : 0.f;
@@ -3784,15 +3789,19 @@ DWORD WINAPI run(void*) {
                             airFlick = {};
                         } else if (airFlickHeld.gesture != air_kick::Gesture::none) {
                             airFlickHeldAge += airDt;
-                            if (!kickWatch || airFlickHeldAge > kickHoldSeconds) {
+                            if (!kickWatch || airFlickHeldAge > (values.kickFinish ? 1.2f : kickHoldSeconds)) {
                                 diag_log::writef("air kick: gesture %s in the animation, not taken (%.0f ms)",
                                                  air_kick::gestureName(airFlickHeld.gesture), airFlickHeldAge * 1000.f);
                                 airFlickHeld = {};
                             } else if (kickHere) {
                                 if (airFlick.gesture == air_kick::Gesture::none)
                                     airFlick = airFlickHeld;
-                                diag_log::writef("air kick: gesture %s from the animation, taken in SpidyVR after %.0f ms",
-                                                 air_kick::gestureName(airFlickHeld.gesture), airFlickHeldAge * 1000.f);
+                                if (values.kickFinish && hybridOwner.domain == hybrid_owner::Domain::anim)
+                                    diag_log::writef("kick plays out: started in the animation (%s) after %.0f ms",
+                                                     air_kick::gestureName(airFlickHeld.gesture), airFlickHeldAge * 1000.f);
+                                else
+                                    diag_log::writef("air kick: gesture %s from the animation, taken in SpidyVR after %.0f ms",
+                                                     air_kick::gestureName(airFlickHeld.gesture), airFlickHeldAge * 1000.f);
                                 airFlickHeld = {};
                             }
                         }
@@ -4787,7 +4796,7 @@ DWORD WINAPI run(void*) {
                     // too, at once, as the grip cancel cuts it (the chord's Y never reaches the game, so the chord
                     // starts no zip of its own).
                     if (flipBreakHybrid && flipAir && hybridOwner.domain == hybrid_owner::Domain::anim &&
-                        (moveBreakLegs || moveBreakKick) && !groundStand) {
+                        (moveBreakLegs || (moveBreakKick && !values.kickFinish)) && !groundStand) {
                         const int64_t at = frame.predictedDisplayTime > 0
                                                ? frame.predictedDisplayTime
                                                : static_cast<int64_t>(GetTickCount64()) * 1'000'000ll;
@@ -5993,7 +6002,7 @@ DWORD WINAPI run(void*) {
                     // the SpidyVR tracking rig (whose yaw never sees the actor's
                     // R-stick turn). Built when the animation owns with ANIMATED ARMS.
                     arm_frame::ViewMap armView{};
-                    strikeRead = strikeUnderWay = false; // the strike read below says again this frame
+                    strikeRead = strikeUnderWay = diveKickFlying = false; // the strike read below says again this frame
                     if (frame.recentered)
                         ++armEpoch;
                     // M1: Level's R-stick turn (as in cutscenes with head tracking off)
@@ -7922,6 +7931,7 @@ DWORD WINAPI run(void*) {
                             const bool diving =
                                 strikes.phase == static_cast<uint32_t>(WebStrike::Phase::Flying) &&
                                 strikes.hand == static_cast<uint32_t>(WebStrike::diveHand);
+                            diveKickFlying = diving;
                             if (strikes.opened > strikesBefore && input.focused) {
                                 // AUTO: PUNCHES (beta3d, showtime_auto_punch, off by default; how often:
                                 // _every, _cooldown_ms): Showtime's camera out while SpidyVR's own manual
@@ -11402,6 +11412,18 @@ DWORD WINAPI run(void*) {
                                                : NAN;
                         // JUMP TO SPIDYVR: the midair animation's timer (0 stays to the landing).
                         hybridFrame.jumpHandoffNs = static_cast<int64_t>(values.jumpHandoffMs) * 1'000'000ll;
+                        // KICKS PLAY OUT: hold a mid-kick animation (air / swing kick, or a dive)
+                        // until it ends, or 1.2 s.
+                        {
+                            const bool liveBusy =
+                                diveKickFlying ||
+                                (airKickLive && airKickLive->state != 0) ||
+                                (swingKickLive && swingKickLive->state != 0) ||
+                                (moveBreakKick && values.kickFinish);
+                            hybridFrame.kickFinish = values.kickFinish;
+                            hybridFrame.kickBusy = values.kickFinish && liveBusy;
+                            hybridFrame.kickFinishCapNs = hybrid_owner::kickFinishCapNs;
+                        }
                         // LANDING BLEND-IN: the time to impact in SpidyVR's air, from the ground ray and his vertical speed.
                         {
                             landing_blend::Params lbp;
@@ -11560,6 +11582,20 @@ DWORD WINAPI run(void*) {
                         legChordAirAnimLast = false;
                         if (hybridOn) {
                             hybridOwner.update(hybridFrame, handoffNs);
+                            if (values.kickFinish && hybridOwner.kickFinishWhy) {
+                                const float heldMs = hybridOwner.kickFinishHeldNs / 1e6f;
+                                if (hybridOwner.kickFinishWhy == 1) {
+                                    if (!kickFinishHoldLogged) {
+                                        kickFinishHoldLogged = true;
+                                        diag_log::writef("kick plays out: holding the animation (dive or kick busy)");
+                                    }
+                                } else if (hybridOwner.kickFinishWhy == 2)
+                                    diag_log::writef("kick plays out: ended after %.0f ms, anim->vr", heldMs);
+                                else if (hybridOwner.kickFinishWhy == 3)
+                                    diag_log::writef("kick plays out: cap after %.0f ms, anim->vr", heldMs);
+                                if (hybridOwner.kickFinishWhy != 1)
+                                    kickFinishHoldLogged = false;
+                            }
                             // MINIMUM STINT / RISING TOUCHDOWN (hybrid_owner.hpp): a landing held back, once a stint.
                             if (hybridOwner.landingsHeld != landingsHeldSeen) {
                                 landingsHeldSeen = hybridOwner.landingsHeld;

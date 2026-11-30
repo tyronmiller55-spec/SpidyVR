@@ -302,11 +302,69 @@ void animRows() {
         check(p.domain == Domain::anim, "ground web in parkour's first 150 ms: refused");
     }
 }
+void kickFinishRows() {
+    // KICKS PLAY OUT (beta4b): a mid-kick animation is held past the jump timer,
+    // then handed over when the kick ends, or at the 1.2 s cap. Off: as beta4a.
+    {
+        HybridOwner o;
+        Frame f = air(-1.f);
+        f.jumpHandoffNs = 300 * ms;
+        f.kickFinish = true;
+        f.kickBusy = true;
+        o.update(f, 0);
+        o.update(f, 400 * ms);
+        check(o.domain == Domain::anim && o.kickFinishWhy == 1, "kick plays out: the jump timer waits");
+        f.kickBusy = false;
+        o.update(f, 450 * ms);
+        check(o.domain == Domain::vr && o.lastEnterVr == EnterVr::move && o.kickFinishWhy == 2,
+              "kick ended: anim->vr");
+    }
+    {
+        HybridOwner o;
+        Frame f = air(-1.f);
+        f.jumpHandoffNs = 300 * ms;
+        f.kickFinish = true;
+        f.kickBusy = true;
+        f.kickFinishCapNs = 1200 * ms;
+        o.update(f, 0);
+        o.update(f, 400 * ms);
+        check(o.domain == Domain::anim, "cap: still held at 400 ms");
+        o.update(f, 1200 * ms);
+        check(o.domain == Domain::vr && o.lastEnterVr == EnterVr::move && o.kickFinishWhy == 3,
+              "cap after 1.2 s: anim->vr");
+    }
+    {
+        HybridOwner o;
+        Frame f = air(-1.f);
+        f.jumpHandoffNs = 300 * ms;
+        f.kickFinish = false;
+        f.kickBusy = true;
+        o.update(f, 0);
+        o.update(f, 400 * ms);
+        check(o.domain == Domain::vr && o.lastEnterVr == EnterVr::timed,
+              "off: the jump timer still cuts in, as beta4a");
+    }
+    {
+        HybridOwner o;
+        Frame f = air(-1.f);
+        f.jumpHandoffNs = 300 * ms;
+        f.kickFinish = true;
+        f.kickBusy = true;
+        o.update(f, 0);
+        Frame c = f;
+        c.cancelGrip = true;
+        o.update(c, 100 * ms);
+        check(o.domain == Domain::vr && o.lastEnterVr == EnterVr::cancel,
+              "a grip cancel still takes the body at once");
+    }
+}
+
 } // namespace
 
 int main() {
     takeovers();
     animRows();
+    kickFinishRows();
     std::printf("hybrid owner table: %d checks passed\n", passed);
     return 0;
 }

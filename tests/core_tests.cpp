@@ -25535,7 +25535,7 @@ int main() {
                   "the movement defaults overrode a choice made after them");
             check(withMovementDefaults(withTabOnly({}, ""), "").runCurve,
                   "no file: not the movement defaults");
-            check(tabOnlyText(migrated).find("movement_defaults=31\n") != std::string::npos,
+            check(tabOnlyText(migrated).find("movement_defaults=32\n") != std::string::npos,
                   "the migration is not remembered");
         }
         {
@@ -26211,7 +26211,7 @@ int main() {
                   "swing_rope_drag_pct=100\n"
                   "kick_lunge=1\n"
                   "kick_lunge_reach_cm=250\n"
-                  "kick_feel=1\n"
+                  "kick_feel=1\nkick_finish=1\n"
                   "swing_rope_stable=1\n"
                   "swing_rope_load_taut=1\n"
                   "web_wrap_keep=1\n"
@@ -26242,7 +26242,7 @@ int main() {
                   "crime_best=0\n"
                   "crime_best_stops=0\n"
                   "log_level=1\n"
-                  "movement_defaults=31\n",
+                  "movement_defaults=32\n",
               "the defaults' text");
         Values changed = defaults;
         changed.recordingFov = 140;

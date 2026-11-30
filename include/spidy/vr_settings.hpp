@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 31; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 32; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -1035,6 +1035,11 @@ struct Values {
     // gesture taken is felt at once; a kick that lunges adds the strike rush's thump and sound (BLOW SOUNDS
     // OFF silences it). A landed kick's blow feels and sounds as before (the strikes'). Off: as beta3e.
     bool kickFeel = true;
+    // KICKS PLAY OUT (0.8.8-na-beta4b, settings revision 32; the owner, Nov 29, cards
+    // t77s540 / t77s544): a mid-kick animation (an air or swing kick, or a dive) is not
+    // handed to SpidyVR until the kick ends, with a 1.2 s cap so it cannot stick. Off:
+    // as beta4a (the jump timer and a kick gesture's intent break still cut in at once).
+    bool kickFinish = true;
     // ROPE STABILITY (0.8.7-na-beta3g; the owner, Nov 22 t97u: "they seem to build up kinetic energy and become
     // volatile, never settling ... the rope seems jittery and jumpy ... it feels like a step issue"; swing_line::
     // Input::stable): the swing line's sim steps at a fixed 1/600 s out of the frames' time (beta3f: 8 steps a
@@ -1732,7 +1737,7 @@ int presetOf(const Values&);
 // keys do): what tests check the table against.
 bool presetKnows(std::string_view key);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 31;
+inline constexpr int movementDefaultsRevision = 32;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a
