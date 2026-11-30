@@ -1,6 +1,6 @@
 # SpidyVR Native Animation handoff (as of 2026-11-29, Pacific time)
 
-Updated the evening of Sunday, November 29, 2026 (America/Los_Angeles), after the Beta 4 polish test zip (0.8.8-na-beta4a) was built, so a fresh assistant — a copy of the
+Updated early Monday, November 30, 2026 (America/Los_Angeles), after the beta4b kicks and handstands test zip (0.8.8-na-beta4b) was built, so a fresh assistant — a copy of the
 previous one, with no chat memory — can resume this work cold (the owner, t164u). Section 0 is the whole current
 state. Sections 1-10 are the detailed reference and earlier history (some of it, like the beta3l crash plan, is
 resolved and kept for history). Also read [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
@@ -19,10 +19,12 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 **Where things stand.** Work branch **`feat/088-na-polish`** on the fork `tyronmiller55-spec/SpidyVR`, created
 from **`feat/088-na-beta4`** (`ce83bb1` / pack tip `4155d10`). Do not rewrite `feat/088-na-beta4` or
 `feat/087-next` (`f1e7d54`). **CURRENT** is still **0.8.8-na-beta4**. The newest test zip is
-**0.8.8-na-beta4a** (`e2b695b`, local, no Actions): Unified handoff polish for the point-jump teleport,
-late and heavy landings, and beam telemetry named after the t76u Beta 4 sign-off. Settings revision stays 29.
-Off of UNIFIED HANDOFF is unchanged (beta3r, except a web already out no longer predicts a landing mid-swing).
-Off of ROPE PHYSICS ON THE SWING still applies no pull.
+**0.8.8-na-beta4b** (`d80639f`, local, no Actions): the approved kicks and handstands polish (options 1, 2
+and 4; cards t77s540 / t77s544) on top of beta4a, still on `feat/088-na-polish`. Settings revisions 30–32
+(`handstand_land_touch`, `handstand_catch_loose`, `kick_finish`), each on by default; off of each plays as
+beta4a. Off of UNIFIED HANDOFF is unchanged (beta3r, except a web already out no longer predicts a landing
+mid-swing). Off of ROPE PHYSICS ON THE SWING still applies no pull. Option 3 (kick playtest near thugs) is
+a play session, not new feel code.
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -87,6 +89,7 @@ or our logs.
 | beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs `2389c77` | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-2389c77.zip` | 19,441,056 | `a0508f9d55a427fcfb09e616ffef412fbd6b91d7a545c49939e231b743016112` |
 | beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, Showtime/comfort vignette split `012cd83`, adopt-after-cut `2d8623e`, pack tip `4155d10` | [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113) (`publish=false`, success) plus NativeAnimation [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9) | `Spidy-0.8.8-na-beta4-win64-4155d10.zip` | 19,168,019 | `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6` |
 | beta4a (test, not CURRENT) | Unified polish `e2b695b` on `feat/088-na-polish` (point-jump teleport, landing hold, stuck point-jump wait, `beam:` telemetry) | local `/workspace/spidy-local-build.sh beta4a` (no Actions) | `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip` | 19,496,683 | `6858611ac99a7c13c612b63d3a76353e76070e51e344723d2b2d68298e4329a3` |
+| beta4b (test, not CURRENT) | Kicks/handstands `2d408b0` land touch, `26cf6aa` looser catch, `d80639f` kicks play out, on `feat/088-na-polish` | local `/workspace/spidy-local-build.sh beta4b` (no Actions) | `Spidy-0.8.8-na-beta4b-win64-d80639f.zip` | 19,499,368 | `116b5ba2b9474dc12cf48b3d73b9f830d2513c376652223350ffec35d19ba8e8` |
 
 ### 0.3 CURRENT release state
 
@@ -563,7 +566,7 @@ Debug Tool, Service → **(PC) Asynchronous Spacewarp** = `Disabled` (Meta's PC 
 
 ## 9. Ranked next steps
 
-**Status, Nov 29 (evening):** **0.8.8-na-beta4a** is the t77u polish pass on `feat/088-na-polish` (local zip, no Actions). CURRENT is still 0.8.8-na-beta4. Details and the zip hash are in [NA_BETA4.md](NA_BETA4.md#beta4a-test-zip-not-current). Next: the owner tests point jumps (especially after a drifted landing), a heavy landing, a landing that was charging a point jump, and beam or ledge walking (the new `beam:` lines). Kicks and handstands are a written proposal only; do not implement them until he picks an option.
+**Status, Nov 30 (early morning):** **0.8.8-na-beta4b** is the approved kicks and handstands polish (options 1, 2 and 4) on `feat/088-na-polish` (local zip, no Actions). CURRENT is still 0.8.8-na-beta4. Details and the zip hash are in [NA_BETA4.md](NA_BETA4.md#beta4b-test-zip-not-current). Next: the owner tests inverted landings (and a grip catch), a kick or dive that starts in Native Animation, and a kick playtest near thugs (option 3; look for `kick: … hit` / `miss` / `no enemy in reach`). Do not publish CURRENT unless he asks.
 
 **Status, Nov 28 (later evening):** **beta3s** is the t67u Unified handoff rework (revision 29, on; off equals
 beta3r) plus the approved ASW advice line (launcher, start log, start console, NA HELP; advice only). CURRENT is
@@ -620,8 +623,9 @@ sessions in section 8.5).
 - **Launcher ASW advice** (shipped in beta3s, the owner approved in t67u): when the OpenXR runtime is Oculus, print one start-log / console
   line telling Link players to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at
   start or the picture warps. No auto-disable, no new setting, no play-feel change.
-- **beta4a test:** waiting on a playtest of `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip`. Do not publish CURRENT
-  unless he asks. Kicks and handstands: proposal only, in the t77u report; no code until he picks an option.
+- **beta4b test:** waiting on a playtest of `Spidy-0.8.8-na-beta4b-win64-d80639f.zip`. Do not publish CURRENT
+  unless he asks. Option 3 (kick playtest near thugs) is for that session; no further kick feel code until
+  he reports hits and misses.
 
 ### Feel proposals (ask first; several were held for kick-on-thug logs)
 
