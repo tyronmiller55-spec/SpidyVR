@@ -954,6 +954,7 @@ int main() {
         vr_settings::Values d;
         d.realisticFlips = true;
         d.handstandSticky = false; // the grace and tip-in's own numbers (STICKY HANDSTANDS: core_tests)
+        d.handstandCatchLoose = false; // the sliders, as beta4a (EASIER HANDSTAND CATCH has its own test)
         const Params P = paramsOf(d);
         check(d.handstandReachCm == 160 && std::abs(P.touchdownReach - 1.6f) < 1e-6f &&
                   std::abs(P.armsGraceBefore - .3f) < 1e-6f && std::abs(P.touchdownGrace - .4f) < 1e-6f && P.tipIn &&
@@ -1292,6 +1293,7 @@ int main() {
         // (STICKY HANDSTANDS, on by default since beta2, takes 5 cm off it: core_tests' sticky test.)
         vr_settings::Values plain;
         plain.handstandSticky = false;
+        plain.handstandCatchLoose = false;
         check(handstand::paramsOf(plain).armsOverHead == .10f, "the setting's default reaches the params");
     }
     // GRIP HOLDS THE HANDSTAND (beta3n, the owner Nov 26 t146u): a grip is the catch's intent and holds the stance;
@@ -1419,6 +1421,60 @@ int main() {
         const auto b = h.update(land, fresh());
         check(b.touchdownNow, "same-frame land: the touchdown is judged");
         check(b.touchdownSeen && !b.vrAirSeen && !b.aloftSeen, "the re-feed is a judged land, not VR air");
+    }
+    // EASIER HANDSTAND CATCH (beta4b): looser gates from the settings, and a grip
+    // is a primary catch near the floor without a judged touchdown edge.
+    {
+        check(vr_settings::Values{}.handstandCatchLoose, "EASIER HANDSTAND CATCH defaults on");
+        vr_settings::Values v;
+        v.handstandSticky = false;
+        const auto loose = handstand::paramsOf(v);
+        check(loose.catchLoose && loose.catchDegrees == 45.f && loose.tipInDegrees == 50.f &&
+                  std::abs(loose.armsOverHead - .05f) < 1e-6f && std::abs(loose.touchdownGrace - .5f) < 1e-6f,
+              "on: 45 deg, 5 cm, 500 ms");
+        v.handstandCatchLoose = false;
+        const auto tight = handstand::paramsOf(v);
+        check(!tight.catchLoose && tight.catchDegrees == 60.f && tight.tipInDegrees == 60.f &&
+                  std::abs(tight.armsOverHead - .10f) < 1e-6f && std::abs(tight.touchdownGrace - .4f) < 1e-6f,
+              "off: the sliders, as beta4a");
+        Params p = fresh();
+        p.gripHold = true;
+        p.catchLoose = true;
+        p.catchDegrees = 45.f;
+        auto near = inverted();
+        near.vrAir = false;
+        near.touchdown = false;
+        near.floorPalms = 0;
+        near.floorKnown = true;
+        near.floorY = 0;
+        near.headKnown = true;
+        near.head = {0, .3f, 0};
+        near.grip = true;
+        for (int k = 0; k < 2; ++k) {
+            near.palms[k] = {k ? .2f : -.2f, .5f, 0};
+            near.palmRel[k] = {0, -.3f, -.25f};
+            near.palmRelKnown[k] = true;
+        }
+        Handstand offLoose;
+        Params old = p;
+        old.catchLoose = false;
+        auto armOff = inverted();
+        armOff.floorPalms = 0;
+        offLoose.update(armOff, old);
+        auto miss = near;
+        check(!offLoose.update(miss, old).caughtNow, "off: no judged touchdown, no catch");
+        Handstand onLoose;
+        auto arm = inverted();
+        arm.floorPalms = 0;
+        onLoose.update(arm, p);
+        const auto c = onLoose.update(near, p);
+        check(c.caughtNow && c.gripCatch, "on: a grip near the floor catches without a judged touchdown");
+        // Ordinary upright: still no catch at 0 deg.
+        auto up = near;
+        up.bodyUp = {0, 1, 0};
+        Handstand upright;
+        upright.update(arm, p);
+        check(!upright.update(up, p).caughtNow, "on: an ordinary upright landing does not catch");
     }
     std::printf("handstand: %d checks passed\n", passed);
     return 0;

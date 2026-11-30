@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 30; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 31; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -846,6 +846,15 @@ struct Values {
     // without a touchdown judged" / touchdown input 0. Off: as beta4a (the first handstand
     // step keeps the earlier swing sample).
     bool handstandLandTouch = true;
+    // EASIER HANDSTAND CATCH (0.8.8-na-beta4b, settings revision 31; the owner, Nov 29,
+    // cards t77s540 / t77s544): a modest looser catch, from the beta3x session (0 catches
+    // in ~60 tries; inverted landings failed "hands not over the head", ordinary 0 deg
+    // landings failed "not inverted enough", and 55 windows closed at 250 ms). On: the
+    // catch angle is 45 deg (was 60), the arms-over-head gate is 5 cm (was 10), the
+    // touchdown window is 500 ms (was 250-400), and a grip squeeze is a primary catch
+    // when inverted enough near the floor, even without a judged touchdown edge or both
+    // palms counted. Off: as beta4a (the sliders and the existing grip-hold path).
+    bool handstandCatchLoose = true;
     // FULL-LENGTH SWING LINES (beta2, swing_line.hpp; the owner, Nov 20 t81u: "Yes, reel should shorten one-for-one,
     // the line should stay full. Let's add this as a toggle option."): a swing web is drawn as long as it was when it
     // caught, its slack hanging (the combat webs' rope), shortened only by the reel. Visual only: the swing is as
@@ -1723,7 +1732,7 @@ int presetOf(const Values&);
 // keys do): what tests check the table against.
 bool presetKnows(std::string_view key);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 30;
+inline constexpr int movementDefaultsRevision = 31;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a

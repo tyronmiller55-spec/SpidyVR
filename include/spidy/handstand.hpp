@@ -167,6 +167,9 @@ struct Params {
     //    stick held through the release goes at once: letting go is the launch, as the grip fling's.
     // Tracking lost and the switch turned off still end it.
     bool gripHold = false;
+    // EASIER HANDSTAND CATCH (handstand_catch_loose): looser gates, and a grip
+    // squeeze is a primary catch when inverted enough near the floor.
+    bool catchLoose = false;
 };
 
 template <class V> Params paramsOf(const V& v) {
@@ -199,6 +202,7 @@ template <class V> Params paramsOf(const V& v) {
     // STICKY HANDSTANDS (above): the wider entry and the longer holds, from the settings.
     p.sticky = v.handstandSticky;
     p.gripHold = v.handstandGripHold;
+    p.catchLoose = v.handstandCatchLoose;
     if (p.sticky) {
         p.stickyGrace = std::clamp(v.handstandStickyGraceMs, 250, 1000) / 1000.f;
         p.trackingGrace = std::max(p.trackingGrace, p.stickyGrace);
@@ -208,6 +212,15 @@ template <class V> Params paramsOf(const V& v) {
         else
             p.armsBelowHead = std::max(.05f, p.armsBelowHead - p.entrySlack);
         p.armsHoldSeconds = std::min(p.armsHoldSeconds, p.stickyHold);
+    }
+    if (p.catchLoose) {
+        // Conservative values from the beta3x session (see the setting's comment).
+        p.catchDegrees = 45.f;
+        if (p.tipInDegrees > 50.f)
+            p.tipInDegrees = 50.f;
+        if (p.armsOverHead > 0.f)
+            p.armsOverHead = .05f;
+        p.touchdownGrace = .5f;
     }
     return p;
 }
@@ -658,6 +671,15 @@ class Handstand {
         // Only at a touchdown, or in a touchdown's catch: in the air the actor's
         // feet are no floor.
         const bool nearFloor = state_ == State::off ? touchdown : touchdownCaught_;
+        bool looseFloor = false;
+        if (p.catchLoose && in.floorKnown && std::isfinite(in.floorY)) {
+            looseFloor = true;
+            for (unsigned i = 0; i < 2; ++i) {
+                const float gap = finite(in.palms[i]) ? in.palms[i].y - in.floorY : 1e9f;
+                if (gap > p.tipInReach)
+                    looseFloor = false;
+            }
+        }
         // HANDS OVER THE HEAD as the player holds them (Input::palmRel), in the air or not: when both were last,
         // and for how long (the grace before the touchdown counts them, and their hold).
         const bool overBoth = p.armsOverHead > 0.f && in.palmRelKnown[0] && in.palmRelKnown[1] && finite(in.palmRel[0]) &&
@@ -681,7 +703,8 @@ class Handstand {
                                spinNow <= p.catchSpin && (overBoth || armsRecent);
         out.tipIn = tipIntent;
         // GRIP HOLDS THE HANDSTAND: a grip squeezed is the intent too, at the catch's own angle.
-        const bool gripIntent = p.gripHold && in.grip && state_ == State::off && nearFloor &&
+        const bool gripIntent = p.gripHold && in.grip && state_ == State::off &&
+                                (p.catchLoose ? (nearFloor || looseFloor) : nearFloor) &&
                                 invertedNow >= p.catchDegrees && spinNow <= p.catchSpin;
         bool armsOk = true, reachOk = true;
         if (in.floorKnown && std::isfinite(in.floorY)) {
@@ -786,7 +809,9 @@ class Handstand {
         }
         switch (state_) {
         case State::off: {
-            if (!p.enabled || !(in.vrAir || touchdown) || !in.tracked || !both || !armed_)
+            const bool gripPrimary = p.catchLoose && gripIntent;
+            if (!p.enabled || !(in.vrAir || touchdown || gripPrimary) || !in.tracked ||
+                !(both || gripPrimary) || !armed_)
                 break;
             const float spin = spinNow;
             if (invertedDegrees(in.bodyUp) < p.catchDegrees || spin > p.catchSpin)

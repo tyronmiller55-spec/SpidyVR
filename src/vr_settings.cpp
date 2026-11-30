@@ -3376,6 +3376,7 @@ constexpr TabOnly tabOnly[] = {
     {"handstand_sticky_grace_ms", nullptr, &Values::handstandStickyGraceMs},
     {"handstand_grip_hold", &Values::handstandGripHold, nullptr},
     {"handstand_land_touch", &Values::handstandLandTouch, nullptr},
+    {"handstand_catch_loose", &Values::handstandCatchLoose, nullptr},
     {"swing_line_full_length", &Values::swingLineFullLength, nullptr},
     {"handoff_head_first", &Values::handoffHeadFirst, nullptr},
     {"landing_view_snap", &Values::landingViewSnap, nullptr},
@@ -3861,6 +3862,12 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // TOUCHDOWN comes on once (a new key); a 0 chosen after this revision stays. Off equals
         // beta4a (the catch machine is not re-fed on the owner swap).
         v.handstandLandTouch = true;
+    }
+    if (seen < 31) {
+        // Revision 31 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): EASIER
+        // HANDSTAND CATCH comes on once (a new key); a 0 chosen after this revision stays.
+        // Off equals beta4a (60 deg, 10 cm, the slider's window, grip-hold as it was).
+        v.handstandCatchLoose = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

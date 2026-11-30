@@ -25535,7 +25535,7 @@ int main() {
                   "the movement defaults overrode a choice made after them");
             check(withMovementDefaults(withTabOnly({}, ""), "").runCurve,
                   "no file: not the movement defaults");
-            check(tabOnlyText(migrated).find("movement_defaults=30\n") != std::string::npos,
+            check(tabOnlyText(migrated).find("movement_defaults=31\n") != std::string::npos,
                   "the migration is not remembered");
         }
         {
@@ -26149,7 +26149,7 @@ int main() {
                   "marker_switch_hold_ms=150\n"
                   "air_dodge=1\nair_dodge_speed=9\nair_dodge_chord_ms=50\nair_dodge_cooldown_ms=500\n"
                   "showtime_ray_fan=1\nshowtime_speed_lead_pct=60\n"
-                  "handstand_sticky=1\nhandstand_sticky_grace_ms=400\nhandstand_grip_hold=1\nhandstand_land_touch=1\n"
+                  "handstand_sticky=1\nhandstand_sticky_grace_ms=400\nhandstand_grip_hold=1\nhandstand_land_touch=1\nhandstand_catch_loose=1\n"
                   "swing_line_full_length=1\n"
                   "handoff_head_first=1\n"
                   "landing_view_snap=1\n"
@@ -26242,7 +26242,7 @@ int main() {
                   "crime_best=0\n"
                   "crime_best_stops=0\n"
                   "log_level=1\n"
-                  "movement_defaults=30\n",
+                  "movement_defaults=31\n",
               "the defaults' text");
         Values changed = defaults;
         changed.recordingFov = 140;
@@ -34407,6 +34407,7 @@ int main() {
         check(offExit(true, 20) == Exit::stepDown, "sticky: 0.2 s off the floor steps down");
         // The entry from the settings: 5 cm easier, held 0.08 s, the grace 0.4 s; off, as before. Arms up stays.
         vr_settings::Values v;
+        v.handstandCatchLoose = false;
         const auto on = paramsOf(v);
         check(on.sticky && std::abs(on.armsOverHead - .05f) < 1e-6f && std::abs(on.armsHoldSeconds - .08f) < 1e-6f &&
                   std::abs(on.trackingGrace - .4f) < 1e-6f && std::abs(on.armsBelowHead - .2f) < 1e-6f,

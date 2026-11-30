@@ -3025,6 +3025,18 @@ void App::options(ImVec2 origin, ImVec2 size) {
                         tabChanged = true;
                     }
                 });
+            settingOption(Item::none, "Easier handstand catch",
+                "A modest looser catch: 45 degrees inverted (was 60), hands 5 cm over the head (was 10), "
+                "a 500 ms window after touchdown (was 250-400), and a grip squeeze is enough when you are "
+                "inverted near the floor. Ordinary upright landings still do not catch. Off: as beta4a. "
+                "Default: on.",
+                S(42), [&] {
+                    bool on = tabOnly_.handstandCatchLoose;
+                    if (toggle("##handstandcatchloose", &on)) {
+                        tabOnly_.handstandCatchLoose = on;
+                        tabChanged = true;
+                    }
+                });
         });
         // BODY & LEGS / KICKS & COMBAT (beta polish M4): the NA rows that lived on MOVEMENT and FLIPS.
         group(legsPage, 0, "Flips (Native Animation)", [&] {
