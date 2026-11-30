@@ -3375,6 +3375,7 @@ constexpr TabOnly tabOnly[] = {
     {"handstand_sticky", &Values::handstandSticky, nullptr},
     {"handstand_sticky_grace_ms", nullptr, &Values::handstandStickyGraceMs},
     {"handstand_grip_hold", &Values::handstandGripHold, nullptr},
+    {"handstand_land_touch", &Values::handstandLandTouch, nullptr},
     {"swing_line_full_length", &Values::swingLineFullLength, nullptr},
     {"handoff_head_first", &Values::handoffHeadFirst, nullptr},
     {"landing_view_snap", &Values::landingViewSnap, nullptr},
@@ -3854,6 +3855,12 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // glide / comfort-cap stack).
         v.unifiedHandoff = true;
         // BETA3S MIGRATION END
+    }
+    if (seen < 30) {
+        // Revision 30 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): HANDSTAND LANDING
+        // TOUCHDOWN comes on once (a new key); a 0 chosen after this revision stays. Off equals
+        // beta4a (the catch machine is not re-fed on the owner swap).
+        v.handstandLandTouch = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

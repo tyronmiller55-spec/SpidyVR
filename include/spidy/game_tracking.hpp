@@ -557,6 +557,10 @@ class GameTrackingRig {
     void handstandVrAir(bool vrAir) {
         handstandVrAir_ = vrAir;
     }
+    // HANDSTAND LANDING TOUCHDOWN: re-step the catch machine on this same frame
+    // with a judged land (no second tick of its clock). Writes the new output
+    // onto `out` (leap / grip locks included).
+    void handstandJudgeLand(GameMotionFrame& out);
     void momentumWallRun(float distance, float tilt, float bank, float lean) {
         momentumView_.distance = std::isfinite(distance) ? std::clamp(distance, .4f, 1.6f) : .95f;
         momentumView_.tilt = std::isfinite(tilt) ? std::clamp(tilt, -.523599f, .523599f) : .17453293f;
@@ -698,6 +702,7 @@ class GameTrackingRig {
     vr_stabilize::Settings vrStab_{};
     vr_stabilize::TiltFilter vrTilt_{};
     bool handstandVrAir_{}, handstandSampled_{}, handstandGround_{}, handstandAloft_{};
+    handstand::Handstand::Input handstandIn_{};
     float handstandFloorY_ = NAN;
     std::array<Vec3, 2> handstandRel_{};
     Vec3 bodyCentre_{std::numeric_limits<float>::quiet_NaN(), 0, 0};

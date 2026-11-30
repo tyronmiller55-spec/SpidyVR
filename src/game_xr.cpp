@@ -11587,6 +11587,39 @@ DWORD WINAPI run(void*) {
                                 }
                             }
                             if (hybridOwner.enterAnim) {
+                                // HANDSTAND LANDING TOUCHDOWN (beta4b): the catch machine ran before
+                                // sampleSwing, so a land often arrived with touchdown input 0. Re-feed
+                                // the real touchdown on this same frame when the owner swaps T→G.
+                                if (hybridOwner.lastEnterAnim == hybrid_owner::EnterAnim::land &&
+                                    values.handstand && values.realisticFlips && values.handstandLandTouch &&
+                                    !motion.handstand.touchdownNow && !motion.handstand.caughtNow &&
+                                    motion.handstand.state == handstand::State::off) {
+                                    rig.handstandJudgeLand(motion);
+                                    const auto& hs = motion.handstand;
+                                    diag_log::writef(
+                                        "handstand: landing touchdown judged on the owner swap (inverted "
+                                        "%.0f deg, window %.0f ms, grip %s, arms %s, palms %.2f m)",
+                                        hs.inverted, hs.windowAge >= 0.f ? hs.windowAge * 1000.f : 0.f,
+                                        hs.gripHeld ? "held" : "free", hs.armsUp ? "up" : "not up",
+                                        hs.palmGap);
+                                    if (hs.caughtNow)
+                                        diag_log::writef(
+                                            "handstand: catch at the touchdown (inverted %.0f deg, on the "
+                                            "owner swap%s%s)",
+                                            hs.inverted, hs.gripCarried ? ", grip carried" : "",
+                                            hs.gripCatch ? ", grip catch" : "");
+                                    else if (hs.touchdownNow && hs.refused != handstand::Refusal::none) {
+                                        char failed[200];
+                                        handstand::refusalList(hs.failed, failed, sizeof failed);
+                                        diag_log::writef(
+                                            "handstand: no catch at the touchdown: %s (inverted %.0f deg, "
+                                            "window %.0f ms, grip %s; every failing gate: %s; on the owner "
+                                            "swap)",
+                                            handstand::refusalName(hs.refused), hs.inverted,
+                                            values.handstandGraceAfterMs, hs.gripHeld ? "held" : "free",
+                                            failed);
+                                    }
+                                }
                                 // HANDSTAND: a landing handed to the animation with no touchdown judged
                                 // (22:24 playtest: 28 judged of 63) says which input kept it out.
                                 if (hybridOwner.lastEnterAnim == hybrid_owner::EnterAnim::land &&

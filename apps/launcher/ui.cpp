@@ -3014,6 +3014,17 @@ void App::options(ImVec2 origin, ImVec2 size) {
                         tabChanged = true;
                     }
                 });
+            settingOption(Item::none, "Handstand landing touchdown",
+                "On a Native Animation landing, the handstand catch is told you touched down on that same frame. "
+                "Fixes a late swing sample that left the catch with no touchdown (touchdown input 0). Off: as "
+                "beta4a. Default: on.",
+                S(42), [&] {
+                    bool on = tabOnly_.handstandLandTouch;
+                    if (toggle("##handstandlandtouch", &on)) {
+                        tabOnly_.handstandLandTouch = on;
+                        tabChanged = true;
+                    }
+                });
         });
         // BODY & LEGS / KICKS & COMBAT (beta polish M4): the NA rows that lived on MOVEMENT and FLIPS.
         group(legsPage, 0, "Flips (Native Animation)", [&] {

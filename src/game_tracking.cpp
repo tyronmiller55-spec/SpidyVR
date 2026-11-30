@@ -303,6 +303,42 @@ Input trackedSwingInput(const XrFrame& f, const Rig& rig, bool triggerWebs) {
     }
     return input;
 }
+void GameTrackingRig::handstandJudgeLand(GameMotionFrame& out) {
+    // Same-frame re-step: the hybrid landing used a later swing sample than
+    // the first handstand update. The clock does not tick again.
+    handstandGround_ = true;
+    handstandAloft_ = false;
+    handstandVrAir_ = false;
+    handstand::Handstand::Input in = handstandIn_;
+    in.seconds = 0.f;
+    in.touchdown = true;
+    in.vrAir = false;
+    in.aloft = false;
+    // Fighting still suppresses a catch, as the first step does.
+    if (autoSettings_.enabled && !(flight_.fighting && !autoSettings_.inCombat)) {
+        in.touchdown = true;
+    } else {
+        in.touchdown = false;
+    }
+    const bool wasSupporting = handstandOut_.supporting;
+    handstandIn_ = in;
+    handstandOut_ = handstand_.update(in, handstandParams_);
+    if (handstandOut_.exitNow == handstand::Exit::leap)
+        out.swing.jump = false;
+    if (handstandOut_.gripLocked) {
+        out.swing.jump = false;
+        for (auto& hand : out.swing.hands)
+            hand.grip = 0;
+    }
+    if (handstandOut_.caughtNow)
+        handstandCatchTilt_ = automatic_.orientation();
+    if (wasSupporting && !handstandOut_.supporting) {
+        automatic_.release(Quat::yaw(-rig_.yaw).rotate(handstandOut_.releaseSpin));
+        automaticHands_.reset();
+    }
+    out.handstand = handstandOut_;
+}
+
 void GameTrackingRig::adoptFeet(Vec3 feet, const Pose& head) {
     if (!finite(feet))
         return;
@@ -1240,6 +1276,7 @@ GameMotionFrame GameTrackingRig::update(const XrFrame& f, Vec3 feet, Vec3 gameFo
                                                                   : Quat::yaw(rig_.yaw).rotate({0, 0, -1});
         }
         const bool wasSupporting = handstandOut_.supporting;
+        handstandIn_ = in;
         handstandOut_ = handstand_.update(in, handstandParams_);
         // The leap's A is the leap: the game and the swing do not also jump (a second, straight-up jump).
         if (handstandOut_.exitNow == handstand::Exit::leap)

@@ -1392,6 +1392,34 @@ int main() {
         v.handstandGripHold = false;
         check(!handstand::paramsOf(v).gripHold, "off reaches the params");
     }
+    // HANDSTAND LANDING TOUCHDOWN (beta4b): a stale air step, then a same-frame
+    // land (dt 0) judges the touchdown, as the owner swap re-feed does.
+    {
+        check(vr_settings::Values{}.handstandLandTouch, "HANDSTAND LANDING TOUCHDOWN defaults on");
+        Handstand h;
+        auto air = inverted();
+        air.floorPalms = 0;
+        air.floorKnown = true;
+        air.floorY = 0;
+        air.headKnown = true;
+        air.head = {0, 1.8f, 0};
+        air.palms[0] = {-.2f, 1.5f, 0};
+        air.palms[1] = {.2f, 1.5f, 0};
+        air.palmRel[0] = air.palmRel[1] = {0, .2f, 0};
+        air.palmRelKnown[0] = air.palmRelKnown[1] = true;
+        const auto a = h.update(air, fresh());
+        check(!a.touchdownNow && !a.caughtNow, "stale air: no touchdown judged");
+        auto land = air;
+        land.seconds = 0;
+        land.vrAir = false;
+        land.aloft = false;
+        land.touchdown = true;
+        land.floorPalms = 3;
+        land.palms[0].y = land.palms[1].y = 0;
+        const auto b = h.update(land, fresh());
+        check(b.touchdownNow, "same-frame land: the touchdown is judged");
+        check(b.touchdownSeen && !b.vrAirSeen && !b.aloftSeen, "the re-feed is a judged land, not VR air");
+    }
     std::printf("handstand: %d checks passed\n", passed);
     return 0;
 }

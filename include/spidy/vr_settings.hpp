@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 29; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 30; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -840,6 +840,12 @@ struct Values {
     // push or leap, and the grip shoots no web. Let go of the grip to push, leap or step out, as before. Off: as
     // beta3m (a squeeze after the catch ends the handstand).
     bool handstandGripHold = true;
+    // HANDSTAND LANDING TOUCHDOWN (0.8.8-na-beta4b, settings revision 30; the owner, Nov 29,
+    // cards t77s540 / t77s544): on a hybrid landing (T→G) the catch machine is fed the real
+    // touchdown on that same frame, so a late swing sample no longer leaves "landing handoff
+    // without a touchdown judged" / touchdown input 0. Off: as beta4a (the first handstand
+    // step keeps the earlier swing sample).
+    bool handstandLandTouch = true;
     // FULL-LENGTH SWING LINES (beta2, swing_line.hpp; the owner, Nov 20 t81u: "Yes, reel should shorten one-for-one,
     // the line should stay full. Let's add this as a toggle option."): a swing web is drawn as long as it was when it
     // caught, its slack hanging (the combat webs' rope), shortened only by the reel. Visual only: the swing is as
@@ -1717,7 +1723,7 @@ int presetOf(const Values&);
 // keys do): what tests check the table against.
 bool presetKnows(std::string_view key);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 29;
+inline constexpr int movementDefaultsRevision = 30;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a
