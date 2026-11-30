@@ -1,6 +1,6 @@
-# SpidyVR Native Animation handoff (as of 2026-11-28, Pacific time)
+# SpidyVR Native Animation handoff (as of 2026-11-29, Pacific time)
 
-Updated the afternoon of Sunday, November 29, 2026 (America/Los_Angeles), after Beta 4 was made CURRENT on official 0.8.8, so a fresh assistant — a copy of the
+Updated the evening of Sunday, November 29, 2026 (America/Los_Angeles), after the Beta 4 polish test zip (0.8.8-na-beta4a) was built, so a fresh assistant — a copy of the
 previous one, with no chat memory — can resume this work cold (the owner, t164u). Section 0 is the whole current
 state. Sections 1-10 are the detailed reference and earlier history (some of it, like the beta3l crash plan, is
 resolved and kept for history). Also read [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
@@ -16,12 +16,13 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 ## 0. Start here (Nov 28)
 
-**Where things stand.** Work branch **`feat/088-na-beta4`** on the fork `tyronmiller55-spec/SpidyVR`, from official
-0.8.8 (`cf0b279`) plus the NA line through beta3x (`f1e7d54` on `feat/087-next`, left as it is). The newest
-build, and **CURRENT**, is **0.8.8-na-beta4**. The owner (t76u, November 29) signed off on the beta3x session
-and asked to rebase onto 0.8.8 and publish it as Native Animation Beta 4 CURRENT. `feat/087-next` is not
-rewritten. Settings revision stays 29. Off of UNIFIED HANDOFF still equals beta3r (except a web already out
-no longer predicts a landing mid-swing). Off of ROPE PHYSICS ON THE SWING still applies no pull.
+**Where things stand.** Work branch **`feat/088-na-polish`** on the fork `tyronmiller55-spec/SpidyVR`, created
+from **`feat/088-na-beta4`** (`ce83bb1` / pack tip `4155d10`). Do not rewrite `feat/088-na-beta4` or
+`feat/087-next` (`f1e7d54`). **CURRENT** is still **0.8.8-na-beta4**. The newest test zip is
+**0.8.8-na-beta4a** (`e2b695b`, local, no Actions): Unified handoff polish for the point-jump teleport,
+late and heavy landings, and beam telemetry named after the t76u Beta 4 sign-off. Settings revision stays 29.
+Off of UNIFIED HANDOFF is unchanged (beta3r, except a web already out no longer predicts a landing mid-swing).
+Off of ROPE PHYSICS ON THE SWING still applies no pull.
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -38,7 +39,7 @@ or our logs.
 ### 0.1 Repo, branch, how to build, CI, and zips
 
 - **Work repo / fork (push here only):** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR).
-  Branch **`feat/087-next`**. On the box the checkout is `/workspace/SpidyVR` and `origin` is this fork.
+  Current work branch **`feat/088-na-polish`** (from `feat/088-na-beta4`). `feat/087-next` is historical and must not be rewritten. On the box the checkout is `/workspace/SpidyVR` and `origin` is this fork.
 - **Release repo (CURRENT only, and only when the owner asks):**
   [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation).
 - **Do not push** to `IlyaMez/SpidyVR` or add/push `tyronmiller55-spec/SpidyVR-builds`. Leave fork PRs **#1** and
@@ -85,6 +86,7 @@ or our logs.
 | beta3w | hanging-line pull eases off `cdd42eb`, docs `901b039` | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-901b039.zip` | 19,440,972 | `2c894812e65fb261f04fb4510f99b717710b39ce3d1d3bd9a645fd042db81a4f` |
 | beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs `2389c77` | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-2389c77.zip` | 19,441,056 | `a0508f9d55a427fcfb09e616ffef412fbd6b91d7a545c49939e231b743016112` |
 | beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, Showtime/comfort vignette split `012cd83`, adopt-after-cut `2d8623e`, pack tip `4155d10` | [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113) (`publish=false`, success) plus NativeAnimation [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9) | `Spidy-0.8.8-na-beta4-win64-4155d10.zip` | 19,168,019 | `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6` |
+| beta4a (test, not CURRENT) | Unified polish `e2b695b` on `feat/088-na-polish` (point-jump teleport, landing hold, stuck point-jump wait, `beam:` telemetry) | local `/workspace/spidy-local-build.sh beta4a` (no Actions) | `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip` | 19,496,683 | `6858611ac99a7c13c612b63d3a76353e76070e51e344723d2b2d68298e4329a3` |
 
 ### 0.3 CURRENT release state
 
@@ -561,6 +563,8 @@ Debug Tool, Service → **(PC) Asynchronous Spacewarp** = `Disabled` (Meta's PC 
 
 ## 9. Ranked next steps
 
+**Status, Nov 29 (evening):** **0.8.8-na-beta4a** is the t77u polish pass on `feat/088-na-polish` (local zip, no Actions). CURRENT is still 0.8.8-na-beta4. Details and the zip hash are in [NA_BETA4.md](NA_BETA4.md#beta4a-test-zip-not-current). Next: the owner tests point jumps (especially after a drifted landing), a heavy landing, a landing that was charging a point jump, and beam or ledge walking (the new `beam:` lines). Kicks and handstands are a written proposal only; do not implement them until he picks an option.
+
 **Status, Nov 28 (later evening):** **beta3s** is the t67u Unified handoff rework (revision 29, on; off equals
 beta3r) plus the approved ASW advice line (launcher, start log, start console, NA HELP; advice only). CURRENT is
 unchanged. Next: the owner tests the zip (checklist in [NA_BETA3.md](NA_BETA3.md#beta3s-unified-handoff-and-asw-advice));
@@ -616,6 +620,8 @@ sessions in section 8.5).
 - **Launcher ASW advice** (shipped in beta3s, the owner approved in t67u): when the OpenXR runtime is Oculus, print one start-log / console
   line telling Link players to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at
   start or the picture warps. No auto-disable, no new setting, no play-feel change.
+- **beta4a test:** waiting on a playtest of `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip`. Do not publish CURRENT
+  unless he asks. Kicks and handstands: proposal only, in the t77u report; no code until he picks an option.
 
 ### Feel proposals (ask first; several were held for kick-on-thug logs)
 
