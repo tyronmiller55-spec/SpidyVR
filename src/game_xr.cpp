@@ -1796,6 +1796,7 @@ DWORD WINAPI run(void*) {
         unified_handoff::Machine unifiedHandoff{};
         bool unifiedHoldTracked = false;
         int64_t unifiedHoldStartNs = -1;
+        int64_t beamLogNs = -1; // BEAM / PERCH telemetry (throttled)
         // FACING CHECK (facing_check.hpp): armed on each ownership event, a forced
         // hero turn waiting for the next frame's walk stick.
         facing_check::Check facingCheck{};
@@ -3563,10 +3564,16 @@ DWORD WINAPI run(void*) {
                                 diag_log::writef("point jump: off the surface %d ms after the launch",
                                                  static_cast<int>(pointJumpHoldAge * 1000 + .5f));
                             }
-                            if (off || pointJumpHoldAge > .4f) {
+                            // UNIFIED HANDOFF: a charge that fires on the same frame as a
+                            // landing used to hold SpidyVR on the ground for 400 ms (the
+                            // landing then felt late, at 0 m/s). A few frames is enough to
+                            // see a real takeoff; off still waits the original 400 ms.
+                            const float surfaceWait = values.unifiedHandoff ? .08f : .4f;
+                            if (off || pointJumpHoldAge > surfaceWait) {
                                 if (!off)
-                                    diag_log::write("point jump: still on the surface 400 ms after the launch "
-                                                    "(the game kept him there)");
+                                    diag_log::writef("point jump: still on the surface %.0f ms after the launch "
+                                                     "(the game kept him there)",
+                                                     surfaceWait * 1000.f);
                                 pointJumpHold = false;
                             }
                         }
@@ -11480,6 +11487,38 @@ DWORD WINAPI run(void*) {
                             rideSpeed = hybridSpeedH;
                             rideFighting = animState.fighting || animState.dodging;
                             rideOnWall = animState.wall != 0;
+                            // BEAM / PERCH: there is no dedicated beam state. A perch (pole,
+                            // ledge, zip point), parkour, a game wall crawl, or being off the
+                            // ground without the swing owning the air is the path beam walking
+                            // takes. Throttle a line so a test can show owner, yield and motion.
+                            {
+                                const auto st = head_probe::classify(animState);
+                                const bool offGround = swingFresh && !swingState.grounded;
+                                const bool swingAir =
+                                    swingFresh && swingState.owned && !swingState.grounded && swingState.wall == 0;
+                                const bool unusual = perchWatch.perched || st == head_probe::State::parkour ||
+                                                     motion.ventCrawl || animState.wall != 0 ||
+                                                     (offGround && !swingAir && !animState.webbed && !animState.zipping);
+                                if (unusual &&
+                                    (beamLogNs < 0 || frame.predictedDisplayTime - beamLogNs >= 250'000'000)) {
+                                    beamLogNs = frame.predictedDisplayTime;
+                                    const char* path = perchWatch.perched                           ? "perch"
+                                                       : st == head_probe::State::parkour           ? "parkour"
+                                                       : motion.ventCrawl                           ? "vent-crawl"
+                                                       : animState.wall == hybrid_owner::surfaceWall ? "wall"
+                                                       : animState.wall != 0                        ? "wall-crawl"
+                                                       : offGround                                  ? "ledge"
+                                                                                                   : "ground";
+                                    diag_log::writef(
+                                        "beam: %s, owner %s, yield %s, grounded %d wall %d perched %d, "
+                                        "%.1f m/s across, %+.1f up",
+                                        path,
+                                        hybridOwner.domain == hybrid_owner::Domain::vr ? "vr" : "anim",
+                                        animated_moves::yieldName(animState), animState.grounded ? 1 : 0,
+                                        animState.wall, perchWatch.perched ? 1 : 0, hybridSpeedH,
+                                        std::isfinite(hybridFrame.velY) ? hybridFrame.velY : 0.f);
+                                }
+                            }
                         }
                         // WEB LINE CANCEL (the owner, Nov 18: "make all web lines cancel into SpidyVR"): a web fired while
                         // the animation has him on the ground or a perch hands to SpidyVR this frame, unless the state is
@@ -11668,6 +11707,20 @@ DWORD WINAPI run(void*) {
                                                          animGap);
                                     worldYaw = headsetLook;
                                 }
+                                // UNIFIED HANDOFF: never adopt the animation head when there is no
+                                // shown view. That head can already be metres off (beta3x point jump
+                                // at 534.453: 4.17 m head probe, then 4.24 m shown teleport).
+                                if (values.unifiedHandoff && !yawFromShown && motion.active) {
+                                    const Vec3 tracked{(motion.eyes[0][12] + motion.eyes[1][12]) * .5f,
+                                                       (motion.eyes[0][13] + motion.eyes[1][13]) * .5f,
+                                                       (motion.eyes[0][14] + motion.eyes[1][14]) * .5f};
+                                    if (finite(tracked)) {
+                                        worldEyes = tracked;
+                                        eyesOk = true;
+                                    }
+                                    if (std::isfinite(headsetLook))
+                                        worldYaw = headsetLook;
+                                }
                                 float dPos = 0.f, dYaw = 0.f;
                                 if (eyesOk) {
                                     const Vec3 before =
@@ -11848,8 +11901,9 @@ DWORD WINAPI run(void*) {
                                 hybridBlend.fromYaw = worldYaw;
                                 hybridBlend.fromValid = eyesOk;
                                 if (values.unifiedHandoff) {
-                                    hybridBlend.durNs = 0;
-                                    hybridBlend.angleNs = 0;
+                                    // durNs 0 still means the default 180 ms blend (blendDoneFor).
+                                    hybridBlend.durNs = hybrid_handoff::noBlendNs;
+                                    hybridBlend.angleNs = hybrid_handoff::noBlendNs;
                                     hybridBlend.placed = true;
                                     hybridBlend.posFollowsEase = false;
                                     unifiedHoldTracked = true;
@@ -12165,8 +12219,8 @@ DWORD WINAPI run(void*) {
                                     hybridBlend.fromValid = true;
                                 }
                                 if (values.unifiedHandoff) {
-                                    hybridBlend.durNs = 0;
-                                    hybridBlend.angleNs = 0;
+                                    hybridBlend.durNs = hybrid_handoff::noBlendNs;
+                                    hybridBlend.angleNs = hybrid_handoff::noBlendNs;
                                     hybridBlend.placed = true;
                                     unifiedHoldTracked = true;
                                     unifiedHoldStartNs = frame.predictedDisplayTime;
@@ -13400,9 +13454,13 @@ DWORD WINAPI run(void*) {
                     // head (anchored 2 Full / 4 Level), resolved on the render thread
                     // like finishers (stereo_probe::resolveScene → game_fp::frame).
                     // animHeadMode is the user choice (Full may include air pitch/roll).
+                    // UNIFIED HANDOFF: the shown eyes stay 1:1 with the headset for the
+                    // whole animation stint, not only the 200 ms hold. Releasing onto
+                    // the animation head after the hold (beta3x) left the body metres
+                    // off, and the next G->T adopted that gap as a teleport.
                     const bool headFollowEyes =
                         animHeadFollowNow && animHeadMode != animated_moves::HeadFollow::off && !flatScreen &&
-                        !unifiedHoldTracked;
+                        !unifiedHoldTracked && !values.unifiedHandoff;
                     const int64_t eyeBlendNow =
                         frame.predictedDisplayTime > 0
                             ? frame.predictedDisplayTime

@@ -26,8 +26,15 @@ inline float blendAlpha(int64_t elapsedNs) {
 
 inline bool blendDone(int64_t elapsedNs) { return elapsedNs >= handoffNs; }
 
+// Unified "no view glide" must not pass duration 0: a non-positive duration
+// still means the default 180 ms (classic one-blend). Use noBlendNs instead.
+constexpr int64_t noBlendNs = -1;
+
 // ONE HANDOFF BLEND (handoff_one_blend): the same smoothstep over `durationNs` (handoffNs when not positive).
+// noBlendNs (or any negative duration) is already at the destination (Unified's no glide).
 inline float blendAlphaFor(int64_t elapsedNs, int64_t durationNs) {
+    if (durationNs < 0)
+        return 1.f;
     const int64_t d = durationNs > 0 ? durationNs : handoffNs;
     if (elapsedNs <= 0)
         return 0.f;
@@ -37,6 +44,8 @@ inline float blendAlphaFor(int64_t elapsedNs, int64_t durationNs) {
     return t * t * (3.f - 2.f * t);
 }
 inline bool blendDoneFor(int64_t elapsedNs, int64_t durationNs) {
+    if (durationNs < 0)
+        return true;
     return elapsedNs >= (durationNs > 0 ? durationNs : handoffNs);
 }
 // Its length: AIR VIEW EASE's (150-400 ms) with the setting on, else handoffNs (also when AIR VIEW EASE is off).

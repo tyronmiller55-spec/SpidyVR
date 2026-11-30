@@ -122,16 +122,33 @@ int main() {
     check(forced.phase == Phase::swap && forced.frame == 0 && !forced.delayed && std::strstr(forced.line, "miss"),
           "an already-flipped owner swaps at once and the residual still says miss");
 
-    // T→G hold (beta3w, t75u): a 40 cm body residual with a matching heading
-    // must not keep the tracked-eye hold; a heading miss may, until 200 ms.
+    // T→G hold: a heading match with a body still off the headset must not
+    // release (beta3x heavy landings grew to 1.7 m / 50 deg after a heading
+    // pass; the next G→T then teleported). Timeout still ends the hold.
     const Residual drifted = residual({0.4f, 1, 0}, 0, {0, 0, 5}, {0, 1, 0}, 0, {0, 0, 5});
     check(drifted.posM > passPosM && passHeading(drifted) && !passPose(drifted),
           "a drifted body with a matching heading fails passPose but passes heading");
-    check(vrToAnimHoldDone(drifted, 0.08f), "T→G hold ends on heading, not on a growing body residual");
+    check(!vrToAnimHoldDone(drifted, 0.08f),
+          "T→G hold stays while the body is still off the headset");
+    check(vrToAnimHoldDone(drifted, holdMaxSeconds),
+          "T→G hold ends at 200 ms if the body never catches up");
+    check(vrToAnimHoldDone(z, 0.08f), "T→G hold ends early when heading and place both match");
     const Residual yawed = residual({0, 1, 0}, 0, {}, {0, 1, 0}, 20.f * pi / 180.f, {});
     check(!passHeading(yawed) && !vrToAnimHoldDone(yawed, 0.08f),
           "a 20 deg heading miss keeps the T→G hold at 80 ms");
     check(vrToAnimHoldDone(yawed, holdMaxSeconds), "the T→G hold ends at 200 ms even if heading is still off");
+
+    // Unified "no view glide" uses noBlendNs: duration 0 still means the
+    // classic 180 ms one-blend, which was the mid-landing 0.35 m/frame pull.
+    check(hybrid_handoff::noBlendNs < 0, "noBlendNs is negative");
+    check(hybrid_handoff::blendDoneFor(0, hybrid_handoff::noBlendNs) &&
+              hybrid_handoff::blendAlphaFor(0, hybrid_handoff::noBlendNs) == 1.f,
+          "a negative duration is already at the destination");
+    check(!hybrid_handoff::blendDoneFor(0, 0) && hybrid_handoff::blendAlphaFor(0, 0) == 0.f,
+          "duration 0 still means the default 180 ms blend");
+    check(!hybrid_handoff::blendDoneFor(90'000'000, 0) &&
+              hybrid_handoff::blendDoneFor(hybrid_handoff::handoffNs, 0),
+          "duration 0 finishes at 180 ms, not on the first frame");
 
     std::printf("%d checks\n", passed);
     return 0;

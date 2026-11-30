@@ -97,14 +97,16 @@ inline bool passShown(const Residual& r) {
 inline bool passHeading(const Residual& r) {
     return r.teleport || r.yawDeg <= passYawDeg;
 }
-// The T→G tracked-eye hold is done: the machine has finished and the heading
-// matches, or the hold has reached holdMaxSeconds. Position is not a gate.
+// The T→G tracked-eye hold is done: heading and place both match, or the hold
+// has reached holdMaxSeconds. A heading match alone used to release while the
+// body was still a metre away (beta3x heavy landings grew to 1.7 m / 50 deg),
+// and the next anim→VR swap then adopted that gap as a several-metre teleport.
 inline bool vrToAnimHoldDone(const Residual& r, float heldSeconds) {
     if (r.teleport)
         return true;
     if (heldSeconds >= holdMaxSeconds)
         return true;
-    return passHeading(r);
+    return passHeading(r) && passPose(r);
 }
 
 // The incoming VR rig's origin and yaw so tracked eyes already sit on the
