@@ -149,12 +149,27 @@ class Trigger {
 // is live (`rearSnap`) the back tap counts only a held back stick UNDER the snap's tilt (backSoftMin..backSoftMax: there
 // HYBRID neither snaps nor moves him), and never while the snap holds (`snapHeld`: he runs on the snapped heading).
 // Elsewhere (STABLE, OLD, HEADSET FIRST) the back stick at `deflect` counts.
+// SIDE FLIP ON A HELD A (beta3z+, `sideHold`; the owner, Dec 4 t172s1080, option 2 of
+// docs/plans/sidestep-flip-split-1204.md): for the two SIDE directions only, the flip is no tap but A HELD and then
+// let go of between holdMinSeconds (0.25) and holdMaxSeconds (0.5) after the press. A is never held back here: it goes
+// on at once as it is held, so a quick tap is the game's jump or the sidestep's with no added delay, and
+// game_pad::ChargeJump (the charged leap) sees exactly the press it always did. The flip takes the release inside the
+// window and asks the caller to end that leap unsent (Out::cancelLeap, ChargeJump::consume, as the point jump chord
+// does); a release before the window is the tap's jump, one after it (A held past 0.5 s) is the leap, whose charge is
+// ChargeJump's own (it starts at its tapSeconds, 0.1 s with EARLY JUMP at least QUICK TAP, else 0.18 s). Forward and back
+// taps stay taps. Off (default of TapParams), and where A could not be held for the leap (`holdOk` false: COMBAT
+// RESPONSIVE in a fight, EARLY JUMP's running mode send the game's A at once), the tap of beta3z is as it was.
+// B down at the press: no flip (Deny::b); B, Y+X (legs), a point jump chord, a block, the stick leaving the side band, or
+// the ground lost while A is held: the flip is dropped and A goes on as it was.
 struct TapParams {
     float deflect = .8f, steadySeconds = .15f, tapSeconds = .18f, maxSpeed = 3.f;
     float sideMinDegrees = 55, sideMaxDegrees = 100;
     float cooldownSeconds = .6f;
     float straightDegrees = 25, straightMaxSpeed = 2.f;
     float backSoftMin = .3f, backSoftMax = .5f; // HYBRID's rear snap fires at 0.5 (hybrid_movement::snapTilt)
+    // SIDE FLIP ON A HELD A (above). Off here: the tap, as beta3z.
+    bool sideHold = false;
+    float holdMinSeconds = .25f, holdMaxSeconds = .5f;
 };
 class TapTrigger {
   public:
@@ -167,12 +182,18 @@ class TapTrigger {
         float speed{}; // horizontal, m/s (NaN: refused)
         bool sides = true, straight = true; // DIRECTIONAL FLIPS: side taps; forward and back taps
         bool rearSnap{}, snapHeld{};        // HYBRID's rear snap live; it has snapped and holds (see above)
+        bool chord{};                       // a point jump chord is charging (a held-A side flip stands aside)
+        bool holdOk = true;                 // A is held for the charged leap (ChargeJump waits), not sent at once
     };
     struct Out {
         Kind fire = Kind::none;
         bool a{};       // A to pass on
         bool late{};    // this A is a held-back press let go on to the game (held past tapSeconds)
         bool waiting{}; // an A is held back to see whether it is a tap
+        bool holding{};     // SIDE FLIP ON A HELD A: A is held and counted (it goes on as it is)
+        bool cancelLeap{};  // this fire took the held A: the caller ends the charged leap unsent (ChargeJump::consume)
+        bool held{};        // this fire was a held A's release (not a tap)
+        bool expired{};     // A was held past holdMaxSeconds: the flip is off, the jump or leap goes on
         Deny denied = Deny::none;
         float speed{};
         float limit{}; // F4: the speed limit this tap's side had (m/s)
@@ -219,6 +240,32 @@ class TapTrigger {
             return out;
         }
         out.a = in.a;
+        if (holding_ != Kind::none) {
+            holdAge_ += dt;
+            if (in.a) {
+                const bool kept = side == holding_ && !in.b && !in.legs && !in.blocked && !in.chord && in.ground;
+                if (!kept) {
+                    holding_ = Kind::none;
+                } else if (holdAge_ > p.holdMaxSeconds + 1e-5f) {
+                    holding_ = Kind::none;
+                    out.expired = true;
+                } else {
+                    out.holding = true;
+                }
+                return out;
+            }
+            // Let go of: inside the window it is the flip. The stick is not asked again on this frame (the thumb
+            // comes off with the finger); the rest must still hold.
+            const Kind kind = holding_;
+            holding_ = Kind::none;
+            if (holdAge_ >= p.holdMinSeconds - 1e-5f && holdAge_ <= p.holdMaxSeconds + 1e-5f && !in.b && !in.legs &&
+                !in.blocked && !in.chord && in.ground && in.speed <= p.maxSpeed) {
+                out.fire = kind;
+                out.cancelLeap = out.held = true;
+                lastFire_ = clock_;
+            }
+            return out;
+        }
         if (!rising || !in.ground || side == Kind::none || steady_ < p.steadySeconds - 1e-5f)
             return out;
         out.speed = in.speed;
@@ -235,6 +282,12 @@ class TapTrigger {
             out.denied = Deny::cooldown;
         if (out.denied != Deny::none)
             return out;
+        if (p.sideHold && in.holdOk && (side == Kind::left || side == Kind::right)) {
+            holding_ = side; // A goes on as it is held; the release decides
+            holdAge_ = 0;
+            out.holding = true;
+            return out;
+        }
         pending_ = side;
         pendingAge_ = 0;
         out.a = false;
@@ -246,8 +299,8 @@ class TapTrigger {
     }
 
   private:
-    float clock_{}, steady_{}, pendingAge_{}, lastFire_ = -1;
-    Kind side_ = Kind::none, pending_ = Kind::none;
+    float clock_{}, steady_{}, pendingAge_{}, holdAge_{}, lastFire_ = -1;
+    Kind side_ = Kind::none, pending_ = Kind::none, holding_ = Kind::none;
     bool aWas_{}, consuming_{};
 };
 

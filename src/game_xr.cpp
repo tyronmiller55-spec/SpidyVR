@@ -4229,7 +4229,7 @@ DWORD WINAPI run(void*) {
                                     diag_log::write("ground flip: from the game's floor crawl flag (no duct roof)");
                             } else {
                                 ++groundFlipRefused;
-                                if (std::strcmp(how, "tap") == 0)
+                                if (std::strcmp(how, "tap") == 0 || std::strcmp(how, "held A") == 0)
                                     groundFlipTap.refused();
                                 else
                                     groundFlipTrigger.refused();
@@ -4261,7 +4261,15 @@ DWORD WINAPI run(void*) {
                             tin.rearSnap = hybrid_movement::modeOf(values.movementMode) == hybrid_movement::Mode::hybrid &&
                                            !values.headsetFirst;
                             tin.snapHeld = hybridStick.zone == hybrid_movement::Zone::held;
-                            const ground_flip::TapParams tp;
+                            tin.chord = pointChord.charging();
+                            // SIDE FLIPS ON A HELD A: only where ChargeJump holds the press (it waits and charges); COMBAT
+                            // RESPONSIVE in a fight and EARLY JUMP's running mode send the game's A at once (the tap stays).
+                            tin.holdOk = !(values.combatResponsive &&
+                                           (fightLately || moverTable == config.base + bridge::combatCamera)) &&
+                                         !(values.earlyJump == 2 && (nativeRun.held() ||
+                                                                      std::hypot(motion.walkRight, motion.walkForward) >= .5f));
+                            ground_flip::TapParams tp;
+                            tp.sideHold = values.sideFlipHold;
                             const auto tap = groundFlipTap.update(tin, tp);
                             frame.jump = tap.a;
                             if (tap.denied != ground_flip::Deny::none) {
@@ -4276,8 +4284,13 @@ DWORD WINAPI run(void*) {
                             if (tap.late)
                                 diag_log::writef("tap flip: A held past %.0f ms, the game's jump (late by that)",
                                                  tp.tapSeconds * 1000.f);
+                            if (tap.expired)
+                                diag_log::writef("tap flip: A held past %.0f ms, no side flip: the jump or the leap goes on",
+                                                 tp.holdMaxSeconds * 1000.f);
+                            if (tap.cancelLeap)
+                                chargeJump.consume(); // the held A was the flip's: no charged leap from it
                             if (tap.fire != ground_flip::Kind::none)
-                                fireFlip(tap.fire, "tap");
+                                fireFlip(tap.fire, tap.held ? "held A" : "tap");
                         }
                         if (rig.groundFlipsReleased() != groundFlipReleasedSeen) {
                             groundFlipReleasedSeen = rig.groundFlipsReleased();

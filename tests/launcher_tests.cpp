@@ -792,7 +792,7 @@ int main() {
             if (key == "handoff_place_cm")
                 continue;
             // MIDAIR POSES, DIRECTIONAL FLIPS (Nov 18): the player's own feel, as the rows after TORSO TWIST.
-            if (key == "air_poses" || key == "directional_flips")
+            if (key == "air_poses" || key == "directional_flips" || key == "side_flip_hold")
                 continue;
             // WALL JUMP SOUND (beta polish A5): the player's own, as JUMP SOUNDS (point_jump_sound).
             if (key == "wall_jump_sound" || key == "attack_sound")

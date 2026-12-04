@@ -3211,6 +3211,7 @@ constexpr TabOnly tabOnly[] = {
     {"leg_reach_spread", &Values::legReachSpread, nullptr},
     {"air_poses", &Values::airPoses, nullptr},
     {"directional_flips", &Values::directionalFlips, nullptr},
+    {"side_flip_hold", &Values::sideFlipHold, nullptr},
     {"air_fists", &Values::airFists, nullptr},
     {"animated_web_grip", &Values::animatedWebGrip, nullptr},
     {"animated_punch_fists", &Values::animatedPunchFists, nullptr},
@@ -3764,6 +3765,12 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // key); a 0 chosen after this revision stays. Off equals beta3x (the ASW advice only).
         v.turnOffAsw = true;
         // BETA3Y MIGRATION END
+    }
+    if (seen < 31) {
+        // Revision 31 (0.8.7-na-beta3z+; the owner, Dec 4 t172s1080): SIDE FLIPS ON A HELD A comes on once (a new
+        // key); a 0 chosen after this revision stays. Off equals beta3z (the side flip is the A tap).
+        v.sideFlipHold = true;
+        // BETA3Z MIGRATION END
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);
