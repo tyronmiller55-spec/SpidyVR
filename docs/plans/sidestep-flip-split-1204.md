@@ -35,15 +35,13 @@ The Dev - SpidyVR Drive folder listed no files readable to this connection (the 
 - `sidestep: fire`: **2** (Nov 18 17:12, Nov 19 02:23).
 - `ground flip: side flip right`: **2** (the same two sessions). No side flip left.
 - `ground flip: front flip`: **8**.
-- `sidestep: denied`: **48**. Of these, 18 were "not the animation's ground", 12 "the game's
-  floor-crawl flag", 8 "forward flick", 6 "B held", 3 "not sideways" and 1 "takeoff". "not in play" is
-  counted separately below.
-- `sidestep: denied not in play`: **5**.
+- `sidestep: denied`: **51**. Of these, 17 were "not the animation's ground", 11 "the game's
+  floor-crawl flag", 8 "forward flick", 7 "B held", 4 "not in play", 2 "not sideways" and 2 "takeoff".
 - No `ground flip: denied` lines. The Nov 26-27 sessions have almost no lines from either move (2
   sidestep denials).
 
 The log does not show what the player meant. There is no line for "a sidestep fired where a flip was
-held" or for a held-back A going on as a jump. The 11 "forward flick" / "not sideways" denials are
+held" or for a held-back A going on as a jump. The 10 "forward flick" / "not sideways" denials are
 flicks near the band's edge. They could have been either move. **No misfire can be proven from these
 logs.** The conflict is in the design: the same band, the same button, and timing as the only
 difference. A new session with both moves tried on purpose would confirm it. Options 1-3 add a log
