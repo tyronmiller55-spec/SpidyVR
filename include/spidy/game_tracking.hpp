@@ -596,6 +596,12 @@ class GameTrackingRig {
     // ground, the old adoptEyes placement would have put the head from the
     // feet (the offset now discarded); -1 when nothing was done.
     float lockToFeet(Vec3 feet, Vec3 worldEyes, float worldLookYaw, const Pose& head);
+    // UNIFIED FEET LOCK (unified_feet_lock.hpp): the rig's origin minus the position lock's origin for `feet`
+    // (hybrid_handoff::lockedOrigin, the head's floor point on the feet): x/z across the ground, y the rig floor's
+    // height over the feet. Zero right after lockToFeet; what adoptEyes leaves. NaN when it cannot be told.
+    Vec3 offsetFromLock(Vec3 feet, const Pose& head) const;
+    // Move the rig's origin by `d` (the air bleed toward the lock); the last head goes with it.
+    void shiftOrigin(Vec3 d);
     // Across-ground distance of the tracked head's floor point from `feet`.
     float residualAcross(const Pose& head, Vec3 feet) const;
     // PUNCH VIEW EASE (view_ease.hpp): after lockToFeet, offset the whole

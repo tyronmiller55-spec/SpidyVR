@@ -39,6 +39,7 @@
 #include "spidy/level_head_lock.hpp"
 #include "spidy/body_follow.hpp"
 #include "spidy/view_step.hpp"
+#include "spidy/unified_feet_lock.hpp"
 #include "spidy/unified_handoff.hpp"
 #include "spidy/game_joints.hpp"
 #include "spidy/web_aim.hpp"
@@ -1858,6 +1859,11 @@ DWORD WINAPI run(void*) {
         unified_handoff::Machine unifiedHandoff{};
         bool unifiedHoldTracked = false;
         int64_t unifiedHoldStartNs = -1;
+        // UNIFIED FEET LOCK mode 2 (unified_feet_lock.hpp): a pure-air entry keeps the 1:1 view and bleeds the rig's
+        // offset from the position lock away (pending = origin minus the lock), faster as the predicted landing nears.
+        bool unifiedFeetBleed = false;
+        Vec3 unifiedFeetPending{};
+        float unifiedFeetBleedEta = NAN;
         // FACING CHECK (facing_check.hpp): armed on each ownership event, a forced
         // hero turn waiting for the next frame's walk stick.
         facing_check::Check facingCheck{};
@@ -4878,6 +4884,32 @@ DWORD WINAPI run(void*) {
                     // GROUND FLIP OFF (F2): off the ground by the swing's report, the game's own air or not.
                     rig.groundFlipOff(swingFresh && !swingState.grounded && !onLine &&
                                       swingState.wall == static_cast<uint32_t>(game_swing::Surface::none));
+                    // UNIFIED FEET LOCK mode 2: the air entry's offset bleeds toward the position lock (a shift of the
+                    // whole placement: eyes, hands, webs and body together, at most 2 m/s; the heading is never written).
+                    if (unifiedFeetBleed) {
+                        if (!(values.unifiedHandoff && values.unifiedFeetLock == unified_feet_lock::surfacesOnly &&
+                              hybridOwner.domain == hybrid_owner::Domain::vr)) {
+                            diag_log::writef("unified feet lock: the air bleed ended with %.2f m left (the switch back "
+                                             "or the setting)",
+                                             length(unifiedFeetPending));
+                            unifiedFeetBleed = false;
+                            unifiedFeetPending = {};
+                        } else {
+                            const Vec3 step = unified_feet_lock::bleedStep(
+                                unifiedFeetPending,
+                                unified_feet_lock::bleedRate(length(unifiedFeetPending), unifiedFeetBleedEta),
+                                frame.seconds);
+                            if (finite(step) && length(step) > 0.f) {
+                                rig.shiftOrigin(step);
+                                unifiedFeetPending += step;
+                            }
+                            if (length(unifiedFeetPending) < 1e-4f) {
+                                diag_log::write("unified feet lock: the air offset is bled onto the lock");
+                                unifiedFeetBleed = false;
+                                unifiedFeetPending = {};
+                            }
+                        }
+                    }
                     motion = rig.update(seated::raised(controller, seatRaise), feet,
                                         {camera[8], camera[9], camera[10]}, gameplay,
                                         swingState.owned ? Vec3{0, 1, 0} : heroUp, flipAir, hold,
@@ -11365,6 +11397,7 @@ DWORD WINAPI run(void*) {
                             landingOut = landingTracker.update(lbi, lbp);
                             landingOutAt = frame.predictedDisplayTime;
                             hybridFrame.landEta = landingOut.predicting ? landingOut.tti : NAN;
+                            unifiedFeetBleedEta = hybridFrame.landEta;
                             // UNIFIED HANDOFF: predicted landing hands the body to the animation
                             // ~190 ms before touchdown, and mid-swing it bounced back in 16 ms
                             // (beta3w, t75u). The landing is the touchdown handoff.
@@ -11629,9 +11662,34 @@ DWORD WINAPI run(void*) {
                                 // is not baked into the VR stint. The eye blend covers the move.
                                 // UNIFIED HANDOFF: keep the shown eyes 1:1 (adoptEyes) instead; the
                                 // lock-to-feet step is what the blend used to hide.
-                                if (values.unifiedHandoff && validTrackedPose(frame.head) && eyesOk) {
+                                // UNIFIED FEET LOCK (unified_feet_lock.hpp, revision 31; the owner, Dec 4 t175u):
+                                // 0 the beta3z pre-pose below; 1 the position lock at every switch; 2 the lock where a
+                                // surface is under him (the ground, a perch, a wall), the pre-pose plus a bleed in the air.
+                                const int feetMode = values.unifiedHandoff ? unified_feet_lock::clampMode(values.unifiedFeetLock) : 0;
+                                const bool surfaceUnder = animState.grounded || animState.wall != 0;
+                                const bool unifiedLock = values.unifiedHandoff && unified_feet_lock::lockAtSwitch(feetMode, surfaceUnder);
+                                unifiedFeetBleed = false;
+                                unifiedFeetPending = {};
+                                if (values.unifiedHandoff && !unifiedLock && validTrackedPose(frame.head) && eyesOk) {
                                     rig.adoptEyes(worldEyes, worldYaw, frame.head);
                                     diag_log::write("unified handoff: G->T pre-pose, the shown eyes stay with the headset");
+                                    // LOGGING ONLY (no play change): where the rig floor sits against the actor's feet.
+                                    positionLockCheckNs = handoffNs + 1'000'000'000ll;
+                                    const Vec3 padFeet{body[12], body[13], body[14]};
+                                    const Vec3 pad = rig.offsetFromLock(padFeet, frame.head);
+                                    if (finite(pad)) {
+                                        diag_log::writef("unified feet lock (logging only): %s switch, mode %d, %s: the rig "
+                                                         "floor is %.2f m across and %+.2f m high of the actor's feet%s",
+                                                         hybrid_owner::enterVrName(hybridOwner.lastEnterVr), feetMode,
+                                                         surfaceUnder ? "a surface under him" : "in the air",
+                                                         std::hypot(pad.x, pad.z), pad.y,
+                                                         unified_feet_lock::bleedAtSwitch(feetMode, surfaceUnder)
+                                                             ? ", bleeding it away in the air" : "");
+                                        if (unified_feet_lock::bleedAtSwitch(feetMode, surfaceUnder)) {
+                                            unifiedFeetBleed = true;
+                                            unifiedFeetPending = pad;
+                                        }
+                                    }
                                 } else if (validTrackedPose(frame.head)) {
                                     const Vec3 lockFeet{body[12], body[13], body[14]};
                                     if (finite(lockFeet)) {
@@ -11657,6 +11715,18 @@ DWORD WINAPI run(void*) {
                                         int easeMs = hybrid_owner::viewEaseMs(
                                             hybridOwner.lastEnterVr, values.punchViewEaseMs, values.airViewEaseMs,
                                             values.takeoverViewEase);
+                                        // UNIFIED FEET LOCK: every lock keeps the view 1:1 on the swap frame and eases onto
+                                        // the lock (a classic ease of 0 would snap it), at most 2 m/s, with no punch hold.
+                                        if (unifiedLock) {
+                                            easeMs = unified_feet_lock::easeMs(easeMs, values.airViewEaseMs,
+                                                                               values.punchViewEaseMs);
+                                            diag_log::writef("unified feet lock (logging only): %s switch, mode %d, %s: "
+                                                             "locked to the actor's feet, the view eased over %d ms",
+                                                             hybrid_owner::enterVrName(hybridOwner.lastEnterVr), feetMode,
+                                                             surfaceUnder ? "a surface under him" : "in the air", easeMs);
+                                        }
+                                        const int glideCmS = unifiedLock ? unified_feet_lock::glideCmS(values.handoffGlideCmS)
+                                                                         : values.handoffGlideCmS;
                                         const auto why = hybridOwner.lastEnterVr;
                                         const char* easeName = why == hybrid_owner::EnterVr::punch  ? "punch"
                                                                : why == hybrid_owner::EnterVr::timed ? "jump handoff"
@@ -11676,7 +11746,7 @@ DWORD WINAPI run(void*) {
                                         const float heightFade = static_cast<float>(values.headHeightFadeMs) * .001f;
                                         // PUNCH CAMERA LOCK (punch_camera_lock_ms): a punch on the ground holds the view
                                         // first; the landing back in the animation usually comes inside the hold.
-                                        const float punchHold = why == hybrid_owner::EnterVr::punch && animState.grounded
+                                        const float punchHold = !unifiedLock && why == hybrid_owner::EnterVr::punch && animState.grounded
                                                                     ? static_cast<float>(values.punchCameraLockMs) * .001f
                                                                     : 0.f;
                                         if (easeMs > 0 && eyesOk &&
@@ -11703,12 +11773,12 @@ DWORD WINAPI run(void*) {
                                                                                        : hybrid_handoff::peakEaseOut;
                                             const bool splitNow = rig.viewEase().heightSeconds() > 0;
                                             const int levelMs = hybrid_handoff::glideMs(
-                                                rig.viewEase().startOffset(), easeMs, values.handoffGlideCmS,
+                                                rig.viewEase().startOffset(), easeMs, glideCmS,
                                                 values.handoffGlideMaxMs, peak);
                                             const int fadeMs = static_cast<int>(heightFade * 1000.f + .5f);
                                             const int heightMs =
                                                 splitNow ? hybrid_handoff::glideMs(std::abs(rig.viewEase().startHeight()),
-                                                                                   fadeMs, values.handoffGlideCmS,
+                                                                                   fadeMs, glideCmS,
                                                                                    values.handoffGlideMaxMs, peak)
                                                          : fadeMs;
                                             if ((levelMs > easeMs || heightMs > fadeMs) &&
@@ -11718,7 +11788,7 @@ DWORD WINAPI run(void*) {
                                                                  "%+.2f m over %d ms (was %d), at most %.1f m/s",
                                                                  easeName, rig.viewEase().startOffset(), levelMs, easeMs,
                                                                  rig.viewEase().startHeight(), heightMs, fadeMs,
-                                                                 values.handoffGlideCmS * .01f);
+                                                                 glideCmS * .01f);
                                                 easeMs = levelMs;
                                             }
                                             easeWhy = easeName;
@@ -12285,6 +12355,16 @@ DWORD WINAPI run(void*) {
                             diag_log::writef("position lock: residual %.2f m %s",
                                              rig.residualAcross(frame.head, feetNow),
                                              hybridOwner.enterAnim ? "at VR->anim" : "1 s into VR");
+                            // LOGGING ONLY (no play change): the rig floor against the actor's feet, under Unified handoff.
+                            if (values.unifiedHandoff) {
+                                const Vec3 o = rig.offsetFromLock(feetNow, frame.head);
+                                if (finite(o))
+                                    diag_log::writef("unified feet lock (logging only): %s the rig floor is %.2f m across "
+                                                     "and %+.2f m high of the actor's feet (mode %d)",
+                                                     hybridOwner.enterAnim ? "at VR->anim" : "1 s into VR",
+                                                     std::hypot(o.x, o.z), o.y,
+                                                     unified_feet_lock::clampMode(values.unifiedFeetLock));
+                            }
                             positionLockCheckNs = -1;
                         }
                         hybridZipPress = false;
@@ -14154,8 +14234,9 @@ DWORD WINAPI run(void*) {
                         // had frozen its travel reference, fought the swing path (beta3w, t75u).
                         if (values.unifiedHandoff) {
                             viewSmooth.reset();
+                            // UNIFIED FEET LOCK: while its ease carries the rig, the hold must not cancel that motion.
                             if (vs.measured && !vf.playerCut && vs.metres < unified_handoff::teleportM && vf.ok &&
-                                unifiedHoldTracked) {
+                                unifiedHoldTracked && !(values.unifiedFeetLock != 0 && rig.viewEase().active())) {
                                 const Vec3 hold = unified_handoff::continuityShown(vf.shown.position, vs.pos);
                                 const Vec3 shift = hold - vf.shown.position;
                                 if (finite(shift) && length(shift) > 1e-4f) {

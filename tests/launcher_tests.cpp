@@ -831,7 +831,7 @@ int main() {
                 key == "sticky_palms" || key == "sticky_palms_pct" || key == "wall_slide_pose" ||
                 key == "wall_grip_jump_lock" || key == "web_rope_grip" || key == "level_head_lock" ||
                 key.rfind("body_follow", 0) == 0 || key == "view_jump_log" ||
-                key.rfind("smooth_view_", 0) == 0 || key == "unified_handoff" || key == "turn_off_asw")
+                key.rfind("smooth_view_", 0) == 0 || key == "unified_handoff" || key == "unified_feet_lock" || key == "turn_off_asw")
                 continue;
             if (key == "wall_slide_friction")
                 continue;

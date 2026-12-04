@@ -440,6 +440,13 @@ struct Values {
     // stack (landing snap, place, glides, takeover blends, the comfort cap on a switch) is idle.
     // Off equals beta3r. Default: on.
     bool unifiedHandoff = true;
+    // UNIFIED FEET LOCK (0.8.7-na-beta3z+, settings revision 31; the owner, Dec 4 t175u; unified_feet_lock.hpp,
+    // docs/plans/floating-1204.md): with Unified handoff, where the tracking space sits against the actor's feet.
+    // 0 off (beta3z: it stays on the shown eyes, off the ground / a perch / a wall by the switch's offset),
+    // 1 every switch (the origin goes over the feet, the shown eyes eased onto it, at most 2 m/s), 2 only where a
+    // surface is under him (a pure-air entry bleeds toward the lock so it is nearly zero by touchdown).
+    // Idle with Unified handoff off. Never writes view yaw. Default: 1. unified_feet_lock.
+    int unifiedFeetLock = 1;
     // TURN OFF ASW (QUEST LINK) (0.8.7-na-beta3y, settings revision 30; the owner, Dec 4 t168u: "turn off ASW by
     // default"; tools/asw_off.py): at game launch, when the session's OpenXR runtime is Meta's, the session runs
     // Meta's OculusDebugToolCLI.exe with a temporary command file "server: asw.Off" / "exit". A missing tool or a

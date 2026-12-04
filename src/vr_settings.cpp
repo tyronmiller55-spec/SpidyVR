@@ -1328,6 +1328,7 @@ Values sanitized(Values v) {
     v.smoothViewHandoffSpeedCmS = std::clamp(v.smoothViewHandoffSpeedCmS, 20, 1000);
     v.smoothViewCapMm = std::clamp(v.smoothViewCapMm, 5, 200);
     v.smoothViewCapCdeg = std::clamp(v.smoothViewCapCdeg, 25, 1000);
+    v.unifiedFeetLock = std::clamp(v.unifiedFeetLock, 0, 2);
     v.handoffEaseCurve = std::clamp(v.handoffEaseCurve, 0, 1);
     v.handoffGlideCmS = std::clamp(v.handoffGlideCmS, 0, 1000);
     v.handoffGlideMaxMs = std::clamp(v.handoffGlideMaxMs, 150, 2000);
@@ -3392,6 +3393,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_cap_mm", nullptr, &Values::smoothViewCapMm},
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
     {"unified_handoff", &Values::unifiedHandoff, nullptr},
+    {"unified_feet_lock", nullptr, &Values::unifiedFeetLock},
     {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
@@ -3770,6 +3772,9 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // Revision 31 (0.8.7-na-beta3z+; the owner, Dec 4 t172s1080): SIDE FLIPS ON A HELD A comes on once (a new
         // key); a 0 chosen after this revision stays. Off equals beta3z (the side flip is the A tap).
         v.sideFlipHold = true;
+        // UNIFIED FEET LOCK comes on once as EVERY SWITCH (a new key; the owner, Dec 4 t175u); a 0 or 2 chosen after
+        // this revision stays. 0 equals beta3z.
+        v.unifiedFeetLock = 1;
         // BETA3Z MIGRATION END
     }
     v.movementDefaults = movementDefaultsRevision;

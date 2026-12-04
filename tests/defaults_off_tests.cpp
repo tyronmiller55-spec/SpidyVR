@@ -150,12 +150,26 @@ int main() {
           "a 0 chosen after revision 31 was overwritten");
     check(tabOnlyText(Values{}).find("side_flip_hold=1\n") != std::string::npos, "side_flip_hold is not written");
     check(!withTabOnly({}, "side_flip_hold=0\n").sideFlipHold, "side_flip_hold=0 was not read");
+    // UNIFIED FEET LOCK (revision 31; the owner, Dec 4 t175u): default 1 (every switch), 0 is beta3z, 2 surfaces only.
+    check(Values{}.unifiedFeetLock == 1, "UNIFIED FEET LOCK's default (1, every switch)");
+    check(m30.unifiedFeetLock == 1, "revision 31 did not turn UNIFIED FEET LOCK on once");
+    const std::string rev30b = "movement_defaults=30\nunified_feet_lock=0\n";
+    check(withMovementDefaults(withTabOnly({}, rev30b), rev30b).unifiedFeetLock == 1,
+          "revision 31 left a pre-31 unified_feet_lock=0");
+    for (int mode = 0; mode <= 2; ++mode) {
+        const std::string kept = "movement_defaults=31\nunified_feet_lock=" + std::to_string(mode) + "\n";
+        check(withMovementDefaults(withTabOnly({}, kept), kept).unifiedFeetLock == mode,
+              "a unified_feet_lock chosen after revision 31 was overwritten");
+    }
+    check(withTabOnly({}, "unified_feet_lock=7\n").unifiedFeetLock == 2, "unified_feet_lock=7 was not clamped to 2");
+    check(withTabOnly({}, "unified_feet_lock=-3\n").unifiedFeetLock == 0, "unified_feet_lock=-3 was not clamped to 0");
+    check(tabOnlyText(Values{}).find("unified_feet_lock=1\n") != std::string::npos, "unified_feet_lock is not written");
     // The beta3p restore file (docs/plans/spidy_vr-beta3p-restore.ini) keeps all later switches off at revision 31.
-    const std::string restore = "movement_defaults=31\nunified_handoff=0\nturn_off_asw=0\nside_flip_hold=0\n"
+    const std::string restore = "movement_defaults=31\nunified_handoff=0\nturn_off_asw=0\nside_flip_hold=0\nunified_feet_lock=0\n"
                                 "body_follows_view=0\nsmooth_view_handoff=0\nview_jump_log=0\n";
     const Values rs = withMovementDefaults(withTabOnly({}, restore), restore);
     check(!rs.sideFlipHold && !rs.unifiedHandoff && !rs.turnOffAsw && !rs.bodyFollowsView && !rs.smoothViewHandoff &&
-              !rs.viewJumpLog,
+              !rs.viewJumpLog && rs.unifiedFeetLock == 0,
           "the restore file's switches did not stay off at revision 31");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
