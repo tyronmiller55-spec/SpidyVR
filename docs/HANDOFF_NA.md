@@ -167,13 +167,11 @@ applied live. He never changed `smooth_view_handoff` or its ini-only tunables (t
 **Restore ini:** [plans/spidy_vr-beta3p-restore.ini](plans/spidy_vr-beta3p-restore.ini) (also
 `/workspace/plans/spidy_vr-beta3p-restore.ini` on this box). It is his tab-only settings from the **start** of the
 17:56 and 17:59 sessions (identical), before those 142 tweaks, with the three new switches **off** so beta3q/r plays
-as beta3p: `body_follows_view=0`, `smooth_view_handoff=0`, `view_jump_log=0`. On **beta3y or later**, do **not**
-leave `movement_defaults=28`: revisions 29 and 30 then turn **Unified handoff** and **Turn off ASW (Quest Link)**
-on, and a missing `unified_handoff` key defaults to on, so the file no longer restores beta3p play. The file must
-use `movement_defaults=30` (or the current revision), with `unified_handoff=0` and `turn_off_asw=0` written
-explicitly, plus the three beta3q switches off. `animated_head=2` (FULL) is what both evening launches already had;
-beta3p's shipped default is LEVEL. (Finding B#1 in [plans/polish-report-1204.md](plans/polish-report-1204.md);
-the file itself is updated in a follow-up commit once signed off.)
+as beta3p: `body_follows_view=0`, `smooth_view_handoff=0`, `view_jump_log=0`, `unified_handoff=0`,
+`turn_off_asw=0`, and `movement_defaults=30` (required on beta3y or later, or revisions 29 and 30 turn
+Unified handoff and Turn off ASW back on, and a missing `unified_handoff` defaults to on).
+`animated_head=2` (FULL) is what both evening launches already had;
+beta3p's shipped default is LEVEL.
 
 **Path:** `%APPDATA%\Spidy\spidy_vr.ini`, which is Roaming and hidden by default:
 `C:\Users\<you>\AppData\Roaming\Spidy\spidy_vr.ini` (`tabOnlyPath` in `src/game_xr.cpp`,
