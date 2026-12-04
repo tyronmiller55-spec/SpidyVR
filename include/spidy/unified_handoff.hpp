@@ -11,6 +11,7 @@
 // not invented here: if the incoming animation body cannot be placed safely,
 // delay the swap (Machine::ready stays false) rather than snapping the view.
 #include "spidy/hybrid_handoff.hpp"
+#include "spidy/view_step.hpp"
 #include "spidy/math.hpp"
 #include <algorithm>
 #include <cmath>
@@ -32,7 +33,7 @@ inline constexpr float passYawDeg = 5.f;
 inline constexpr float passSpeedMs = .5f;
 inline constexpr float shownPassM = .02f; // shown motion the head did not make, N..N+5
 inline constexpr float shownPassDeg = 1.f;
-inline constexpr float teleportM = 3.f; // a load or cutscene: log and exclude
+inline constexpr float teleportM = view_step::teleportM; // a load or cutscene: log and exclude (shared with view_step)
 // A heading-only flip is not a teleport. beta3t treated yaw > 90 deg as one,
 // so a 178 deg land heading with a 3 cm body was logged "teleport, pass".
 inline constexpr float teleportDeg = 90.f; // kept for call sites that still compare a shown step

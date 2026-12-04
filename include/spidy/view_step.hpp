@@ -32,6 +32,8 @@ inline constexpr float degrees = pi / 180.f;
 inline constexpr float logM = .02f;     // VIEW JUMP LOG: over 2 cm ...
 inline constexpr float logDeg = 1.f;    // ... or 1 degree in a frame
 inline constexpr float anchorCutM = .4f; // the anchor's own motion changed this much in a frame: a cut, not travel
+                                 // (docs/NA_BETA3.md, beta3x / beta3q regression: a 0.4 m rig step)
+inline constexpr float teleportM = 3.f; // a real teleport / load / cutscene: let through (also unified_handoff::teleportM)
 
 // A rotation as its axis times its angle (radians), and back.
 inline Vec3 toRotVec(Quat q) {
@@ -226,9 +228,9 @@ struct Params {
     float maxSpeed = 1.5f;     // smooth_view_handoff_speed_cm_s / 100: the offset never moves faster
     float capM = .02f;         // smooth_view_cap_mm / 1000: a frame's non-head motion, while a handoff is under way
     float capRad = 1.f * degrees; // smooth_view_cap_cdeg / 100 degrees
-    float teleportM = 3.f, teleportRad = 90.f * degrees; // a real teleport: let through
+    float teleportM = view_step::teleportM, teleportRad = 90.f * degrees; // a real teleport: let through
     float maxOffsetM = 2.f, maxOffsetRad = 60.f * degrees;
-    float windowSeconds = .6f; // a switch's handoff window (the cap applies to the whole step in it)
+    float windowSeconds = .6f; // a switch's handoff window (docs/NA_BETA3.md: the first 0.6 s after a switch)
 };
 inline Params paramsOf(int ms, int speedCmS, int capMm, int capCdeg) {
     Params p;

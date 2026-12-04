@@ -11,3 +11,6 @@ __pycache__/
 # The phone's songs, in a checkout the launcher's folder (phone_music.hpp).
 /Music/
 .idea/
+
+# Leftover Oct 8 probe artifacts; not referenced by the build.
+/test logs/
