@@ -500,13 +500,13 @@ ASW_ADVICE_ON = (
 )
 
 
-def asw_advice_line(runtime_name, enabled=None):
+def asw_advice_line(runtime_name, manifest='', enabled=None):
     """A start-console line when this session's runtime is Meta's (Quest Link). None otherwise.
 
     When Turn off ASW (Quest Link) is on, point at the ASW: line from asw_off.launch.
     When it is off, keep the beta3x advice-only wording.
     """
-    if not re.search(r'oculus|meta quest|meta horizon', runtime_name or '', re.I):
+    if not asw_off.looks_meta(runtime_name, manifest):
         return None
     if enabled is None:
         enabled = asw_off.read_setting()
@@ -530,7 +530,7 @@ def preflight(requested):
         runtime = xr_runtime.name(manifest)
         print(f'VR runtime: {runtime} ({manifest}), found automatically.', flush=True)
     print(said, flush=True)
-    advice = asw_advice_line(runtime)
+    advice = asw_advice_line(runtime, str(manifest) if manifest else "")
     if advice:
         print(advice, flush=True)
     headset = next((line[len('Headset available: '):].split(';')[0] for line in said.splitlines()

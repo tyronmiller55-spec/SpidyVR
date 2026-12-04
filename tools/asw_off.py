@@ -40,8 +40,8 @@ ADVICE = ('On Meta Quest Link, set Asynchronous Spacewarp to Disabled in Oculus 
 
 
 def looks_meta(runtime_name, manifest=''):
-    """As the beta3s advice: the runtime name or manifest says Oculus or Meta."""
-    return bool(re.search(r'oculus|meta quest|meta horizon', f'{runtime_name or ""} {manifest or ""}', re.I))
+    """Same rule as xr_connect::metaRuntime: the name or manifest contains oculus or meta, any case."""
+    return bool(re.search(r'oculus|meta', f'{runtime_name or ""} {manifest or ""}', re.I))
 
 
 def settings_path(environ=None):

@@ -25,6 +25,10 @@ check(asw_off.looks_meta('Meta Quest Link'), 'Meta Quest Link is Meta')
 check(asw_off.looks_meta('', r'C:\Program Files\Oculus\Support\oculus-runtime\oculus_openxr_64.json'), 'Oculus manifest')
 check(not asw_off.looks_meta('Virtual Desktop'), 'Virtual Desktop is not Meta')
 check(not asw_off.looks_meta('SteamVR'), 'SteamVR is not Meta')
+check(asw_off.looks_meta('oculus'), 'lowercase oculus')
+check(asw_off.looks_meta('meta'), 'bare meta matches, same as xr_connect::metaRuntime')
+check(asw_off.looks_meta('', 'Meta Horizon/oculus_openxr_64.json'), 'Meta Horizon manifest')
+check(not asw_off.looks_meta('VirtualDesktopXR'), 'VirtualDesktopXR is not Meta')
 
 # The switch: on when missing, off only when 0.
 check(asw_off.setting_on(''), 'no file: on')

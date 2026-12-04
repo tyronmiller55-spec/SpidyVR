@@ -795,6 +795,10 @@ int main() {
         check(metaRuntime("Oculus") && metaRuntime("Meta Quest Link") && !metaRuntime("VirtualDesktopXR") &&
                   !metaRuntime(nullptr),
               "Meta's runtime by name");
+        check(metaRuntime("oculus") && metaRuntime("meta") &&
+                  metaRuntime("SteamVR", "C:\\Program Files\\Oculus\\runtime.json") &&
+                  !metaRuntime("SteamVR") && !metaRuntime("Virtual Desktop"),
+              "Meta's runtime, any case, name or manifest (same as asw_off.looks_meta)");
         Renew renew;
         check(!renew.due(0) && !renew.due(19.9), "not before 20 s");
         check(renew.due(20.1) && !renew.due(21) && !renew.due(50), "once at 20 s");

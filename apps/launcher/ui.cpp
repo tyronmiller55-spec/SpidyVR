@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "spidy/xr_connect.hpp"
 #include "imgui_internal.h"
 #include <algorithm>
 #include <cctype>
@@ -3597,14 +3598,8 @@ void App::options(ImVec2 origin, ImVec2 size) {
         // Meta's runtime (chosen, or Automatic and Meta Quest Link is installed). Advice only.
         {
             const auto looksMeta = [](const Runtime& r) {
-                std::string name = r.name;
-                std::string manifest(r.manifest.begin(), r.manifest.end());
-                for (char& c : name)
-                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                for (char& c : manifest)
-                    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                return name.find("oculus") != std::string::npos || name.find("meta") != std::string::npos ||
-                       manifest.find("oculus") != std::string::npos;
+                const std::string manifest(r.manifest.begin(), r.manifest.end());
+                return spidy::xr_connect::metaRuntime(r.name.c_str(), manifest.c_str());
             };
             bool showAsw = false;
             if (const Runtime* chosen = runtime())
