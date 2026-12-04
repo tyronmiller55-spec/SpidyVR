@@ -3,6 +3,28 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3y (December 4, the owner's t168u "When you build, turn off ASW by default"; branch
+`feat/087-next`, on beta3x):** a test package built **locally** (clang-cl + xwin, no GitHub Actions minutes)
+([checklist](NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default)). New launcher switch **Turn off ASW (Quest
+Link)**, on by default; settings revision **30** turns it on once. Off equals beta3x (the beta3s advice only).
+CURRENT is unchanged (beta3p).
+
+- **Turn off ASW (Quest Link).** Our OpenXR mod cannot set Meta's Asynchronous Spacewarp, so the session script
+  the launcher starts (`tools/run_game_vr.py`) does it at game launch, after the headset check names the runtime
+  and before the game starts. When the runtime is Meta's (Quest Link) and `turn_off_asw=1`, it runs Meta's
+  `OculusDebugToolCLI.exe -f <temp script>`, the temp script holding `server: asw.Off` and `exit`
+  (`tools/asw_off.py`). The tool is looked for through the `OculusBase` environment variable, the registry
+  `HKLM\SOFTWARE\Oculus VR, LLC\Oculus` value `Base`, the runtime manifest's folder, and
+  `%ProgramFiles%\Oculus` / `%ProgramFiles%\Meta Horizon` (`Support\oculus-diagnostics\`). The result is printed
+  on the start console and written to `%APPDATA%\Spidy\asw-launch.txt`; the stereo module copies that line into
+  `spidy-vr-start.log` (`vr start: ASW: ...`). A missing tool, a failure or a 10 s timeout is logged and the launch
+  goes on; the beta3s advice stays. The game folder is never written. Sources for the command: the r/oculus guide
+  "setting Oculus ASW to Off automatically" (Jan 2024, `OculusDebugToolCLI -f` with `server: asw.Off` / `exit`), the
+  MSFS VR forum thread "Asynchronous Spacewarp setting does not stick" (2021), and Oculus VR Dash Manager issue #4.
+  Meta's Oculus Debug Tool page documents only the window's Service > (PC) Asynchronous Spacewarp = Disabled.
+  Players report the CLI setting goes back to Auto when the Oculus app or service restarts, so it runs at every
+  launch. Not yet tried on the owner's PC.
+
 **0.8.7-na-beta3x (November 29, after the owner's t75u "Lot's of jitter, head drift, and delayed
 landings but, the general motion is smoother than ever"; branch `feat/087-next`, on beta3w):** a test
 package built **locally** (no GitHub Actions minutes).

@@ -16,7 +16,19 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 ## 0. Start here (Nov 28)
 
-**Where things stand.** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
+**Update Dec 4 (beta3y).** The owner (t168u): "When you build, turn off ASW by default." **0.8.7-na-beta3y** adds the
+launcher switch **Turn off ASW (Quest Link)** (on by default, settings revision **30**; off equals beta3x, advice
+only). At game launch, on Meta's runtime, the session script runs `OculusDebugToolCLI.exe -f <temp script>` with
+`server: asw.Off` / `exit` (sources and search order in [NA_BETA3.md](NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default)).
+Result on the start console and in `spidy-vr-start.log` (`vr start: ASW: ...`, copied from
+`%APPDATA%\Spidy\asw-launch.txt`). Never fails the launch. Players report the CLI value resets to Auto when the
+Oculus service restarts, so it runs every launch. Not yet tried on the owner's PC. The beta3x zip was lost with the
+box; the local toolchain was rebuilt on Dec 4 (clang-19, lld-19, llvm-19 from Debian, xwin 0.10.0 splat in
+`/workspace/wintoolchain/splat`, toolchain file `/workspace/wintoolchain/clang-cl-xwin.cmake`). The owner also asked
+(t168u) for a deep polish report while he tests, then a cleanup pass; not started. The paragraph below is the Nov 29
+state.
+
+**Where things stand (Nov 29).** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
 **0.8.7-na-beta3x** (on beta3w, after t75u: mid-air view fights, a T→G hold that never ended, and early
 predicted landings). It is a **local** test zip (clang-cl + xwin; no GitHub Actions minutes). CURRENT is still
 **beta3p**. CI runs only when we publish CURRENT (and only if the owner asks). Off of UNIFIED HANDOFF still

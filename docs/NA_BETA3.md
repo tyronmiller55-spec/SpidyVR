@@ -860,6 +860,52 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3y: Turn off ASW (Quest Link) by default
+
+The owner, Dec 4 (t168u): "When you build, turn off ASW by default."
+
+This build, one new launcher switch: **Turn off ASW (Quest Link)** (`turn_off_asw`, on by default). Settings
+revision **30** turns it on once; a 0 chosen after revision 30 stays. Off equals beta3x: the beta3s advice line
+only, nothing is run. Our OpenXR mod cannot set ASW itself, so the session script the launcher starts
+(`tools/run_game_vr.py`, step in `tools/asw_off.py`) does it at game launch, after the headset check names the
+runtime and before the game starts:
+
+- Only when the runtime is Meta's (Quest Link) and the switch is on.
+- It finds `OculusDebugToolCLI.exe` through the `OculusBase` environment variable, the registry
+  `HKLM\SOFTWARE\Oculus VR, LLC\Oculus` value `Base` (seen in OVRServer logs under `Wow6432Node`), the runtime
+  manifest's folder, then `%ProgramFiles%\Oculus\Support\oculus-diagnostics\` and
+  `%ProgramFiles%\Meta Horizon\Support\oculus-diagnostics\`.
+- It writes a temporary UTF-8 command file with two lines, `server: asw.Off` and `exit`, runs
+  `OculusDebugToolCLI.exe -f <that file>` hidden, with a 10 s timeout, deletes the file, and never stops the launch.
+- It prints one `ASW: ...` line on the start console and writes it to `%APPDATA%\Spidy\asw-launch.txt`; the stereo
+  module copies that line into `spidy-vr-start.log` as `vr start: ASW: ...` beside the beta3s advice line. A
+  non-Meta session deletes a stale result file.
+
+Sources for the command: the r/oculus guide "Guide for setting Oculus ASW to Off automatically, every time, without
+3rd party tools" (Jan 2024, https://www.reddit.com/r/oculus/comments/197lxiy/), MSFS VR forum "Asynchronous
+Spacewarp setting does not stick" (2021,
+https://forums.flightsimulator.com/t/asynchronous-spacewarp-setting-does-not-stick/346260), and Oculus VR Dash
+Manager issue #4 (https://github.com/KrisIsBackAU/Oculus-VR-Dash-Manager/issues/4). Meta's Oculus Debug Tool page
+(updated Sep 28, 2026, https://developers.meta.com/vr/documentation/native/pc/dg-debug-tool/) documents only the
+window's Service > (PC) Asynchronous Spacewarp = Disabled and says ODT needs administrator rights.
+
+**Does it stick?** Players report the ASW value set this way goes back to Auto / Default when the Oculus app or
+service restarts (MSFS forum thread above). So it runs at every launch, not once. Whether the CLI needs
+administrator rights on the owner's PC is not verified; if it fails, the log says so.
+
+### beta3y checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console should read
+   `0.8.7-na-beta3y`. Unzip into a new folder.
+2. **Quest Link launch.** Press START VR. The start console should show an `ASW: ran "...OculusDebugToolCLI.exe" -f
+   <temp script: server: asw.Off> (exit 0)` line, or a line saying the tool was not found or failed. Check
+   `spidy-vr-start.log` for `vr start: ASW: ...`.
+3. **Optional check.** Open Oculus Debug Tool (Service > (PC) Asynchronous Spacewarp) and see whether it reads
+   Disabled.
+4. **Off check.** Turn off the launcher row Turn off ASW (Quest Link): nothing runs, and the console shows the
+   beta3s advice only.
+5. **Play.** Swings, jumps and landings as in the beta3x checklist; nothing else changed from beta3x.
+
 ## beta3x: mid-air view fights, a hold that never ended, and early predicted landings
 
 The owner, Nov 29 (t75u), after beta3w: "Logs are in. Lot's of jitter, head drift, and delayed
