@@ -1,21 +1,3 @@
-> **NEW FEEDBACK + CANCEL FOLLOW-UP PLAYTEST:** Read FEEDBACK_CANCEL_PLAYTEST.txt first. Native indicators restored and stale-input cancel bypass repaired; full upper-torso alignment work is NOT included yet. No headset outcome claimed. Historical action-frame and diagnostic notes below remain for context.
-
-> **NEW Native Animation action-frame gameplay playtest (0.8.5, unmerged).**
-> Read **ACTION_FRAME_BUILD.txt** for the exact source and **ACTION_FRAME_PLAYTEST.txt** before testing.
-> This is a new compiled hand/action-frame + no-shot grip + physical-contact punch repair, not the older diagnostic-only package.
-> Extract into a new folder; never mix v7 host/rays DLLs. Back up the shared %APPDATA%\Spidy settings/profiles.
-> Headset success is not claimed; the compatibility-build description below is retained as baseline history.
-
-> **Native Animation 0.8.5 compatibility playtest (modified community build).**
-> Preserves the four Nov 8 handoff/glove-frame/forearm-clamp fixes while integrating
-> upstream 0.8.5 presets and categorized settings. Native Animation has its own
-> launcher tab and in-game category. Presets preserve animation preferences;
-> resetting that category does not reset independent movement choices.
-> Extract the entire package to a writable folder outside the game installation,
-> preserving all subfolders, then run **Spidy Launcher.exe**. Headset behavior
-> still needs Quest Link playtesting. Report fork-specific issues at
-> https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation.
-
 SPIDY - VR for Marvel's Spider-Man Remastered
 
 ## SpidyVR Native Animation community build
@@ -171,11 +153,13 @@ allow the Spidy folder and extract it again.
 UPDATES
 -------
 When it starts, the launcher asks GitHub whether a newer Spidy is out. If one
-is, a bar at the top of the Play tab offers it. "Update now" downloads it, checks
-it, puts its files in this folder and starts the new launcher, all in a few
-seconds. Your settings and the reports folder stay. Stop VR and close the
-game first. "Later" asks again at the next start. About > UPDATES checks
-again on request, and its switch turns the check at start off.
+is, a bar at the top of the Play tab offers it. Do not press "Update now" on a
+Native Animation build: that updater installs official Spidy (0.8.8) and
+replaces this community layer. To keep Native Animation, use packages from the
+fork (tyronmiller55-spec/SpidyVR-NativeAnimation), not the launcher's Update
+button. About > UPDATES also says this. "Later" asks again at the next start.
+About > UPDATES checks again on request, and its switch turns the check at
+start off.
 The folder keeps the name it was extracted with (Spidy-0.2.7, say) through
 updates; About shows the version inside.
 
@@ -1679,3 +1663,27 @@ https://github.com/IlyaMez/SpidyVR
 Spidy is a free fan project, not affiliated with or endorsed by Insomniac
 Games, Sony Interactive Entertainment, Marvel or Valve. Third-party licences
 are in THIRD_PARTY_NOTICES.md and docs\licenses.
+
+
+HISTORY (0.8.5 playtest notes)
+------------------------------
+The notes below are from the 0.8.5 playtest packages. They are kept for
+context. They are not a claim about the current Native Animation beta.
+
+> **NEW FEEDBACK + CANCEL FOLLOW-UP PLAYTEST:** Read FEEDBACK_CANCEL_PLAYTEST.txt first. Native indicators restored and stale-input cancel bypass repaired; full upper-torso alignment work is NOT included yet. No headset outcome claimed. Historical action-frame and diagnostic notes below remain for context.
+
+> **NEW Native Animation action-frame gameplay playtest (0.8.5, unmerged).**
+> Read **ACTION_FRAME_BUILD.txt** for the exact source and **ACTION_FRAME_PLAYTEST.txt** before testing.
+> This is a new compiled hand/action-frame + no-shot grip + physical-contact punch repair, not the older diagnostic-only package.
+> Extract into a new folder; never mix v7 host/rays DLLs. Back up the shared %APPDATA%\Spidy settings/profiles.
+> Headset success is not claimed; the compatibility-build description below is retained as baseline history.
+
+> **Native Animation 0.8.5 compatibility playtest (modified community build).**
+> Preserves the four Nov 8 handoff/glove-frame/forearm-clamp fixes while integrating
+> upstream 0.8.5 presets and categorized settings. Native Animation has its own
+> launcher tab and in-game category. Presets preserve animation preferences;
+> resetting that category does not reset independent movement choices.
+> Extract the entire package to a writable folder outside the game installation,
+> preserving all subfolders, then run **Spidy Launcher.exe**. Headset behavior
+> still needs Quest Link playtesting. Report fork-specific issues at
+> https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation.

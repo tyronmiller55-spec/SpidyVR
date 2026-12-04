@@ -15,3 +15,4 @@ Copies of the working plans and the owner's settings restore file. The box copie
 | [handoff-rework.md](handoff-rework.md) | Phase 1 report: unified NA↔SpidyVR handoff (pre-pose, then swap). Wait for a go before code. |
 | [asw-off-link-1128.md](asw-off-link-1128.md) | Nov 28: beta3r played ~50 min on Link 1.210; owner says ASW must be off; how to disable it |
 | [discord-beta3p-posts.md](discord-beta3p-posts.md) | Draft Discord posts for the beta3p CURRENT; the owner posts them himself |
+| [polish-report-1204.md](polish-report-1204.md) | Dec 4 deep polish report on beta3y (`0e0f64d`): 23 findings, 15 A / 8 B |

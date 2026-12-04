@@ -55,6 +55,16 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.7-na-beta3y** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): Turn off ASW (Quest Link) is on by default (revision 30; off equals beta3x, advice only). [Checklist](docs/NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default).
+
+**0.8.7-na-beta3x** (test build, Nov 29; not CURRENT; local zip, no Actions minutes): mid-air view fights, a landing hold that never ended, and landings predicted too early. Off of Unified handoff still plays like beta3r. [Checklist](docs/NA_BETA3.md#beta3x-mid-air-view-fights-a-hold-that-never-ended-and-early-predicted-landings).
+
+**0.8.7-na-beta3w** (test build, Nov 29; not CURRENT; local zip, no Actions minutes): the hanging-line pull eases off when the web goes taut. [Checklist](docs/NA_BETA3.md#beta3w-hanging-line-pull-eases-off-when-the-web-goes-taut).
+
+**0.8.7-na-beta3v2** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): the local Windows launcher loads (SxS manifest fix). Same game as beta3v. [Checklist](docs/NA_BETA3.md#beta3v2-the-local-launcher-loads-on-windows).
+
+**0.8.7-na-beta3v** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): the hanging-line pull stays on the swing arc and no longer fights the taut web. [Checklist](docs/NA_BETA3.md#beta3v-hanging-line-pull-does-not-fight-the-taut-web).
+
 **0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).
 
 **0.8.7-na-beta3t** (test build, Nov 28; not CURRENT): after beta3s made the view 1:1, this keeps the drawn body with the headset so he is not left a metre off. Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3t-the-body-stays-with-the-headset).

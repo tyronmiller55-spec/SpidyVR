@@ -908,6 +908,13 @@ administrator rights on the owner's PC is not verified; if it fails, the log say
 
 ## beta3x: mid-air view fights, a hold that never ended, and early predicted landings
 
+**Known test failure (not caused by later builds):** `spidy_view_step_tests` fails "the frame after a 1 m
+cut is ordinary travel, not another jump" (`tests/view_step_tests.cpp`, the check added in `712188e`). After a
+1 m anchor jump the travel reference adopts the jump, so the next ordinary frame is read as another jump.
+Same failure on the beta3x docs commit `2389c77`. Under Unified handoff the tracked-eye hold can act on that
+leftover. This is polish-report finding 2 (class B); do not treat it as a new regression.
+
+
 The owner, Nov 29 (t75u), after beta3w: "Logs are in. Lot's of jitter, head drift, and delayed
 landings but, the general motion is smoother than ever."
 

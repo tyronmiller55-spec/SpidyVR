@@ -24,9 +24,11 @@ Controls). In the headset, use the **NA ·** tabs in the menu, and **NA · HELP*
   the game can't turn him yet, his upper body turns so you never look behind him (**Body follows view**, on).
 - **Camera feel controls.** **NA · CAMERA** sets how much of the animation's motion reaches your view (CAMERA
   MOTION, PITCH, ROLL, BOB) and how much it's smoothed (STABILIZATION). Lower is calmer.
-- **Smooth hand-offs.** Switching between animation and SpidyVR (landing, jumping, starting a swing) blends
-  instead of snapping, and **Smooth view handoff** (on) glides out what's left, never more than 2 cm or 1 degree a
-  frame your head didn't make. **NA · HANDOFF** tunes how fast.
+- **Smooth hand-offs.** Switching between animation and SpidyVR (landing, jumping, starting a swing) uses
+  **Unified handoff** (on by default since beta3s): the incoming body is pre-posed to your headset and handed over
+  in one frame. If you turn Unified handoff off, **Smooth view handoff** glides out what's left after a real
+  landing switch, never more than 2 cm or 1 degree a frame your head didn't make (the cap does not run during
+  swings, zips, reseats or SpidyVR's air). **NA · HANDOFF** tunes how fast.
 - **Taking control mid-animation.** Tilt the left stick or squeeze a grip during a game jump or move to take
   the body over at once. Shooting a web on the ground or a perch does it too.
 - **Showtime.** Hold **X + B** for a moment to step outside Spider-Man and watch him from behind. Use the right

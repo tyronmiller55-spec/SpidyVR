@@ -3,8 +3,9 @@
 The owner, 28 November 2026 (t70u): test zips should not spend GitHub Actions minutes.
 Run CI only when we publish CURRENT, and only if the owner asks.
 
-`/workspace/spidy-local-build.sh <label>` builds the same player layout as
-`tools/package.ps1` (89 files, `Spidy-0.8.7-player-torso-<sha7>/`) and writes
+`tools/local-build.sh <label>` (same script as `/workspace/spidy-local-build.sh` on the work box) builds the
+same player layout as `tools/package.ps1`. The zip has **89 files** before beta3y and **90 files from beta3y**
+(after `tools/asw_off.py` was added), under `Spidy-0.8.7-player-torso-<sha7>/`, and is written to
 `/workspace/animated-hybrid-build/Spidy-0.8.7-na-<label>-win64-<sha7>.zip`.
 
 ## How it is compiled
@@ -36,7 +37,8 @@ Run CI only when we publish CURRENT, and only if the owner asks.
 ## What it is not
 
 This is not a byte-for-byte MSVC CI binary. A local zip of the beta3t sources had
-the **same 89 file names** as
+the **same file names** as the matching CI zip of that source (89 before beta3y, 90 from beta3y);
+a local zip of the beta3t sources had the same 89 file names as
 `Spidy-0.8.7-na-beta3t-win64-abbe2e2.zip`; compiled binaries were somewhat larger
 (clang-cl vs MSVC). The shipped `bhaptics_library.dll` matched byte-for-byte.
 
@@ -53,6 +55,22 @@ Other caveats:
   protocol tests that do not import `winreg`) are run as part of the script.
   `core_tests` and most protocol suites need Windows.
 
+
+## Dec 4 pitfalls (re-creating the toolchain)
+
+The box was replaced before beta3y, and the toolchain had to be rebuilt. These are easy to miss:
+
+- **WinRT header case.** On a case-sensitive filesystem, add Pascal.Case symlinks next to the SDK's
+  lowercase names, e.g. `Windows.Media.Control.h`. Keep the `.h` extension lowercase. `weakreference.h`
+  also needs lowercase symlinks across the splat.
+- **`INCLUDE` for llvm-rc.** The resource compile needs `INCLUDE` set to the SDK `um`, `shared`, `ucrt`,
+  `winrt` and MSVC include dirs, or `winres.h` is not found.
+- **Re-apply `-MD` → `-MT` after every configure.** OpenXR's older CMake still defaults to `-MD`. CMake
+  can regenerate the Ninja files and restore it; the script must patch `FLAGS` lines again after each
+  configure, and point `lld-link` at `tools/lld-link-uac-no.py`.
+- **Paths.** Defaults are `/workspace/wintoolchain` (toolchain and objects), `/workspace/animated-hybrid-build`
+  (zips), and this repo as the source. Override with `SPIDY_TOOLCHAIN` and `SPIDY_ZIP_OUT`.
+
 ## Do not start Actions for a test zip
 
 The only workflow in this repo is `.github/workflows/release.yml`. It starts on
@@ -63,5 +81,6 @@ build. Do not edit the workflow file.
 ## One-shot
 
 ```bash
-/workspace/spidy-local-build.sh beta3u
+tools/local-build.sh beta3y
+# on the work box, the same script is also /workspace/spidy-local-build.sh
 ```
