@@ -478,15 +478,12 @@ struct Values {
     // (angular momentum). A double tap up zips, down heals. Off by default.
     // LEG STIFFNESS, LEG DAMPING: percent of the springs' defaults (1.6 Hz,
     // 0.35); LEG COUPLING: percent of the legs' full turn on the body.
-    // leg_double_tap_ms (spidy_vr.ini only): the double tap's window; unused
-    // since November 12 (engaged legs never zip or heal), kept so old files
-    // read the same. November 12 (t67u, leg_hold.hpp): the legs engage while
+    // November 12 (t67u, leg_hold.hpp): the legs engage while
     // Y+X are held and stay while the right stick is moved; neutral ends
     // them. No setting (the thumb rest tap and leg_toggle_input are gone; an
-    // old leg_toggle_input line is ignored).
+    // old leg_toggle_input or leg_double_tap_ms line is ignored).
     bool legControl = false;
     int legStiffnessPct = 100, legDampingPct = 100, legCouplingPct = 50;
-    int legDoubleTapMs = 300;
     // RUN SPEED, percent (the tab's RUN SPEED; Swing::setRunSpeedPercent):
     // scales the speed SpidyVR's OWN ground run (SPIDY RUN and RUN FROM
     // STANDING) puts the body at, 50 to 200. The game's native run/sprint is

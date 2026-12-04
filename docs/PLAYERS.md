@@ -819,9 +819,9 @@ FLIPS off)
   LEG DAMPING .......... how fast the swing settles (100%, 25 to 200%)
   LEG COUPLING ......... how much the legs turn your body (50%, OFF to 100%)
   spidy_vr.ini ......... leg_control, leg_stiffness_pct, leg_damping_pct,
-                         leg_coupling_pct, and leg_double_tap_ms (300 unless
-                         you set 150 to 600: the double tap's window). Kept
-                         with your own settings, not in shared profiles
+                         and leg_coupling_pct. Kept with your own settings,
+                         not in shared profiles. An old leg_double_tap_ms
+                         line is ignored.
   Off, or not in the air: the right stick is as it always was (turn, zip,
   heal)
 
