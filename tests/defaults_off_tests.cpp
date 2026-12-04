@@ -27,7 +27,7 @@ void check(bool ok, const char* what) {
 }
 
 int main() {
-    check(movementDefaultsRevision == 29, "this tree is not at revision 29");
+    check(movementDefaultsRevision == 30, "this tree is not at revision 30");
     check(!Values{}.crimeRun && Values{}.crimeStartScore == 20000 && Values{}.crimeHud && Values{}.crimeRealCrimes,
           "Crime Run's defaults (off, 20,000, HUD, real crimes)");
     const std::string onlyRev = "movement_defaults=23\n";
@@ -68,7 +68,7 @@ int main() {
 
     const std::string text = tabOnlyText(Values{});
     check(text.find("crime_run=0\n") != std::string::npos, "the defaults' text did not carry crime_run=0");
-    check(text.find("movement_defaults=29\n") != std::string::npos, "the defaults' text did not carry movement_defaults=29");
+    check(text.find("movement_defaults=30\n") != std::string::npos, "the defaults' text did not carry movement_defaults=30");
 
     // Revision 25 (beta3n): the walls' feel comes on once; a 0 chosen after it stays; off is beta3m's wall.
     const std::string rev24 = "movement_defaults=24\nwall_run_push=0\nwall_fling_any_way=0\nsticky_palms=0\nhandstand_grip_hold=0\n";
@@ -125,6 +125,19 @@ int main() {
     const std::string kept29 = "movement_defaults=29\nunified_handoff=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept29), kept29).unifiedHandoff,
           "a 0 chosen after revision 29 was overwritten");
+    // Revision 30 (beta3y): TURN OFF ASW (QUEST LINK) comes on once; a 0 chosen after it stays; others untouched.
+    check(Values{}.turnOffAsw, "TURN OFF ASW (QUEST LINK)'s default (on)");
+    const std::string rev29 = "movement_defaults=29\nturn_off_asw=0\nunified_handoff=0\nbody_follows_view=0\n";
+    const Values m29 = withMovementDefaults(withTabOnly({}, rev29), rev29);
+    check(m29.turnOffAsw, "revision 30 did not turn TURN OFF ASW (QUEST LINK) on once");
+    check(!m29.unifiedHandoff && !m29.bodyFollowsView, "revision 30 changed another switch chosen before it");
+    check(m29.movementDefaults == 30, "revision 30 was not remembered");
+    const std::string kept30 = "movement_defaults=30\nturn_off_asw=0\n";
+    check(!withMovementDefaults(withTabOnly({}, kept30), kept30).turnOffAsw,
+          "a 0 chosen after revision 30 was overwritten");
+    check(tabOnlyText(Values{}).find("turn_off_asw=1\n") != std::string::npos, "turn_off_asw is not written");
+    const std::string read30 = "turn_off_asw=0\n";
+    check(!withTabOnly({}, read30).turnOffAsw, "turn_off_asw=0 was not read");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;

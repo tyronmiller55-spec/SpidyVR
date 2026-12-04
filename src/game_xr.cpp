@@ -1270,6 +1270,29 @@ DWORD WINAPI run(void*) {
             diag_log::durable("vr start: advice: on Meta Quest Link, set Oculus Debug Tool > "
                               "(PC) Asynchronous Spacewarp = Disabled (advice only; the game does "
                               "not change it)");
+        // TURN OFF ASW (QUEST LINK) (beta3y): what the session's launch step did (tools/asw_off.py writes
+        // %APPDATA%\Spidy\asw-launch.txt). Logging only; this module does not run the tool.
+        if (xr_connect::metaRuntime(runtime.runtimeName().c_str())) {
+            PWSTR folder{};
+            if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &folder)) && folder) {
+                const std::wstring path = std::wstring(folder) + L"\\Spidy\\asw-launch.txt";
+                CoTaskMemFree(folder);
+                const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                                nullptr, OPEN_EXISTING, 0, nullptr);
+                if (file != INVALID_HANDLE_VALUE) {
+                    char buffer[1024]{};
+                    DWORD got{};
+                    if (ReadFile(file, buffer, sizeof(buffer) - 1, &got, nullptr) && got) {
+                        std::string text(buffer, got);
+                        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+                            text.pop_back();
+                        const std::string line = "vr start: " + text;
+                        diag_log::durable(line.c_str());
+                    }
+                    CloseHandle(file);
+                }
+            }
+        }
         connecting = false;
         D3D12Renderer overlay;
         overlay.initialize(device.Get(), queue);

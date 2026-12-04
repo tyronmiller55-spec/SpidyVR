@@ -1860,6 +1860,18 @@ void App::nativeAnimation(ImVec2 origin, ImVec2 size) {
                        tabChanged = true;
                    }
                });
+        option("Turn off ASW (Quest Link)",
+               "At launch, when the VR runtime is Meta Quest Link, Spidy runs Meta's Oculus Debug Tool command-line "
+               "tool to set Asynchronous Spacewarp off. If the tool is missing or fails, the console and "
+               "spidy-vr-start.log say so and the advice below stays. Oculus can put ASW back to Auto when its "
+               "service restarts, so this runs at every launch. Off: advice only, as beta3x. Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.turnOffAsw;
+                   if (toggle("##turnoffasw", &on)) {
+                       tabOnly_.turnOffAsw = on;
+                       tabChanged = true;
+                   }
+               });
         option("Body follows in fights",
                "With Body follows view: in a fight's 3 s tail the hard catch (100 degrees) may turn him too. "
                "Off: in a fight he waits and only his drawn body turns. Default: off.",
@@ -3605,8 +3617,12 @@ void App::options(ImVec2 origin, ImVec2 size) {
                 ImGui::Dummy(ImVec2(0, S(6)));
                 ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + ImGui::GetContentRegionAvail().x);
                 ImGui::TextUnformatted(
-                    "On Meta Quest Link, set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool "
-                    "(Service). This is advice only; the game does not change that setting.");
+                    tabOnly_.turnOffAsw
+                        ? "On Meta Quest Link, Turn off ASW (Quest Link) asks Meta's Oculus Debug Tool command-line "
+                          "tool to set (PC) Asynchronous Spacewarp to Disabled at every launch. If it cannot, the "
+                          "console says so: set it in Oculus Debug Tool (Service) yourself."
+                        : "On Meta Quest Link, set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool "
+                          "(Service). This is advice only; the game does not change that setting.");
                 ImGui::PopTextWrapPos();
             }
         }

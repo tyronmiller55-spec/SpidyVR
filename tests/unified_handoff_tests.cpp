@@ -26,7 +26,7 @@ int main() {
     check(!bypassClassic(false), "off leaves the classic view-hiding stack");
     check(bypassClassic(true), "on bypasses the classic stack");
     check(vr_settings::Values{}.unifiedHandoff, "UNIFIED HANDOFF defaults on");
-    check(vr_settings::movementDefaultsRevision == 29, "this tree is at revision 29");
+    check(vr_settings::movementDefaultsRevision == 30, "this tree is at revision 30");
 
     // Already matched: residual is zero, ready to swap, pass bar holds.
     const Residual z = residual({0, 1, 0}, 0, {0, 0, 5}, {0, 1, 0}, 0, {0, 0, 5});

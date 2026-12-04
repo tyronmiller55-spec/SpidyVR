@@ -3393,6 +3393,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_cap_mm", nullptr, &Values::smoothViewCapMm},
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
     {"unified_handoff", &Values::unifiedHandoff, nullptr},
+    {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
     {"kick_lunge", &Values::kickLunge, nullptr},
@@ -3759,6 +3760,12 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // glide / comfort-cap stack).
         v.unifiedHandoff = true;
         // BETA3S MIGRATION END
+    }
+    if (seen < 30) {
+        // Revision 30 (0.8.7-na-beta3y; the owner, Dec 4 t168u): TURN OFF ASW (QUEST LINK) comes on once (a new
+        // key); a 0 chosen after this revision stays. Off equals beta3x (the ASW advice only).
+        v.turnOffAsw = true;
+        // BETA3Y MIGRATION END
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

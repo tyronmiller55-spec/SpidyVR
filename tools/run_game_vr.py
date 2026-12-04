@@ -35,6 +35,7 @@ import game_freeze
 from session_summary import write_summary
 import vr_display
 import xr_runtime
+import asw_off
 
 GAME_HOOKS = (*HOOKS, 0x2e67010, 0x1fbe360, 0x1fbda50, 0xa7b3a0, 0x1f9db60,
               0x18a0bb0, 0x189bd30, 0x186cc00, 0x1846c20, 0x19223e0,
@@ -2652,6 +2653,9 @@ def session(a, startup):
     print(f'Headset check: found at {clock_text(first_check)}.', flush=True)
     runtime['headset_checks'] = [dict(at=round(first_check, 3), found=True)]
     startup.fields['xr_runtime'] = runtime
+    # TURN OFF ASW (QUEST LINK) (beta3y): on Meta's runtime, with the switch on, run OculusDebugToolCLI
+    # with "server: asw.Off" before the game starts. Never stops the launch (tools/asw_off.py).
+    asw_off.launch(runtime.get('name'), manifest)
     links = network_links()
     startup.fields['network'] = links
     if link_warning(links, runtime.get('name')):

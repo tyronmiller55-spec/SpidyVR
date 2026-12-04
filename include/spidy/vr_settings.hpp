@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 29; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 30; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -440,6 +440,12 @@ struct Values {
     // stack (landing snap, place, glides, takeover blends, the comfort cap on a switch) is idle.
     // Off equals beta3r. Default: on.
     bool unifiedHandoff = true;
+    // TURN OFF ASW (QUEST LINK) (0.8.7-na-beta3y, settings revision 30; the owner, Dec 4 t168u: "turn off ASW by
+    // default"; tools/asw_off.py): at game launch, when the session's OpenXR runtime is Meta's, the session runs
+    // Meta's OculusDebugToolCLI.exe with a temporary command file "server: asw.Off" / "exit". A missing tool or a
+    // failure is logged (start console, spidy-vr-start.log) and the beta3s advice stays; the launch never fails.
+    // Off: nothing runs, advice only, as beta3x. Default: on. turn_off_asw.
+    bool turnOffAsw = true;
     // SMOOTHING (the tab's SMOOTHING; Off|Low|Medium|High|Max, default Off):
     // ease the view toward the headset's look. Translation stays current, so
     // leaning and travel do not trail. Not a Settings / Command field.
@@ -1623,7 +1629,7 @@ std::string tabOnlyText(const Values&);
 // key, or whose value is no whole number, is passed over.
 Values withTabOnly(Values, std::string_view text);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 29;
+inline constexpr int movementDefaultsRevision = 30;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a
