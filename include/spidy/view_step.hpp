@@ -202,8 +202,10 @@ class Measure {
         // A one-frame cut must not freeze the travel reference: the next pendulum
         // step would then look like another jump (beta3w, t75u). Leftover is still
         // measured against last frame's travel; we then adopt the travel that
-        // actually happened.
-        if (!sourceCut && finite(actualAnchorStep))
+        // actually happened, except a >= 1 m anchor jump: adopting that jump made
+        // the next ordinary frame look like another jump (beta3x test; the owner,
+        // t168s1053). Keep the pre-jump travel in that case.
+        if (!sourceCut && finite(actualAnchorStep) && length(actualAnchorStep) < 1.f)
             lastAnchorStep_ = actualAnchorStep;
         else
             lastAnchorStep_ = finite(anchorStep) ? anchorStep : Vec3{};
