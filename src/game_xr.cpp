@@ -1264,15 +1264,13 @@ DWORD WINAPI run(void*) {
             }
             runtime.initialize(device.Get(), queue, config.eyeSize, config.renderScale);
         }
-        // ASW advice (the owner, Nov 28 t66u/t67u): Meta Link's Asynchronous Spacewarp
-        // can break a session. Advice only; the game never writes that setting.
-        if (xr_connect::metaRuntime(runtime.runtimeName().c_str()))
-            diag_log::durable("vr start: advice: on Meta Quest Link, set Oculus Debug Tool > "
-                              "(PC) Asynchronous Spacewarp = Disabled (advice only; the game does "
-                              "not change it)");
-        // TURN OFF ASW (QUEST LINK) (beta3y): what the session's launch step did (tools/asw_off.py writes
-        // %APPDATA%\Spidy\asw-launch.txt). Logging only; this module does not run the tool.
+        // ASW advice (the owner, Nov 28 t66u/t67u; wording, Dec 4 polish):
+        // Meta Link's Asynchronous Spacewarp can break a session. The line
+        // depends on Turn off ASW (Quest Link): when on, point at the ASW:
+        // result from tools/asw_off.py; when off, keep the beta3x advice-only
+        // wording. Logging only; this module does not run the tool.
         if (xr_connect::metaRuntime(runtime.runtimeName().c_str())) {
+            std::string aswResult;
             PWSTR folder{};
             if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &folder)) && folder) {
                 const std::wstring path = std::wstring(folder) + L"\\Spidy\\asw-launch.txt";
@@ -1283,14 +1281,25 @@ DWORD WINAPI run(void*) {
                     char buffer[1024]{};
                     DWORD got{};
                     if (ReadFile(file, buffer, sizeof(buffer) - 1, &got, nullptr) && got) {
-                        std::string text(buffer, got);
-                        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
-                            text.pop_back();
-                        const std::string line = "vr start: " + text;
-                        diag_log::durable(line.c_str());
+                        aswResult.assign(buffer, got);
+                        while (!aswResult.empty() && (aswResult.back() == '\n' || aswResult.back() == '\r'))
+                            aswResult.pop_back();
                     }
                     CloseHandle(file);
                 }
+            }
+            const bool switchOff = aswResult.find("is off; advice only") != std::string::npos ||
+                                   aswResult.find("advice only, as beta3x") != std::string::npos;
+            const bool switchOn = !aswResult.empty() && !switchOff;
+            if (switchOn)
+                diag_log::durable("vr start: advice: Turn off ASW (Quest Link) is on; see the ASW: line");
+            else
+                diag_log::durable("vr start: advice: on Meta Quest Link, set Oculus Debug Tool > "
+                                  "(PC) Asynchronous Spacewarp = Disabled (advice only; the game does "
+                                  "not change it)");
+            if (!aswResult.empty()) {
+                const std::string line = "vr start: " + aswResult;
+                diag_log::durable(line.c_str());
             }
         }
         connecting = false;
@@ -4016,6 +4025,7 @@ DWORD WINAPI run(void*) {
                     // Spidey's grunt (no smoke). No sound IDs are known yet: they wait
                     // for the SOUND TRACE headset session (1008510). Play them where
                     // `sidestepFired` is set below, once known.
+                    // Open item: docs/HANDOFF_NA.md section 0.8 (jump grunt / audio clips).
                     sidestepFired = false;
                     {
                         const auto ss = sidestep::paramsOf(values);
@@ -4101,6 +4111,7 @@ DWORD WINAPI run(void*) {
                                                  static_cast<int>(burst.stopSeconds * 1000 + .5f),
                                                  sidestepTrigger.chain(), ss.iframes ? "on" : "off");
                                 // TODO(sidestep sound): play the burst's sound and Spidey's grunt here.
+                                // Open item: docs/HANDOFF_NA.md section 0.8 (jump grunt / audio clips).
                             } else {
                                 ++sidestepRefused;
                                 sidestepTrigger.stop();
@@ -4886,6 +4897,7 @@ DWORD WINAPI run(void*) {
                     // own event, no smoke), held for the owner as a point jump's takeoff.
                     // TODO(handstand sound): the push-off's sound and Spidey's grunt; no
                     // sound IDs yet (the SOUND TRACE session, 1008510).
+                    // Open item: docs/HANDOFF_NA.md section 0.8 (jump grunt / audio clips).
                     {
                         const auto& hs = motion.handstand;
                         // F2: every inverted touchdown, and which way it went.

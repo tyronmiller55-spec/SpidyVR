@@ -495,16 +495,22 @@ ASW_ADVICE = (
     'On Meta Quest Link, set Asynchronous Spacewarp to Disabled in Oculus Debug Tool '
     '(Service > (PC) Asynchronous Spacewarp). This is advice only; the game does not change that setting.'
 )
+ASW_ADVICE_ON = (
+    'On Meta Quest Link, Turn off ASW (Quest Link) is on; see the ASW: line for whether Meta\'s tool ran.'
+)
 
 
-def asw_advice_line(runtime_name):
+def asw_advice_line(runtime_name, enabled=None):
     """A start-console line when this session's runtime is Meta's (Quest Link). None otherwise.
 
-    Advice only: the game never writes the Oculus Debug Tool setting.
+    When Turn off ASW (Quest Link) is on, point at the ASW: line from asw_off.launch.
+    When it is off, keep the beta3x advice-only wording.
     """
-    if re.search(r'oculus|meta quest|meta horizon', runtime_name or '', re.I):
-        return ASW_ADVICE
-    return None
+    if not re.search(r'oculus|meta quest|meta horizon', runtime_name or '', re.I):
+        return None
+    if enabled is None:
+        enabled = asw_off.read_setting()
+    return ASW_ADVICE_ON if enabled else ASW_ADVICE
 
 
 def preflight(requested):
