@@ -84,7 +84,7 @@ Spidy chains its hooks in front of other mods (e.g. Manhattan Skies). If the SPI
 
 ## TROUBLESHOOTING
 
-A 0xC0000409 at close is not a crash. A mid-play fault writes a .mdmp. Logs are in the reports folder: post the newest three files on Discord. On Meta Quest Link, turn ASW off in Oculus Debug Tool (Service). Set (PC) Asynchronous Spacewarp to Disabled. Since beta3y the launcher switch Turn off ASW (Quest Link) (on by default) does this at every launch through Meta's Oculus Debug Tool command-line tool; if that fails, the console and spidy-vr-start.log say so, and you can still do it by hand.
+A 0xC0000409 at close is not a crash. A mid-play fault writes a .mdmp. Logs are in the reports folder: post the newest three files on Discord. On Meta Quest Link, turn ASW off in Oculus Debug Tool (Service). Set (PC) Asynchronous Spacewarp to Disabled. Turn off ASW (Quest Link) does it.
 
 ## Every NA setting and its default
 
