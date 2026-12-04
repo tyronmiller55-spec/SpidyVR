@@ -860,6 +860,48 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3aa: Pin feet at a switch, and side flips on a held A
+
+Two owner picks on Dec 4. **Side flips on a held A** (t172s1080, option 2 of
+[plans/sidestep-flip-split-1204.md](plans/sidestep-flip-split-1204.md)) and **Pin feet at a switch** (t175u, "Do
+both feet pins and let's see", F1 and F2 of [plans/floating-1204.md](plans/floating-1204.md)). Settings revision
+**31** turns both on once; a value chosen after it stays. Off of both plays as beta3z. CURRENT is unchanged
+(beta3p). Package: `Spidy-0.8.7-na-beta3aa-win64-<commit>.zip` (local build, no Actions).
+
+1. **PIN FEET AT A SWITCH** (`unified_feet_lock`, launcher row **Pin feet at a switch**: Off / Every switch /
+   Surfaces only; default **Every switch**). Unified handoff put the tracking space on the shown eyes
+   (`adoptEyes`) and nothing re-locked it, so your view, hands, webs and his drawn body stayed off the ground,
+   a perch or a wall by a median 0.28 m across and 0.27 m under (older logs, same quantity), up to 1 m and
+   more, for about half of play. **Every switch** puts the floor back on his feet (`lockToFeet`, the position
+   lock of beta3r) and eases the view onto it: on the swap frame the view is exactly where it was, then it
+   glides at most 2 m/s (the height on its own 275 ms fade), with no punch hold. **Surfaces only** does that
+   where the swing reports ground, a perch or a wall under him at the switch; a pure-air entry (swing, jump
+   timer, flip break, grip cancel) keeps the 1:1 view and the offset bleeds away at 0.3 m/s, faster as the
+   predicted landing nears (at most 2 m/s), so it is nearly zero by touchdown. **Off** is beta3z. The heading
+   is never written. Idle with Unified handoff off.
+2. **SIDE FLIPS ON A HELD A** (`side_flip_hold`, on). Stand still, hold the left stick to a side, then hold A
+   and let go 0.25 to 0.5 s after the press: a side flip. A quick tap stays the jump or the sidestep, a hold
+   past 0.5 s stays the charged leap, forward and back flips stay A taps. The cost: with the stick to a side
+   while standing, a light charged leap released in that window is now a flip. Off is the A tap of beta3z.
+3. **Logging only** (no play change, also with the pin off): `unified feet lock (logging only):` lines give
+   the rig floor's distance from his feet (m across, m high) at each switch, 1 s into the stint and at
+   VR->anim, plus the mode and whether a surface was under him.
+
+### beta3aa checklist
+
+1. **Use this zip, not official 0.8.8.** Leave Update alone. The console should read `0.8.7-na-beta3aa`.
+2. **Floating.** Point jump off the ground, a perch and a wall, wall runs, punches: he should not hover off the
+   surface, and the view should settle onto him in a moment, not stay offset. Try each of Off, Every switch and
+   Surfaces only (Native Animation tab, **Pin feet at a switch**).
+3. **Comfort.** Watch for a slide of the view just after a switch (it should stay under 2 m/s and be over in
+   about a quarter second) and, in Surfaces only, for the view drifting in the air.
+4. **Side flip.** Left stick to a side, hold A about a third of a second, let go: a side flip. A tap still
+   jumps; holding A longer still charges the leap.
+5. **Off check.** `unified_feet_lock=0` and `side_flip_hold=0` (or the launcher rows) play as beta3z. The restore
+   ini ([plans/spidy_vr-beta3p-restore.ini](plans/spidy_vr-beta3p-restore.ini)) has both off at revision 31.
+6. **Logs to send.** A session with point jumps off the ground, a perch and a wall, a wall run, a swing and a
+   landing: the `unified feet lock (logging only):` lines, `position lock:` lines and `view jump:` lines.
+
 ## beta3z: polish cleanup and signed-off fixes
 
 The owner, Dec 4 (t168u): after the polish report, clean things up; then widget t168s1053 signed off

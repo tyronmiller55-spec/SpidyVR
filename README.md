@@ -55,6 +55,8 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.7-na-beta3aa** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): **Pin feet at a switch** (Every switch by default; Surfaces only; Off is beta3z) puts your floor back on his feet after a switch into SpidyVR so he does not float off the ground, perches or walls; **Side flips on a held A** (hold the stick to a side, hold A, let go 0.25 to 0.5 s later). Revision 31. [Checklist](docs/NA_BETA3.md#beta3aa-pin-feet-at-a-switch-and-side-flips-on-a-held-a).
+
 **0.8.7-na-beta3z** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): polish cleanup and five signed-off fixes (restore ini for beta3p on beta3y+, view-step after a 1 m jump, one Meta check, stamped ASW result, unused leg setting removed). Revision stays 30. [Checklist](docs/NA_BETA3.md#beta3z-polish-cleanup-and-signed-off-fixes).
 
 **0.8.7-na-beta3y** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): Turn off ASW (Quest Link) is on by default (revision 30; off equals beta3x, advice only). [Checklist](docs/NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default).

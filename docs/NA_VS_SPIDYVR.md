@@ -29,6 +29,9 @@ Controls). In the headset, use the **NA ·** tabs in the menu, and **NA · HELP*
   in one frame. If you turn Unified handoff off, **Smooth view handoff** glides out what's left after a real
   landing switch, never more than 2 cm or 1 degree a frame your head didn't make (the cap does not run during
   swings, zips, reseats or SpidyVR's air). **NA · HANDOFF** tunes how fast.
+- **Feet stay under you at a switch.** **Pin feet at a switch** (Every switch by default) puts your floor onto
+  Spider-Man's feet when you move into SpidyVR, easing your view there at most 2 m/s, so he doesn't float off
+  the ground, a perch or a wall. Surfaces only does it where something is under him. Off is beta3z.
 - **Taking control mid-animation.** Tilt the left stick or squeeze a grip during a game jump or move to take
   the body over at once. Shooting a web on the ground or a perch does it too.
 - **Showtime.** Hold **X + B** for a moment to step outside Spider-Man and watch him from behind. Use the right
@@ -38,8 +41,9 @@ Controls). In the headset, use the **NA ·** tabs in the menu, and **NA · HELP*
 
 - **Point jump.** Press **A + B** together (or hold B, then A) to jump where you're looking. Tap for a hop, or
   hold up to a second for a leap. Plain **A** is still the game's own jump.
-- **Flips on A.** Hold the left stick a way and tap A to flip that way. In the air, tap A twice to turn upside
-  down.
+- **Flips on A.** Hold the left stick forward or back and tap A to flip that way. To a side, hold the stick,
+  then hold A and let go a quarter to half a second later (**Side flips on a held A**, on; a tap is still the
+  jump or the sidestep, and holding longer is the charged leap). In the air, tap A twice to turn upside down.
 - **Wall slide and wall run.** Near a wall you slide down it, with a classic wall-slide leg pose. Push the left
   stick toward the wall to blend smoothly into a wall run that way. Let go to slide again.
 - **Grip on walls.** Squeeze a grip with your palm on the wall to stick, then crawl as usual. While you grip, a

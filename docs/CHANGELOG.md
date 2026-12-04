@@ -3,10 +3,30 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
-**Unreleased (after beta3z, not in that zip):** the three `blockedBy` gate chains (point jump,
-sidestep, ground flip) share one prefix helper in `include/spidy/move_block.hpp`. Each site keeps
-its later reasons in the same order, including prompt A vs A|B. Reason strings are unchanged. A
-unit test compares every input mix to a copy of the old chains.
+**0.8.7-na-beta3aa (December 4, after t172s1080 and t175u; branch `feat/087-next`, on beta3z):** a test package built
+**locally** ([checklist](NA_BETA3.md#beta3aa-pin-feet-at-a-switch-and-side-flips-on-a-held-a)). CURRENT is
+unchanged (beta3p). Settings revision **31**.
+
+- **Pin feet at a switch** (`unified_feet_lock`: 0 off = beta3z, 1 every switch, 2 surfaces only; default 1; the
+  owner, t175u). Unified handoff's anim -> SpidyVR switch left the tracking floor off the actor's feet for the
+  whole stint ([plans/floating-1204.md](plans/floating-1204.md)). Mode 1 locks to the feet at every switch and
+  eases the view onto the lock from the swap frame's eyes (at most 2 m/s, height on its own fade, no punch hold);
+  mode 2 does that where ground, a perch or a wall is under him, and bleeds a pure-air entry's offset away
+  (0.3 m/s up to 2 m/s near the predicted landing). The unified hold's continuity shift stands down while the
+  ease runs. Never writes view yaw. Tests: `unified_feet_lock` (311 checks), `defaults_off`.
+  The research doc's ":11740" second call site was the no-feet fallback of the old path, not a unified site;
+  there is one unified switch site.
+- **Side flips on a held A** (`side_flip_hold`, on; the owner, t172s1080 option 2): hold the left stick to a
+  side, hold A and let go 0.25-0.5 s after the press. A tap is unchanged, A held past 0.5 s is the leap. A
+  light charged leap with the stick to a side, standing, released in that window is now a flip. Off is
+  beta3z's tap (commit `9a5e4a3`).
+- **Logging only:** `unified feet lock (logging only):` lines (rig floor vs his feet at a switch, 1 s in, and at
+  VR->anim). The beta3p restore ini is at revision 31 with `side_flip_hold=0` and `unified_feet_lock=0`.
+- The `unified_handoff` test's revision cite is 31.
+- The three `blockedBy` gate chains (point jump, sidestep, ground flip) share one prefix helper in
+  `include/spidy/move_block.hpp` (`31ffce4`, after beta3z, now in this build). Each site keeps its later
+  reasons in the same order, including prompt A vs A|B. Reason strings are unchanged. A unit test compares
+  every input mix to a copy of the old chains.
 
 **0.8.7-na-beta3z (December 4, after the owner's t168s1053 sign-off on five polish
 items and t169u "I'll wait for that build"; branch `feat/087-next`, on beta3y):** a

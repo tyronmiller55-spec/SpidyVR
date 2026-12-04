@@ -756,6 +756,25 @@ Slow motion (as in Blade & Sorcery)
                          itself slows time for). A flurry of blows slows
                          time once, not for every blow
 
+Ground flips (DIRECTIONAL FLIPS, on by default; the left stick and A)
+  Stick to a side, hold A, let go 0.25 to 0.5 s after pressing it: a side flip
+                         (SIDE FLIPS ON A HELD A, on by default; standing)
+  Stick ahead or back, tap A (let go within 0.18 s): a front flip or backflip
+  A quick tap ......... the game's jump, or the sidestep after a flick
+  A held past 0.5 s ... the charged leap, as before
+  With the stick to a side while standing, a light charged leap let go in that
+  quarter-to-half-second window is a flip. Turn the row off to get the old
+  tap flip back.
+
+Pin feet at a switch (Native Animation tab; with UNIFIED HANDOFF)
+  Every switch (default) ... when you move from the animation into SpidyVR, your
+                         floor goes onto his feet and your view eases there
+                         (at most 2 m/s), so he does not float off the ground,
+                         a perch or a wall
+  Surfaces only ........ the same where something is under him; in the air the
+                         offset fades away by touchdown
+  Off .................. as beta3z: your view stays exactly where it was
+
 Flips (experimental, off until you switch FLIPS on in Settings > VR FLIPS or
 in the launcher's options)
   Right stick in the air turns you head over heels about your head, as

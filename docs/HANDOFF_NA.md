@@ -16,6 +16,21 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 ## 0. Start here (Nov 28)
 
+**Update Dec 4 (beta3aa).** Owner picks t172s1080 (side flips on a held A) and t175u ("Do both feet pins and let's
+see"). **0.8.7-na-beta3aa** is beta3z plus **Side flips on a held A** (`side_flip_hold`, `9a5e4a3`) and **Pin feet at a switch**
+(`unified_feet_lock` 0 off = beta3z / 1 every switch / 2 surfaces only, default 1; `ecbf35c`), both turned on once by
+settings revision **31**. Why: Unified handoff (beta3s) kept the tracking floor off Spidey's feet for the whole SpidyVR stint,
+so he floated off ground, perches and walls (research [plans/floating-1204.md](plans/floating-1204.md); no beta3s-beta3z log
+exists, the sizes come from pre-unified logs). The pin: `unified_feet_lock.hpp`, the unified branch at the G->T switch in
+`game_xr.cpp` (one site; the research doc's second call site was the no-feet fallback), `GameTrackingRig::offsetFromLock` /
+`shiftOrigin`. **Read next:** `unified feet lock (logging only):` lines in the owner's log (rig floor m across / m high of
+his feet at each switch, 1 s in, at VR->anim), plus `position lock:` and `view jump:` lines. If the floating is gone with
+Every switch but the glide feels like the old snappy ease, try Surfaces only; if it is not gone, Off vs On tells whether
+this was the cause. Not done, not approved: the rope-pull `!wall_.on` guard (F3), the G->T residual fix (it compares the
+headset to itself), NA HELP wording for the held-A flip (player-visible; show the owner). Checklist:
+[NA_BETA3.md](NA_BETA3.md#beta3aa-pin-feet-at-a-switch-and-side-flips-on-a-held-a). The restore ini now also writes
+`unified_feet_lock=0`.
+
 **Update Dec 4 (beta3z).** The owner (t168u) asked for a deep polish report while he tests beta3y, then a cleanup;
 widget t168s1053 signed off on five class-B items, and t169u: "Perfect, I'll wait for that build."
 **0.8.7-na-beta3z** is beta3y plus the class-A cleanup and those five fixes (restore ini, view_step after a 1 m
@@ -25,7 +40,7 @@ The report is [plans/polish-report-1204.md](plans/polish-report-1204.md). Checkl
 beta3y added **Turn off ASW (Quest Link)** (on by default, revision 30; off equals beta3x, advice only).
 
 **Where things stand (Dec 4).** Work branch `feat/087-next` on the fork `tyronmiller55-spec/SpidyVR`. The newest build is
-**0.8.7-na-beta3z** (on beta3y). It is a **local** test zip
+**0.8.7-na-beta3aa** (on beta3z; beta3z was on beta3y). It is a **local** test zip
 (clang-cl + xwin; no GitHub Actions minutes). CURRENT is still
 **beta3p**. CI runs only when we publish CURRENT (and only if the owner asks). Off of UNIFIED HANDOFF still
 equals beta3r (except a web already out no longer predicts a landing mid-swing). Off of ROPE PHYSICS ON THE
@@ -92,6 +107,7 @@ CLI at launch; we still cannot read the resulting ASW state from OpenXR or our l
 | beta3v | `55c2618` hanging-line pull stays on the arc, docs `a228ab7` | local `/workspace/spidy-local-build.sh beta3v` (no Actions) | `Spidy-0.8.7-na-beta3v-win64-a228ab7.zip` | 19,440,532 | `015c84bffe7923af59f27804d76776b20258ac96c29921c9bb8ba884eb118b4a` |
 | beta3v2 | same game as beta3v (`55c2618`), SxS manifest `dd768a7`, docs `f5604e8` | local `/workspace/spidy-local-build.sh beta3v2` (no Actions) | `Spidy-0.8.7-na-beta3v2-win64-f5604e8.zip` | 19,440,484 | `a4098d2513ff8420c4564162e0548909455ecc7338824a83a57305758036b48a` |
 | beta3w | hanging-line pull eases off `cdd42eb`, docs `901b039` | local `/workspace/spidy-local-build.sh beta3w` (no Actions) | `Spidy-0.8.7-na-beta3w-win64-901b039.zip` | 19,440,972 | `2c894812e65fb261f04fb4510f99b717710b39ce3d1d3bd9a645fd042db81a4f` |
+| beta3aa | Pin feet at a switch `ecbf35c`, side flips on a held A `9a5e4a3`, shared blockedBy prefix `31ffce4`; revision 31 | local `tools/local-build.sh beta3aa` (no Actions) | `Spidy-0.8.7-na-beta3aa-win64-<sha7>.zip` | (see below) | (see below) |
 | beta3z | polish A + signed-off B (see CHANGELOG) | local `tools/local-build.sh beta3z` (no Actions) | `Spidy-0.8.7-na-beta3z-win64-eed4bc0.zip` | 19,429,074 | `38dbafebcb55753e0d06ddad0b5cf530c329028f7a200803ebb580208c098d28` |
 | beta3y | Turn off ASW (Quest Link) `8f557f5`, docs `20ab11b` `0e0f64d` | local `/workspace/spidy-local-build.sh` / `tools/local-build.sh` beta3y (no Actions) | `Spidy-0.8.7-na-beta3y-win64-0e0f64d.zip` | 19,421,105 | `1d1b072c6cf292453ee976c7df7730590e1928d4e5f408474fb6936c958d4bd1` |
 | beta3x | mid-air view fights, T→G hold, predicted landing `712188e`, docs `2389c77` | local `/workspace/spidy-local-build.sh beta3x` (no Actions) | `Spidy-0.8.7-na-beta3x-win64-2389c77.zip` | 19,441,056 | `a0508f9d55a427fcfb09e616ffef412fbd6b91d7a545c49939e231b743016112` |
@@ -285,7 +301,7 @@ air spin owns it), and the measure + smoother + log just before "Slice C" (`hybr
 
 - **What:** the Native Animation (NA) line of SpidyVR (GPL-3.0), Ilya Mezerowsky's fan VR mod for Marvel's Spider-Man Remastered (PC). Insomniac's own animations drive the body on the ground; SpidyVR owns the air. Keep the Spidy launcher's identity and the credits to Ilya and upstream contributors.
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
-- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3z, a local zip on beta3y; local zips).
+- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/087-next`** (see section 0 for the tip; newest build is beta3aa, a local zip on beta3z; local zips).
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
 - **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.7-na-beta3p** at **`b4264797406743020969c19bdc7ddb42f2e2b475`** (`b426479`, Nov 26; the owner, t153u: "Ok, this is fine. Let's update the CURRENT beta on git with this version"). Tag `CURRENT-NativeAnimationv0.8.7-beta3p` on main's merge `402506c` ([PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.7-beta3p), asset `Spidy-0.8.7-na-beta3p-win64-b426479.zip` (SHA-256 `3e725db0fd5f5161f5ea50087dd23c193c6c874c90afcd16326add37a471221f`, 18,640,598 bytes, verified by download). beta2 (`1418992`, tag `CURRENT-NativeAnimationv0.8.7-beta2`) is retitled OLD and marked pre-release. How it was done (same as beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**. Builds after beta3p are test zips sent as chat attachments.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.
