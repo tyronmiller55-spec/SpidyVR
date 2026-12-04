@@ -33,6 +33,7 @@ import tempfile
 SETTING_KEY = 'turn_off_asw'
 COMMAND_TEXT = 'server: asw.Off\nexit\n'
 RESULT_FILE = 'asw-launch.txt'
+RESULT_MAX_AGE_S = 600  # stereo module ignores a result older than this (seconds, UTC stamp)
 CLI_RELATIVE = pathlib.PureWindowsPath('Support') / 'oculus-diagnostics' / 'OculusDebugToolCLI.exe'
 TIMEOUT_S = 10
 ADVICE = ('On Meta Quest Link, set Asynchronous Spacewarp to Disabled in Oculus Debug Tool '
@@ -194,6 +195,47 @@ def result_path(environ=None):
     return pathlib.Path(appdata) / 'Spidy' / RESULT_FILE if appdata else None
 
 
+def utc_stamp(now=None):
+    """UTC YYYY-MM-DDTHH:MM:SSZ, the first line of asw-launch.txt."""
+    import datetime
+    now = datetime.datetime.now(datetime.timezone.utc) if now is None else now
+    return now.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def parse_result(text):
+    """(stamp or None, ASW result line) from a sidecar file's text."""
+    if not text:
+        return None, ''
+    lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    first = lines[0].strip() if lines else ''
+    if len(first) >= 20 and first[4] == '-' and 'T' in first[:20] and first.endswith('Z'):
+        rest = '\n'.join(lines[1:]).strip()
+        return first, rest
+    return None, text.strip()
+
+
+def result_is_fresh(stamp, now=None, max_age_s=None):
+    """True when the UTC stamp is within max_age_s of now. No stamp is stale."""
+    import datetime
+    if not stamp:
+        return False
+    max_age_s = RESULT_MAX_AGE_S if max_age_s is None else max_age_s
+    now = datetime.datetime.now(datetime.timezone.utc) if now is None else now
+    try:
+        then = datetime.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return False
+    age = (now - then).total_seconds()
+    if age < 0:
+        return -age <= 60  # small clock skew
+    return age <= max_age_s
+
+
+def encode_result(result, now=None):
+    """Sidecar text: UTC stamp, then the ASW: line."""
+    return utc_stamp(now) + '\n' + (result or '') + '\n'
+
+
 def launch(runtime_name, manifest=''):
     """Called by run_game_vr.py after the headset check. Never raises."""
     try:
@@ -208,7 +250,7 @@ def launch(runtime_name, manifest=''):
         try:
             if result:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(result + '\n', encoding='utf-8')
+                path.write_text(encode_result(result), encoding='utf-8')
             else:
                 path.unlink(missing_ok=True)  # not a Meta session: no stale line in the start log
         except OSError:

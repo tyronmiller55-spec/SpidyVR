@@ -137,6 +137,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <ctime>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -1268,9 +1269,12 @@ DWORD WINAPI run(void*) {
         // Meta Link's Asynchronous Spacewarp can break a session. The line
         // depends on Turn off ASW (Quest Link): when on, point at the ASW:
         // result from tools/asw_off.py; when off, keep the beta3x advice-only
-        // wording. Logging only; this module does not run the tool.
+        // wording. The sidecar's first line is a UTC stamp; a missing stamp or
+        // one older than 10 minutes is from a previous launch and is ignored
+        // (polish B#13). Logging only; this module does not run the tool.
         if (xr_connect::metaRuntime(runtime.runtimeName().c_str())) {
-            std::string aswResult;
+            std::string aswStamp, aswResult;
+            bool aswFresh = false;
             PWSTR folder{};
             if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &folder)) && folder) {
                 const std::wstring path = std::wstring(folder) + L"\\Spidy\\asw-launch.txt";
@@ -1281,24 +1285,54 @@ DWORD WINAPI run(void*) {
                     char buffer[1024]{};
                     DWORD got{};
                     if (ReadFile(file, buffer, sizeof(buffer) - 1, &got, nullptr) && got) {
-                        aswResult.assign(buffer, got);
-                        while (!aswResult.empty() && (aswResult.back() == '\n' || aswResult.back() == '\r'))
-                            aswResult.pop_back();
+                        std::string text(buffer, got);
+                        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+                            text.pop_back();
+                        const size_t cut = text.find_first_of("\r\n");
+                        const std::string first = cut == std::string::npos ? text : text.substr(0, cut);
+                        int y = 0, mo = 0, d = 0, h = 0, mi = 0, se = 0;
+                        if (first.size() >= 20 && first.back() == 'Z' &&
+                            sscanf(first.c_str(), "%d-%d-%dT%d:%d:%dZ", &y, &mo, &d, &h, &mi, &se) == 6) {
+                            aswStamp = first;
+                            if (cut != std::string::npos) {
+                                aswResult = text.substr(cut);
+                                while (!aswResult.empty() && (aswResult.front() == '\n' || aswResult.front() == '\r'))
+                                    aswResult.erase(aswResult.begin());
+                            }
+                            std::tm t{};
+                            t.tm_year = y - 1900;
+                            t.tm_mon = mo - 1;
+                            t.tm_mday = d;
+                            t.tm_hour = h;
+                            t.tm_min = mi;
+                            t.tm_sec = se;
+                            const std::time_t then = _mkgmtime(&t);
+                            const std::time_t now = std::time(nullptr);
+                            if (then != static_cast<std::time_t>(-1) && now != static_cast<std::time_t>(-1)) {
+                                const double age = std::difftime(now, then);
+                                aswFresh = age <= 600.0 && age >= -60.0;
+                            }
+                        }
                     }
                     CloseHandle(file);
                 }
             }
-            const bool switchOff = aswResult.find("is off; advice only") != std::string::npos ||
-                                   aswResult.find("advice only, as beta3x") != std::string::npos;
-            const bool switchOn = !aswResult.empty() && !switchOff;
+            const bool switchOff = aswFresh && (aswResult.find("is off; advice only") != std::string::npos ||
+                                               aswResult.find("advice only, as beta3x") != std::string::npos);
+            const bool switchOn = aswFresh && !aswResult.empty() && !switchOff;
             if (switchOn)
                 diag_log::durable("vr start: advice: Turn off ASW (Quest Link) is on; see the ASW: line");
             else
                 diag_log::durable("vr start: advice: on Meta Quest Link, set Oculus Debug Tool > "
                                   "(PC) Asynchronous Spacewarp = Disabled (advice only; the game does "
                                   "not change it)");
-            if (!aswResult.empty()) {
+            if (aswFresh && !aswResult.empty()) {
                 const std::string line = "vr start: " + aswResult;
+                diag_log::durable(line.c_str());
+            } else if (!aswStamp.empty() || !aswResult.empty()) {
+                const std::string line = aswStamp.empty()
+                    ? "vr start: ASW: ignored a stale result (no time stamp)"
+                    : "vr start: ASW: ignored a stale result from " + aswStamp;
                 diag_log::durable(line.c_str());
             }
         }

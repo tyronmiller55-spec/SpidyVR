@@ -119,6 +119,10 @@ with tempfile.TemporaryDirectory() as tmp:
         asw_off.turn_off_asw = saved
         asw_off.launch('Meta Quest Link')
         check((pathlib.Path(tmp) / 'Spidy' / 'asw-launch.txt').is_file(), 'result file written')
+        body = (pathlib.Path(tmp) / 'Spidy' / 'asw-launch.txt').read_text(encoding='utf-8')
+        stamp, line = asw_off.parse_result(body)
+        check(stamp and stamp.endswith('Z') and line.startswith('ASW:'), 'sidecar has a UTC stamp and the ASW line')
+        check(asw_off.result_is_fresh(stamp), 'a just-written result is fresh')
         asw_off.launch('SteamVR')
         check(not (pathlib.Path(tmp) / 'Spidy' / 'asw-launch.txt').exists(), 'no stale result for a non-Meta session')
     finally:
@@ -126,5 +130,20 @@ with tempfile.TemporaryDirectory() as tmp:
             os.environ.pop('APPDATA', None)
         else:
             os.environ['APPDATA'] = old
+
+
+# Sidecar stamp: a missing or old stamp is stale; a current one is fresh.
+import datetime
+now = datetime.datetime(2026, 12, 4, 19, 40, 0, tzinfo=datetime.timezone.utc)
+stamp, line = asw_off.parse_result(asw_off.encode_result('ASW: ran ok', now))
+check(stamp == '2026-12-04T19:40:00Z' and line == 'ASW: ran ok', 'encode/parse round-trip')
+check(asw_off.result_is_fresh(stamp, now=now), 'same-second stamp is fresh')
+check(asw_off.result_is_fresh(stamp, now=now + datetime.timedelta(seconds=599)), 'just inside 10 min is fresh')
+check(not asw_off.result_is_fresh(stamp, now=now + datetime.timedelta(seconds=601)), 'just over 10 min is stale')
+check(not asw_off.result_is_fresh(None), 'no stamp is stale')
+check(not asw_off.result_is_fresh(''), 'empty stamp is stale')
+stamp2, line2 = asw_off.parse_result('ASW: ran ok\n')
+check(stamp2 is None and line2.startswith('ASW:'), 'legacy unstamped sidecar has no stamp')
+check(not asw_off.result_is_fresh(stamp2), 'legacy unstamped sidecar is stale')
 
 print(f'{passed}/{passed} asw-off checks passed')
