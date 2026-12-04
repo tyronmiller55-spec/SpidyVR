@@ -23,12 +23,12 @@ confirmed measurement on a beta3z log.
 from the actor's feet for the whole SpidyVR stint.
 
 - Before (beta3r and earlier, and still with `unified_handoff=0`): `src/game_xr.cpp:11623-11630` calls
-  `rig.lockToFeet(...)` -> `hybrid_handoff::lockedOrigin` (`include/spidy/hybrid_handoff.hpp:193-198`):
+  `rig.lockToFeet(...)` -> `hybrid_handoff::lockedOrigin` (`include/spidy/hybrid_handoff.hpp:203-209`):
   `origin = feet - yaw.rotate({head.x, 0, head.z})`. The rig floor sits **exactly at the actor's feet** (Y = feet.y,
   head floor-point over the feet). The shown eyes are carried by a view ease. The Nov 11 approved point-jump rule
   is "lock the feet at the switch" (`docs/OWNERSHIP.md:29`).
 - Now (beta3s, `ace33a7`): `game_xr.cpp:11619-11622` (`if (values.unifiedHandoff && ...) rig.adoptEyes(worldEyes, worldYaw,
-  frame.head)`) -> `game_tracking.cpp:323-334` -> `hybrid_handoff::adoptEyesOrigin` (`hybrid_handoff.hpp:174-188`):
+  frame.head)`) -> `game_tracking.cpp:323-334` -> `hybrid_handoff::adoptEyesOrigin` (`hybrid_handoff.hpp:172-188`):
   `origin = worldEyes - standOff - headDrop - runViewOffset - yaw.rotate(trackedHead)`. This puts the tracked eyes on
   the animation's shown eyes, **including the headset's physical height (Y)**. The `lockToFeet` branch is skipped
   (`else if`), so the lock, `positionLockCheckNs` (`:11630`) and the ease are never run. Same on the T->G side at `:11740`
