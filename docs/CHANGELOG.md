@@ -3,6 +3,38 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.7-na-beta3z (December 4, after the owner's t168s1053 sign-off on five polish
+items and t169u "I'll wait for that build"; branch `feat/087-next`, on beta3y):** a
+test package built **locally** (clang-cl + xwin, no GitHub Actions minutes)
+([checklist](NA_BETA3.md#beta3z-polish-cleanup-and-signed-off-fixes)). CURRENT is
+unchanged (beta3p). Settings revision stays **30**.
+
+- **Safe cleanup (class A).** Handoff, README and player docs brought up to beta3y
+  (revision 30, 90-file zips, build list through beta3y). PLAYERS.md warns that
+  Update installs official Spidy, and the 0.8.5 banners moved under History.
+  `ACTION_FRAME_BUILD.txt` is titled with the NA version. `tools/local-build.sh` is
+  in the repo. The start-log ASW advice follows the Turn off ASW switch (when on,
+  it points at the `ASW:` line; when off, the beta3x wording stays). The 3 m
+  teleport threshold is shared. The unused `test logs/` probe artifacts were
+  removed. No play, look, settings or default change in these items. Two class-A
+  items were skipped: in-game NA HELP wording (player-visible; show the owner
+  first) and folding the three `blockedBy` gate chains (they are not identical;
+  a helper could change which moves are blocked).
+- **Restore ini.** `docs/plans/spidy_vr-beta3p-restore.ini` now has
+  `movement_defaults=30`, `unified_handoff=0` and `turn_off_asw=0`, with the three
+  beta3q switches still off, so it gives beta3p play on beta3y or later.
+- **View step.** After a 1 m or larger anchor jump the travel reference is no
+  longer that jump, so the next ordinary frame is ordinary travel. The test
+  "the frame after a 1 m cut is ordinary travel, not another jump" passes.
+  Unified handoff's tracked-eye hold no longer acts on a ~0.98 m leftover there.
+- **One Meta check.** `xr_connect::metaRuntime`, `asw_off.looks_meta` and the
+  launcher advice use the same rule: the runtime name or manifest contains
+  "oculus" or "meta", any case.
+- **ASW result stamp.** `asw-launch.txt` starts with a UTC stamp. The stereo
+  module ignores a missing stamp or one older than 10 minutes.
+- **Unused leg setting.** `leg_double_tap_ms` is removed. An old ini line is
+  ignored.
+
 **0.8.7-na-beta3y (December 4, the owner's t168u "When you build, turn off ASW by default"; branch
 `feat/087-next`, on beta3x):** a test package built **locally** (clang-cl + xwin, no GitHub Actions minutes)
 ([checklist](NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default)). New launcher switch **Turn off ASW (Quest

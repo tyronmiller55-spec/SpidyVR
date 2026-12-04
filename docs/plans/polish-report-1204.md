@@ -1,8 +1,8 @@
 # Deep polish report, Dec 4 2026 (feat/087-next at 0e0f64d, beta3y)
 
 The owner (t168u): "while I test, do a deep polish report, then pass to clean things up across the app."
-This is the **report only**. Nothing was cleaned up, changed or rebuilt for it. It is a read of the code and
-docs, plus one targeted test run (`spidy_view_step_tests`, Linux, the existing binary) to confirm the known failure.
+This began as the **report only**. The class-A cleanup and the five signed-off class-B items (t168s1053)
+landed in **0.8.7-na-beta3z**. The original findings are kept below; the cleanup status follows the A/B split.
 
 **Classes**
 
@@ -72,6 +72,23 @@ player zip, ASW wording that still says "advice only", a few duplicated checks, 
 - **12** Three different "is this Meta?" checks (`apps/launcher/ui.cpp:3599`, `tools/asw_off.py:42`, `include/spidy/xr_connect.hpp:155`).
 - **13** ASW sidecar can carry a previous launch's result (`tools/asw_off.py:207-215`).
 - **15** `leg_double_tap_ms` read but unused (`src/vr_settings.cpp:3169`).
+
+
+## Cleanup status (Dec 4, beta3z)
+
+The owner signed off on B#1, B#2, B#12, B#13 and B#15 (widget t168s1053) and asked for a build (t169u).
+Those five and the class-A pass are in 0.8.7-na-beta3z. Settings revision is still 30.
+
+**A done:** 3, 4, 5, 6, 8, 9, 10, 11, 14, 17, 18, 19, 20, and the `docs/NA_VS_SPIDYVR.md` part of 7.
+#9 moved the 0.8.5 banners under History and retitled `ACTION_FRAME_BUILD.txt`; the old playtest files were kept (dropping them would change the zip layout).
+
+**A skipped:**
+- **#7 (in-game NA HELP):** `include/spidy/na_help.hpp` was left alone. In-game help is player-visible; the report said to show the owner the wording first.
+- **#16 (`blockedBy` helper):** the three gate chains are not identical (prompt A vs A|B, different later reasons). A shared helper could change which moves are blocked.
+
+**B done (t168s1053):** 1 (restore ini), 2 (view_step after a 1 m cut), 12 (one Meta check), 13 (ASW result stamp), 15 (`leg_double_tap_ms` removed).
+
+**B left (no sign-off):** 21 (retired-rows label), 22 (ASW timeout process tree), 23 (Update warning beside the Play tab button).
 
 ## Not checked
 

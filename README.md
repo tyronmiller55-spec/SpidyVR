@@ -55,6 +55,8 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
+**0.8.7-na-beta3z** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): polish cleanup and five signed-off fixes (restore ini for beta3p on beta3y+, view-step after a 1 m jump, one Meta check, stamped ASW result, unused leg setting removed). Revision stays 30. [Checklist](docs/NA_BETA3.md#beta3z-polish-cleanup-and-signed-off-fixes).
+
 **0.8.7-na-beta3y** (test build, Dec 4; not CURRENT; local zip, no Actions minutes): Turn off ASW (Quest Link) is on by default (revision 30; off equals beta3x, advice only). [Checklist](docs/NA_BETA3.md#beta3y-turn-off-asw-quest-link-by-default).
 
 **0.8.7-na-beta3x** (test build, Nov 29; not CURRENT; local zip, no Actions minutes): mid-air view fights, a landing hold that never ended, and landings predicted too early. Off of Unified handoff still plays like beta3r. [Checklist](docs/NA_BETA3.md#beta3x-mid-air-view-fights-a-hold-that-never-ended-and-early-predicted-landings).

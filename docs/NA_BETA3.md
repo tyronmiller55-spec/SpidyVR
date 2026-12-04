@@ -860,6 +860,39 @@ How the game plays is unchanged. No new settings, no new migration revision.
 4. **If it crashes**, upload the usual logs, `spidy-vr-start.log` and the new
    `.mdmp`.
 
+## beta3z: polish cleanup and signed-off fixes
+
+The owner, Dec 4 (t168u): after the polish report, clean things up; then widget t168s1053 signed off
+on five class-B items, and t169u: "Perfect, I'll wait for that build."
+
+This build is beta3y plus the safe (class A) cleanup and those five fixes. Settings revision stays
+**30**. Off of every existing switch still plays as it did on the previous build. CURRENT is unchanged.
+
+- The beta3p restore ini gives beta3p play on beta3y+: `movement_defaults=30`, `unified_handoff=0`,
+  `turn_off_asw=0`, and the three beta3q switches off. Path: `%APPDATA%\Spidy\spidy_vr.ini`. Copy:
+  [plans/spidy_vr-beta3p-restore.ini](plans/spidy_vr-beta3p-restore.ini).
+- After a 1 m or larger view-anchor jump, the next ordinary frame is ordinary travel.
+- One shared Meta runtime check (launcher, `asw_off.py`, `xr_connect.hpp`).
+- `asw-launch.txt` is time-stamped; a stale result is not logged as this launch.
+- `leg_double_tap_ms` is gone; an old line is ignored.
+- Docs and log wording from the class-A pass (Update warning, ASW advice follows the switch, local
+  build script in the repo). The in-game NA HELP ASW lines and the `blockedBy` refactor were skipped.
+
+### beta3z checklist
+
+1. **Use this zip, not official 0.8.8.** Leave the launcher's Update button alone. The console should
+   read `0.8.7-na-beta3z`. Unzip into a new folder.
+2. **If you use the restore file** to get beta3p play back: quit the game and the launcher, back up
+   `%APPDATA%\Spidy\spidy_vr.ini`, then drop in
+   [plans/spidy_vr-beta3p-restore.ini](plans/spidy_vr-beta3p-restore.ini) as `spidy_vr.ini`. Confirm
+   `movement_defaults=30`, `unified_handoff=0` and `turn_off_asw=0`.
+3. **Jumps and landings.** A hard 1 m view jump should not drag the next frames or leave the head off
+   the body. Unified handoff should still keep the view with the headset.
+4. **ASW.** On Quest Link, with Turn off ASW on, the start console should show a fresh `ASW:` line
+   (not one from an earlier failed launch). `spidy-vr-start.log` should not say the game does not
+   change ASW when the switch is on.
+5. **Play.** Swings, jumps and landings as in the beta3y / beta3x checklists.
+
 ## beta3y: Turn off ASW (Quest Link) by default
 
 The owner, Dec 4 (t168u): "When you build, turn off ASW by default."
@@ -908,11 +941,9 @@ administrator rights on the owner's PC is not verified; if it fails, the log say
 
 ## beta3x: mid-air view fights, a hold that never ended, and early predicted landings
 
-**Known test failure (not caused by later builds):** `spidy_view_step_tests` fails "the frame after a 1 m
-cut is ordinary travel, not another jump" (`tests/view_step_tests.cpp`, the check added in `712188e`). After a
-1 m anchor jump the travel reference adopts the jump, so the next ordinary frame is read as another jump.
-Same failure on the beta3x docs commit `2389c77`. Under Unified handoff the tracked-eye hold can act on that
-leftover. This is polish-report finding 2 (class B); do not treat it as a new regression.
+**Test failure, fixed in beta3z:** `spidy_view_step_tests` used to fail "the frame after a 1 m
+cut is ordinary travel, not another jump" (`tests/view_step_tests.cpp`, the check added in `712188e`).
+beta3z no longer adopts a 1 m or larger anchor jump as the travel reference, and the test passes.
 
 
 The owner, Nov 29 (t75u), after beta3w: "Logs are in. Lot's of jitter, head drift, and delayed
