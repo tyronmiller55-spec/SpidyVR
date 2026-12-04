@@ -79,12 +79,11 @@ player zip, ASW wording that still says "advice only", a few duplicated checks, 
 The owner signed off on B#1, B#2, B#12, B#13 and B#15 (widget t168s1053) and asked for a build (t169u).
 Those five and the class-A pass are in 0.8.7-na-beta3z. Settings revision is still 30.
 
-**A done:** 3, 4, 5, 6, 8, 9, 10, 11, 14, 17, 18, 19, 20, and the `docs/NA_VS_SPIDYVR.md` part of 7.
+**A done:** 3, 4, 5, 6, 8, 9, 10, 11, 14, 16 (after t170u; helper in `include/spidy/move_block.hpp`, later reasons stay at each site), 17, 18, 19, 20, and the `docs/NA_VS_SPIDYVR.md` part of 7.
 #9 moved the 0.8.5 banners under History and retitled `ACTION_FRAME_BUILD.txt`; the old playtest files were kept (dropping them would change the zip layout).
 
 **A skipped:**
 - **#7 (in-game NA HELP):** `include/spidy/na_help.hpp` was left alone. In-game help is player-visible; the report said to show the owner the wording first.
-- **#16 (`blockedBy` helper):** the three gate chains are not identical (prompt A vs A|B, different later reasons). A shared helper could change which moves are blocked.
 
 **B done (t168s1053):** 1 (restore ini), 2 (view_step after a 1 m cut), 12 (one Meta check), 13 (ASW result stamp), 15 (`leg_double_tap_ms` removed).
 

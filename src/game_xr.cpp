@@ -30,6 +30,7 @@
 #include "spidy/point_bullet.hpp"
 #include "spidy/point_jump.hpp"
 #include "spidy/sidestep.hpp"
+#include "spidy/move_block.hpp"
 #include "spidy/grip.hpp"
 #include "spidy/swing_kick.hpp"
 #include "spidy/air_kick.hpp"
@@ -3368,39 +3369,23 @@ DWORD WINAPI run(void*) {
                         // the gadget wheel, the pad layer, the calibration, a prompt
                         // naming A or B, a vent, a web line, the game's own crawl (a later
                         // milestone), a takeoff under way.
-                        const char* blockedBy = nullptr;
-                        if (!swingPointJump)
-                            blockedBy = "no swing export";
-                        else if (!(viewing && gameplay && motion.active && !flatScreen && spiderMan &&
-                                   recentPresentation(lastNewImageMs, GetTickCount64())))
-                            blockedBy = "not in play";
-                        else if (phone.open() || gadgetWheel.open())
-                            blockedBy = "phone or wheel";
-                        else if (padLayer.latched())
-                            blockedBy = "pad layer";
-                        else if (calibrationInput)
-                            blockedBy = "calibration";
-                        else if (namedPress.claimed() &
-                                 (game_pad::NamedPress::controlA | game_pad::NamedPress::controlB))
-                            blockedBy = "prompt";
-                        else if (motion.ventCrawl)
-                            blockedBy = "vent";
-                        else if (values.webLines && lineState.phase == 2 && lineState.onLine)
-                            blockedBy = "line";
-                        else if (pjFresh && !pjGameWall &&
-                                 swingState.wall == static_cast<uint32_t>(game_swing::Surface::game))
-                            blockedBy = "game crawl";
-                        // The game's FLOOR crawl flag (beta3f; the owner, Nov 22 t96u): as ground flips since
-                        // Nov 18, a refusal only in a duct, a roof confirmed over him (FloorCrawlRoof). The
-                        // beta3b log's 5 "denied game crawl" were all this flag in fights and ground moves,
-                        // with no duct.
-                        else if (pjFresh &&
-                                 floorCrawlRefuses(swingState.wall ==
-                                                       static_cast<uint32_t>(game_swing::Surface::floor),
-                                                   floorRoof))
-                            blockedBy = "the game's crawl in a duct (a roof over him)";
-                        else if (pjFresh && (swingState.takeoff || swingState.takeoffPhase))
-                            blockedBy = "takeoff";
+                        const char* blockedBy = spidy::move_block::pointJump({
+                            .hasExport = static_cast<bool>(swingPointJump),
+                            .inPlay = viewing && gameplay && motion.active && !flatScreen && spiderMan &&
+                                      recentPresentation(lastNewImageMs, GetTickCount64()),
+                            .phoneOpen = phone.open(),
+                            .wheelOpen = gadgetWheel.open(),
+                            .padLatched = padLayer.latched(),
+                            .calibration = calibrationInput,
+                            .claimed = namedPress.claimed(),
+                            .vent = motion.ventCrawl,
+                            .onWebLine = values.webLines && lineState.phase == 2 && lineState.onLine,
+                            .fresh = pjFresh,
+                            .gameWallJump = pjGameWall,
+                            .wall = swingState.wall,
+                            .floorDuct = floorRoof.duct(),
+                            .takeoff = swingState.takeoff || swingState.takeoffPhase,
+                        });
                         point_jump::Controller::Input gateIn;
                         gateIn.seconds = frame.seconds;
                         gateIn.contact = pjContact;
@@ -4066,39 +4051,23 @@ DWORD WINAPI run(void*) {
                         const bool ssFresh = swingState.status && swingState.qpc &&
                                              static_cast<int64_t>(swingState.qpc) > now.QuadPart - frequency.QuadPart / 10;
                         const bool ssHybrid = values.animatedHybrid && values.animatedMoves;
-                        const char* blockedBy = nullptr;
-                        if (!swingSidestep)
-                            blockedBy = "no swing export";
-                        else if (!(viewing && gameplay && motion.active && !flatScreen && spiderMan &&
-                                   recentPresentation(lastNewImageMs, GetTickCount64())))
-                            blockedBy = "not in play";
-                        else if (phone.open() || gadgetWheel.open())
-                            blockedBy = "phone or wheel";
-                        else if (padLayer.latched())
-                            blockedBy = "pad layer";
-                        else if (calibrationInput)
-                            blockedBy = "calibration";
-                        else if (namedPress.claimed() & game_pad::NamedPress::controlA)
-                            blockedBy = "prompt";
-                        else if (motion.ventCrawl)
-                            blockedBy = "vent";
-                        else if (values.webLines && lineState.phase == 2 && lineState.onLine)
-                            blockedBy = "line";
-                        else if (ssFresh && swingState.wall == static_cast<uint32_t>(game_swing::Surface::floor))
-                            // Nov 13 session: all 8 such denials were in fights, the game's
-                            // ground cleared the same frame (a dodge's or a move's pose
-                            // reporting the floor-crawl flag; CrawlCameraGate) - the swing
-                            // would refuse the burst off the ground anyway. Named apart.
-                            blockedBy = "the game's floor-crawl flag (a vent, or a fight move's pose; off the game's ground)";
-                        else if (ssFresh && (swingState.wall == static_cast<uint32_t>(game_swing::Surface::game) ||
-                                             swingState.wall == static_cast<uint32_t>(game_swing::Surface::wall)))
-                            blockedBy = "on a wall or the game's crawl";
-                        else if (ssFresh && (swingState.takeoff || swingState.takeoffPhase))
-                            blockedBy = "takeoff";
-                        else if (pointJumpHold)
-                            blockedBy = "point jump takeoff";
-                        else if (ssFresh && (swingState.webs[0].attached || swingState.webs[1].attached))
-                            blockedBy = "a web held";
+                        const char* blockedBy = spidy::move_block::sidestep({
+                            .hasExport = static_cast<bool>(swingSidestep),
+                            .inPlay = viewing && gameplay && motion.active && !flatScreen && spiderMan &&
+                                      recentPresentation(lastNewImageMs, GetTickCount64()),
+                            .phoneOpen = phone.open(),
+                            .wheelOpen = gadgetWheel.open(),
+                            .padLatched = padLayer.latched(),
+                            .calibration = calibrationInput,
+                            .claimed = namedPress.claimed(),
+                            .vent = motion.ventCrawl,
+                            .onWebLine = values.webLines && lineState.phase == 2 && lineState.onLine,
+                            .fresh = ssFresh,
+                            .wall = swingState.wall,
+                            .takeoff = swingState.takeoff || swingState.takeoffPhase,
+                            .pointJumpHold = pointJumpHold,
+                            .webHeld = swingState.webs[0].attached || swingState.webs[1].attached,
+                        });
                         sidestep::Trigger::Input in;
                         in.seconds = frame.seconds;
                         in.stickValid = frame.hands[0].valid;
@@ -4185,39 +4154,26 @@ DWORD WINAPI run(void*) {
                         const bool gfFresh = swingState.status && swingState.qpc &&
                                              static_cast<int64_t>(swingState.qpc) > now.QuadPart - frequency.QuadPart / 10;
                         const bool gfHybrid = values.animatedHybrid && values.animatedMoves;
-                        const char* blockedBy = nullptr;
-                        if (!swingPointJump)
-                            blockedBy = "no swing export";
-                        else if (!values.realisticFlips && !values.controlledFlips && !values.flips)
-                            blockedBy = "no flip mode on (the spin is the flips')";
-                        else if (!(viewing && gameplay && motion.active && !flatScreen && spiderMan))
-                            blockedBy = "not in play";
-                        else if (phone.open() || gadgetWheel.open() || padLayer.latched() || calibrationInput)
-                            blockedBy = "phone, wheel, pad layer or calibration";
-                        else if (namedPress.claimed() & game_pad::NamedPress::controlA)
-                            blockedBy = "prompt";
-                        else if (motion.ventCrawl)
-                            blockedBy = "vent";
-                        else if (values.webLines && lineState.phase == 2 && lineState.onLine)
-                            blockedBy = "line";
-                        // The game's FLOOR crawl flag (the mover's 0x1) is also its crouch under anything low and shows
-                        // up in fights (DEVELOPMENT.md, the floor crawl): since Nov 18 1:09 PM ("Relax the floor-crawl
-                        // block") it no longer refuses a flip unless a duct's roof is confirmed over him (FloorCrawlRoof:
-                        // the headroom ray saw a roof within 1.5 m of the feet). A wall - Spidy's own or the game's wall
-                        // crawl - still refuses: the launch is straight up from a floor, off a wall it would drive him
-                        // into the wall the game holds him on.
-                        else if (gfFresh && swingState.wall == static_cast<uint32_t>(game_swing::Surface::floor) &&
-                                 floorRoof.duct())
-                            blockedBy = "the game's crawl in a duct (a roof over him)";
-                        else if (gfFresh && swingState.wall != 0 &&
-                                 swingState.wall != static_cast<uint32_t>(game_swing::Surface::floor))
-                            blockedBy = "on a wall or the game's wall crawl";
-                        else if (gfFresh && (swingState.takeoff || swingState.takeoffPhase))
-                            blockedBy = "takeoff";
-                        else if (pointJumpHold || sidestepHold || sidestepFired)
-                            blockedBy = "a point jump or sidestep under way";
-                        else if (gfFresh && (swingState.webs[0].attached || swingState.webs[1].attached))
-                            blockedBy = "a web held";
+                        const char* blockedBy = spidy::move_block::groundFlip({
+                            .hasExport = static_cast<bool>(swingPointJump),
+                            .inPlay = viewing && gameplay && motion.active && !flatScreen && spiderMan,
+                            .phoneOpen = phone.open(),
+                            .wheelOpen = gadgetWheel.open(),
+                            .padLatched = padLayer.latched(),
+                            .calibration = calibrationInput,
+                            .flipModeOn = values.realisticFlips || values.controlledFlips || values.flips,
+                            .claimed = namedPress.claimed(),
+                            .vent = motion.ventCrawl,
+                            .onWebLine = values.webLines && lineState.phase == 2 && lineState.onLine,
+                            .fresh = gfFresh,
+                            .wall = swingState.wall,
+                            .floorDuct = floorRoof.duct(),
+                            .takeoff = swingState.takeoff || swingState.takeoffPhase,
+                            .pointJumpHold = pointJumpHold,
+                            .sidestepHold = sidestepHold,
+                            .sidestepFired = sidestepFired,
+                            .webHeld = swingState.webs[0].attached || swingState.webs[1].attached,
+                        });
                         ground_flip::Trigger::Input in;
                         in.seconds = frame.seconds;
                         in.stickValid = frame.hands[1].valid;

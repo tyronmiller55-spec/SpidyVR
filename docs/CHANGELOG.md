@@ -3,6 +3,11 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**Unreleased (after beta3z, not in that zip):** the three `blockedBy` gate chains (point jump,
+sidestep, ground flip) share one prefix helper in `include/spidy/move_block.hpp`. Each site keeps
+its later reasons in the same order, including prompt A vs A|B. Reason strings are unchanged. A
+unit test compares every input mix to a copy of the old chains.
+
 **0.8.7-na-beta3z (December 4, after the owner's t168s1053 sign-off on five polish
 items and t169u "I'll wait for that build"; branch `feat/087-next`, on beta3y):** a
 test package built **locally** (clang-cl + xwin, no GitHub Actions minutes)
