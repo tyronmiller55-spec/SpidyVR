@@ -5,7 +5,7 @@ Insomniac's original animation suite keeps playing while SpidyVR controls,
 your headset and controller-tracked arms are layered over it. Inspired by
 **vrfloofy's first-person mod**. GPL-3.0; not an official Marvel or Insomniac product.
 
-The testers' **CURRENT** build is **0.8.8-na-beta4**, from the Releases page of
+The testers' **CURRENT** build is **0.8.8-na-beta4.5**, from the Releases page of
 [SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/latest).
 Open **Spidy Launcher.exe** and select **Native Animation**, between Options and
 Controls. The headset has the same settings under the **NA ·** tabs. New
@@ -27,8 +27,10 @@ game's own thugs to take down - each on a timer. You start at 20,000 points: sto
 misses take them away; hit zero and the run is lost, stop 20 crimes and it is won, with ranks from Rookie to Amazing
 on the way. No enemies are spawned and the game itself is unchanged. [docs/CRIME_RUN.md](docs/CRIME_RUN.md).
 
-Windows package: **Spidy-0.8.8-na-beta4-win64-4155d10.zip** (version **0.8.8-na-beta4**). Extract into a
-writable folder outside the game install. Never copy the mod into the game's folder.
+Windows package: **Spidy-0.8.8-na-beta4.5-win64.zip** (version **0.8.8-na-beta4.5**; the published
+file also carries the pack sha7). Extract into a writable folder outside the game install. Never
+copy the mod into the game's folder. Do not press the launcher's Update button if a later official
+Spidy (0.8.9 or newer) appears — it would replace Native Animation.
 
 **0.8.7-na-beta3** (test build, Nov 21; not CURRENT): cleaner handoffs - his head is read before his body is
 shown, landings snap the view onto his head with a short settle, the view follows your walking back onto his neck
@@ -55,7 +57,9 @@ Build **beta3i** puts a held web in the closed hand, adds a thicker swing-line o
 web or a punch, and fixes two log wording issues. Settings revision 24; off of each new switch equals beta3h.
 [Checklist](docs/NA_BETA3.md).
 
-**0.8.8-na-beta4** (CURRENT, Nov 29): official Spidy 0.8.8 plus the Native Animation line through beta3x. Unified handoff (on; off equals beta3r), the body stays with the headset, smoother landings and mid-air cuts, physics webs that no longer fight a taut line, and an advice-only ASW tip on Meta's runtime. [Checklist](docs/NA_BETA4.md).
+**0.8.8-na-beta4.5** (CURRENT, Dec 5; the owner, t79u): official Spidy 0.8.8 plus Beta 4, the beta4a/4b polish (point-jump teleport, late/heavy landings, beam telemetry, handstand catch, kicks that finish), and the features ported from 0.8.7-na-beta3y–aa: ASW off at Quest Link launch, side flips on a held A, and pin feet at a switch. Settings revision 35. The version label is `0.8.8-na-beta4.5`, so the launcher does not offer official 0.8.8 as an update. [Checklist](docs/NA_BETA4.5.md).
+
+**0.8.8-na-beta4** (previous CURRENT, Nov 29): official Spidy 0.8.8 plus the Native Animation line through beta3x. Unified handoff (on; off equals beta3r), the body stays with the headset, smoother landings and mid-air cuts, physics webs that no longer fight a taut line, and an advice-only ASW tip on Meta's runtime. [Checklist](docs/NA_BETA4.md).
 
 **0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).
 
@@ -381,7 +385,7 @@ AIM MARKERS in VR settings (or *Aim markers* in the launcher) hides them.
 | "VR needs administrator rights" (0.2.9 and older: "[WinError 5] Access is denied", then "No loaded player within three minutes") | Steam or the game runs as administrator, and Windows keeps other programs out of such a game. Choose *Restart as administrator* when the launcher asks (older versions: right-click Spidy Launcher > *Run as administrator*), close the game, press **START VR**. If that changes nothing, allow the Spidy folder in your antivirus. |
 | The picture breaks up | Close the game and start it from the launcher, which gives it the render memory VR needs. |
 | Low frame rate | Lower the game's own graphics settings (players get good frame rates on a GTX 1080 that way). Set *Upscaling* in the launcher to Balanced or Performance, then lower *Render resolution* or the streaming quality in Virtual Desktop. On a laptop, plug it in and choose its highest performance mode. 90 Hz paces more evenly than 120 Hz. |
-| VR crashes a few seconds after start on Meta Quest Link, or the picture warps / stutters at half rate | Turn **Asynchronous Spacewarp (ASW)** off. In **Oculus Debug Tool** (run as administrator): `C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugTool.exe`, or `C:\Program Files\Meta Horizon\Support\oculus-diagnostics\OculusDebugTool.exe`. Under **Service**, set **(PC) Asynchronous Spacewarp** to **Disabled**, then use **Service → Restart Oculus Service** if the change does not stick. This is Meta's documented switch. The owner found Link 1.210 plays smoothly with ASW off. |
+| VR crashes a few seconds after start on Meta Quest Link, or the picture warps / stutters at half rate | **Turn off ASW (Quest Link)** (on by default since 0.8.8-na-beta4.5) tries to disable Asynchronous Spacewarp at launch through Meta's OculusDebugToolCLI. You can still confirm it in **Oculus Debug Tool** (run as administrator): `C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugTool.exe`, or `C:\Program Files\Meta Horizon\Support\oculus-diagnostics\OculusDebugTool.exe`. Under **Service**, set **(PC) Asynchronous Spacewarp** to **Disabled**, then use **Service → Restart Oculus Service** if the change does not stick. The game folder is never written. Off of the switch is advice only, as in Beta 4. The owner found Link 1.210 plays smoothly with ASW off. |
 | Blurry edges | Set *Upscaling* in the launcher to High or Off, then raise *Render resolution* above 100% (try 125%); both cost frame rate and memory. |
 | Web balls fly when you meant to reel | The trigger (the grip with WEB BUTTON: TRIGGER) reels only while that hand's web is attached; on a hand without a web it shoots. |
 

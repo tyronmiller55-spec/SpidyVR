@@ -3,6 +3,27 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.8-na-beta4.5 (December 5, after the owner's t79u: "Let's update Native Animation CURRENT
+to beta 4.5/8.8 rebase"; branch `feat/088-na-polish`, on official 0.8.8 plus Beta 4 and the
+beta4a/4b polish):** Native Animation Beta 4.5, and the new CURRENT.
+([checklist](NA_BETA4.5.md)). Settings revision **35**. The version label is `0.8.8-na-beta4.5`:
+`parseVersion` stops at the hyphen, so this compares as official 0.8.8 and the Update button
+will not offer 0.8.8 over it. A later official Spidy (0.8.9 or newer) would still show as an
+update and would replace Native Animation.
+
+- **Since Beta 4 (0.8.8-na-beta4):** beta4a's point-jump teleport, late/heavy landing, and beam
+  telemetry fixes; beta4b's handstand landing touch, looser catch, and kicks that finish
+  (revisions 30–32; off of each plays as beta4a); and the 0.8.7-na-beta3y–aa features ported
+  as revisions 33–35 (off of each plays as beta4b): Turn off ASW on Quest Link at launch,
+  side flips on a held A, and pin feet at a switch (every switch, or surfaces only). A
+  0.8.7-na-beta3aa ini that already wrote those later keys keeps that choice, and still
+  receives the beta4b handstand and kick defaults if those keys are missing. The 1 m
+  view-step fix is in, on top of beta4a's adopt-after-cut path and heading-and-pose hold.
+- **ASW:** with the new switch on (the default), a Meta runtime turns ASW off at launch
+  through OculusDebugToolCLI. The game folder is never written. Off is advice only, as in
+  Beta 4 / beta4b.
+- The CI zip is the one with the bHaptics key; local test zips still compile that key off.
+
 **0.8.8-na-beta4 (November 29, after the owner's t76u: "That's it. You did it. That's CURRENT,
 let's rebase to 0.8.8"; branch `feat/088-na-beta4`, on official 0.8.8 `cf0b279` plus the NA line
 through beta3x):** Native Animation Beta 4, and the new CURRENT. Built from official 0.8.8 (first-time

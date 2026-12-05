@@ -1,6 +1,6 @@
-# 0.8.8-na-beta4: Native Animation Beta 4 (CURRENT)
+# 0.8.8-na-beta4: Native Animation Beta 4 (previous CURRENT)
 
-This is **CURRENT**. It is official Spidy 0.8.8 (`cf0b279`, first-time VR setup and a comfort
+This was **CURRENT** until **0.8.8-na-beta4.5** on December 5 ([checklist](NA_BETA4.5.md)). It is official Spidy 0.8.8 (`cf0b279`, first-time VR setup and a comfort
 vignette) plus the Native Animation line through the November 29 beta3x playtest (`2389c77` on
 `feat/087-next`), rebuilt on branch `feat/088-na-beta4`. Settings revision stays **29**. Off of
 UNIFIED HANDOFF still equals beta3r (except a web already out no longer predicts a landing

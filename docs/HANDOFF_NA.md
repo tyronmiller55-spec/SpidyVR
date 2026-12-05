@@ -1,9 +1,10 @@
-# SpidyVR Native Animation handoff (as of 2026-11-29, Pacific time)
+# SpidyVR Native Animation handoff (as of 2026-12-05, Pacific time)
 
-Updated early Monday, November 30, 2026 (America/Los_Angeles), after the beta4b kicks and handstands test zip (0.8.8-na-beta4b) was built, so a fresh assistant — a copy of the
-previous one, with no chat memory — can resume this work cold (the owner, t164u). Section 0 is the whole current
+Updated Saturday, December 5, 2026 (America/Los_Angeles), after Native Animation Beta 4.5 (0.8.8-na-beta4.5)
+was built to become CURRENT (the owner, t79u), so a fresh assistant — a copy of the
+previous one, with no chat memory — can resume this work cold. Section 0 is the whole current
 state. Sections 1-10 are the detailed reference and earlier history (some of it, like the beta3l crash plan, is
-resolved and kept for history). Also read [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
+resolved and kept for history). Also read [NA_BETA4.5.md](NA_BETA4.5.md), [NA_BETA4.md](NA_BETA4.md), [NA_BETA3.md](NA_BETA3.md), [NA_VS_SPIDYVR.md](NA_VS_SPIDYVR.md),
 [CRIME_RUN.md](CRIME_RUN.md), [HANDOFF_CRIME_RUN.md](HANDOFF_CRIME_RUN.md), [REFERENCE.md](REFERENCE.md),
 [VALIDATION.md](VALIDATION.md), [CHANGELOG.md](CHANGELOG.md), [NA_HELP.md](NA_HELP.md), [AGENTS.md](../AGENTS.md),
 and the committed plans in [plans/](plans/).
@@ -18,13 +19,18 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 **Where things stand.** Work branch **`feat/088-na-polish`** on the fork `tyronmiller55-spec/SpidyVR`, created
 from **`feat/088-na-beta4`** (`ce83bb1` / pack tip `4155d10`). Do not rewrite `feat/088-na-beta4` or
-`feat/087-next` (`f1e7d54`). **CURRENT** is still **0.8.8-na-beta4**. The newest test zip is
-**0.8.8-na-beta4b** (`d80639f`, local, no Actions): the approved kicks and handstands polish (options 1, 2
-and 4; cards t77s540 / t77s544) on top of beta4a, still on `feat/088-na-polish`. Settings revisions 30–32
-(`handstand_land_touch`, `handstand_catch_loose`, `kick_finish`), each on by default; off of each plays as
-beta4a. Off of UNIFIED HANDOFF is unchanged (beta3r, except a web already out no longer predicts a landing
-mid-swing). Off of ROPE PHYSICS ON THE SWING still applies no pull. Option 3 (kick playtest near thugs) is
-a play session, not new feel code.
+`feat/087-next` (`24c98e9` at the Dec 4 tip; do not rebase it onto 0.8.8). **CURRENT** is
+**0.8.8-na-beta4.5** (the owner, Dec 5 t79u: "Let's update Native Animation CURRENT to beta 4.5/8.8 rebase"),
+on official 0.8.8 plus Beta 4, beta4a/4b, and the features ported from 0.8.7-na-beta3y–aa. The version
+label is `0.8.8-na-beta4.5`: `parseVersion` stops at the hyphen, so this compares as official 0.8.8 and
+the Update button will not offer 0.8.8 over it; official 0.8.9+ still would. Settings revisions 30–35
+(`handstand_land_touch`, `handstand_catch_loose`, `kick_finish`, `turn_off_asw`, `side_flip_hold`,
+`unified_feet_lock`). Off of 30–32 plays as beta4a; off of 33–35 plays as beta4b. Off of UNIFIED HANDOFF
+is unchanged (beta3r, except a web already out no longer predicts a landing mid-swing). Off of ROPE
+PHYSICS ON THE SWING still applies no pull. Option 3 (kick playtest near thugs) is still a play session,
+not new feel code. A 0.8.7-na-beta3aa ini used 30/31 for the later keys; `from087aa` keeps those
+choices and still applies the beta4b defaults if those keys are missing. Restore: [plans/spidy_vr-beta4b-restore.ini](plans/spidy_vr-beta4b-restore.ini).
+Checklist: [NA_BETA4.5.md](NA_BETA4.5.md).
 
 The Nov 25-26 Link 1.210 stack-overflow (`0xC00000FD` in `nvwgf2umx.dll`) was fixed in **beta3m** (16 MB VR-thread
 stack; the owner: "No MDMP, game ran fine"). On Nov 28 the owner also reported that **play is smooth when
@@ -58,7 +64,7 @@ or our logs.
   to publish).
 - **CI (CURRENT only, and only if asked; always `publish=false` unless told otherwise):** `gh` is signed in as `tyronmiller55-spec`.
   ```
-  gh workflow run release.yml -R tyronmiller55-spec/SpidyVR --ref feat/087-next -f publish=false
+  gh workflow run release.yml -R tyronmiller55-spec/SpidyVR --ref feat/088-na-polish -f publish=false
   gh run list -R tyronmiller55-spec/SpidyVR -L 1
   gh run watch <id> -R tyronmiller55-spec/SpidyVR --exit-status
   ```
@@ -67,7 +73,7 @@ or our logs.
   box; re-zip with Python (`zipfile.ZIP_DEFLATED`, compresslevel 9) walking that player-torso folder, and save as
   `/workspace/animated-hybrid-build/Spidy-0.8.7-na-beta3X-win64-<sha7>.zip`. Confirm 89 files and `testzip()` is
   None, then SHA-256. Zips go to the owner as **chat attachments**. He installs to a folder named after the sha7:
-  always confirm the folder sha7 and the console's version label (`0.8.8-na-beta4`) before blaming a build.
+  always confirm the folder sha7 and the console's version label (`0.8.8-na-beta4.5`) before blaming a build.
 - **Commit identity:** `Spidy contributor <contributor@example.invalid>` for both author and committer.
 - **Time:** the user is in America/Los_Angeles (Pacific, UTC-8 in November). CI timestamps ending in Z are UTC;
   subtract 8 hours.
@@ -90,17 +96,21 @@ or our logs.
 | beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, Showtime/comfort vignette split `012cd83`, adopt-after-cut `2d8623e`, pack tip `4155d10` | [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113) (`publish=false`, success) plus NativeAnimation [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9) | `Spidy-0.8.8-na-beta4-win64-4155d10.zip` | 19,168,019 | `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6` |
 | beta4a (test, not CURRENT) | Unified polish `e2b695b` on `feat/088-na-polish` (point-jump teleport, landing hold, stuck point-jump wait, `beam:` telemetry) | local `/workspace/spidy-local-build.sh beta4a` (no Actions) | `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip` | 19,496,683 | `6858611ac99a7c13c612b63d3a76353e76070e51e344723d2b2d68298e4329a3` |
 | beta4b (test, not CURRENT) | Kicks/handstands `2d408b0` land touch, `26cf6aa` looser catch, `d80639f` kicks play out, on `feat/088-na-polish` | local `/workspace/spidy-local-build.sh beta4b` (no Actions) | `Spidy-0.8.8-na-beta4b-win64-d80639f.zip` | 19,499,368 | `116b5ba2b9474dc12cf48b3d73b9f830d2513c376652223350ffec35d19ba8e8` |
+| beta4.5 (CURRENT) | Port of beta3y–aa onto beta4b on `feat/088-na-polish` (rev 33 ASW off, 34 side flips, 35 feet lock; plus beta4a/4b). Version `0.8.8-na-beta4.5`. Pack tip is the docs commit on this branch. | Release workflow on `feat/088-na-polish` with `publish=false` (run id filled after CI), plus a NativeAnimation PR | `Spidy-0.8.8-na-beta4.5-win64-<sha7>.zip` | (after CI) | (after CI) |
 
 ### 0.3 CURRENT release state
 
 [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation):
-As of November 29, CURRENT is **0.8.8-na-beta4** (`4155d10`), merged by
+As of December 5, CURRENT is **0.8.8-na-beta4.5** on `feat/088-na-polish` (the owner, t79u).
+The published tag is **`CURRENT-NativeAnimationv0.8.8-beta4.5`**. CI run id, SHA-256, PR and
+merge commit are filled after the Release workflow (`publish=false`) and the NativeAnimation
+PR (same method as Beta 4). The previous CURRENT was **0.8.8-na-beta4** (`4155d10`), merged by
 [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)
 (merge `0d0719d`), tag **`CURRENT-NativeAnimationv0.8.8-beta4`**,
 [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4),
 asset `Spidy-0.8.8-na-beta4-win64-4155d10.zip` (SHA-256 `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6`,
 19,168,019 bytes, CI [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113)
-with `publish=false`). The previous CURRENT was **0.8.7-na-beta3p** (`b426479`), merged by
+with `publish=false`); that release is retitled OLD and marked pre-release. Before that, **0.8.7-na-beta3p** (`b426479`), merged by
 [PR #8](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/8)
 (merge `402506c`); that release is retitled OLD and marked pre-release, as is beta2. How it was
 done (same as beta3p / beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus
@@ -276,9 +286,9 @@ air spin owns it), and the measure + smoother + log just before "Slice C" (`hybr
 
 - **What:** the Native Animation (NA) line of SpidyVR (GPL-3.0), Ilya Mezerowsky's fan VR mod for Marvel's Spider-Man Remastered (PC). Insomniac's own animations drive the body on the ground; SpidyVR owns the air. Keep the Spidy launcher's identity and the credits to Ilya and upstream contributors.
 - **Tester:** the owner ("SpidyVR Modder") on a **Meta Quest 3S** over **Meta Quest Link**.
-- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/088-na-beta4`** (see section 0; CURRENT is 0.8.8-na-beta4). `feat/087-next` stays at beta3x.
+- **Work repo:** [tyronmiller55-spec/SpidyVR](https://github.com/tyronmiller55-spec/SpidyVR). Current work branch: **`feat/088-na-polish`** (see section 0; CURRENT is 0.8.8-na-beta4.5). Do not rewrite `feat/087-next` (Dec 4 tip `24c98e9`, still on 0.8.7).
 - **Remotes on the work box:** `fork` = `tyronmiller55-spec/SpidyVR` (push here only); `origin` = `IlyaMez/SpidyVR` (**fetch only, never push, never open a PR unless the owner explicitly asks**); `crimerun` = `tyronmiller55-spec/SpidyVR-CrimeRun` (reference only). There is no `SpidyVR-builds` remote in this checkout; **never add or push to `tyronmiller55-spec/SpidyVR-builds`**.
-- **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.8-na-beta4** at **`4155d1019f9e7d4350a76daae4f4929bc3cf9045`** (`4155d10`, Nov 29; the owner, t76u: "That's it. You did it. That's CURRENT, let's rebase to 0.8.8"). Tag `CURRENT-NativeAnimationv0.8.8-beta4` on main's merge `0d0719d` ([PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4), asset `Spidy-0.8.8-na-beta4-win64-4155d10.zip` (SHA-256 `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6`, 19,168,019 bytes, verified from the CI artifact). beta3p (`b426479`, tag `CURRENT-NativeAnimationv0.8.7-beta3p`) is retitled OLD and marked pre-release. How it was done (same as beta3p / beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**.
+- **Release repo:** [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation). **CURRENT** is **0.8.8-na-beta4.5** on `feat/088-na-polish` (the owner, Dec 5 t79u). The previous CURRENT was **0.8.8-na-beta4** at **`4155d1019f9e7d4350a76daae4f4929bc3cf9045`** (`4155d10`, Nov 29; the owner, t76u: "That's it. You did it. That's CURRENT, let's rebase to 0.8.8"). Tag `CURRENT-NativeAnimationv0.8.8-beta4` on main's merge `0d0719d` ([PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)), [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4), asset `Spidy-0.8.8-na-beta4-win64-4155d10.zip` (SHA-256 `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6`, 19,168,019 bytes, verified from the CI artifact). beta3p (`b426479`, tag `CURRENT-NativeAnimationv0.8.7-beta3p`) is retitled OLD and marked pre-release. How it was done (same as beta3p / beta2): a `publish/native-animation-<sha7>` branch from live main with the exact source tree minus `.github/workflows/release.yml`, plus the publication README and provenance doc; a normal-merge PR; a release on the merge commit marked Latest; the old release retitled "OLD — superseded by …" and pre-release; the repo description names the CURRENT. Update CURRENT **only when the owner asks**.
 - **Upstream official:** Ilya released **0.8.8** on Nov 25 at 12:49 AM Pacific time, commit **`cf0b2791bc335a49d17f999c999d61a6a11cf2c2`** (`cf0b279`, tag `v0.8.8`): first-time VR setup and a comfort vignette. It is **not** a known fix for the 1.210 crash and was **not** ported. The launcher's **Update** button is only a notice that 0.8.8 exists (our `kVersion` is still `0.8.7-na-beta3`). **Tell the owner not to press Update** — it would replace the NA folder with official 0.8.8.
 - **`gh` on the box** is signed in as `tyronmiller55-spec`. The GitHub login lacks the `workflow` scope, so **never edit workflow files**.
 
@@ -456,7 +466,7 @@ gh run list --workflow=Release --branch=feat/087-next -R tyronmiller55-spec/Spid
 # Archive root must be Spidy-0.8.7-player-torso-<sha7>/ (includes Spidy Launcher.exe).
 ```
 
-CMake label: `SPIDY_VERSION_LABEL` in `CMakeLists.txt` (currently `${PROJECT_VERSION}-na-beta4`).
+CMake label: `SPIDY_VERSION_LABEL` in `CMakeLists.txt` (currently `${PROJECT_VERSION}-na-beta4.5`).
 
 One feature per commit, then a docs commit for the build (usually a section in `docs/NA_BETA3.md`). Attach the zip in chat. Do not tag, publish, or announce on Discord (`publish=false` skips those steps).
 
@@ -566,7 +576,7 @@ Debug Tool, Service → **(PC) Asynchronous Spacewarp** = `Disabled` (Meta's PC 
 
 ## 9. Ranked next steps
 
-**Status, Nov 30 (early morning):** **0.8.8-na-beta4b** is the approved kicks and handstands polish (options 1, 2 and 4) on `feat/088-na-polish` (local zip, no Actions). CURRENT is still 0.8.8-na-beta4. Details and the zip hash are in [NA_BETA4.md](NA_BETA4.md#beta4b-test-zip-not-current). Next: the owner tests inverted landings (and a grip catch), a kick or dive that starts in Native Animation, and a kick playtest near thugs (option 3; look for `kick: … hit` / `miss` / `no enemy in reach`). Do not publish CURRENT unless he asks.
+**Status, Dec 5:** **0.8.8-na-beta4.5** is CURRENT (the owner, t79u). Details are in [NA_BETA4.5.md](NA_BETA4.5.md). The kick playtest near thugs (option 3) is still a play session, not new feel code. Discord drafts only: [plans/discord-beta4.5-posts.md](plans/discord-beta4.5-posts.md).
 
 **Status, Nov 28 (later evening):** **beta3s** is the t67u Unified handoff rework (revision 29, on; off equals
 beta3r) plus the approved ASW advice line (launcher, start log, start console, NA HELP; advice only). CURRENT is
@@ -623,7 +633,7 @@ sessions in section 8.5).
 - **Launcher ASW advice** (shipped in beta3s, the owner approved in t67u): when the OpenXR runtime is Oculus, print one start-log / console
   line telling Link players to set (PC) Asynchronous Spacewarp to Disabled in Oculus Debug Tool if VR crashes at
   start or the picture warps. No auto-disable, no new setting, no play-feel change.
-- **beta4b test:** waiting on a playtest of `Spidy-0.8.8-na-beta4b-win64-d80639f.zip`. Do not publish CURRENT
+- **beta4.5 CURRENT:** see section 0 and [NA_BETA4.5.md](NA_BETA4.5.md). The beta4b playtest (option 3, kicks near thugs) is still open.
   unless he asks. Option 3 (kick playtest near thugs) is for that session; no further kick feel code until
   he reports hits and misses.
 
