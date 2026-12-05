@@ -3087,6 +3087,18 @@ void App::options(ImVec2 origin, ImVec2 size) {
                        "Standing, hold the left stick to a side, ahead or back and tap A (let go within 0.18 s): a side "
                        "flip, front flip or backflip that way. Holding A is still the normal jump. On by default.",
                        S(42), [&] { tabToggle("##directionalflips", Item::directionalFlips); });
+            settingOption(Item::none, "Side flips on a held A",
+                       "With Directional flips: standing, hold the left stick to a side, then hold A and let go 0.25 to "
+                       "0.5 s after you pressed it: a side flip. A quick tap stays the jump (or the sidestep after a "
+                       "flick) with no delay; A held longer is still the charged leap. Forward and back flips stay A "
+                       "taps. Off: the side flip is a quick A tap, as beta4b. Default: on.",
+                       S(42), [&] {
+                           bool on = tabOnly_.sideFlipHold;
+                           if (toggle("##sideflipheld", &on)) {
+                               tabOnly_.sideFlipHold = on;
+                               tabChanged = true;
+                           }
+                       });
         });
         group(legsPage, 0, "Grip and tethers (experimental)", [&] {
             settingOption(

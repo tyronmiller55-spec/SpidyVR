@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 33; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 34; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -726,6 +726,12 @@ struct Values {
     // DIRECTIONAL FLIPS (ground_flip.hpp's TapTrigger): standing, the left stick held to a side, ahead or back and a
     // quick A tap flips that way. Off, A is never held back. directional_flips.
     bool directionalFlips = true;
+    // SIDE FLIPS ON A HELD A (ground_flip.hpp TapTrigger, 0.8.8-na-beta4.5, settings revision 34; the owner,
+    // Dec 4 t172s1080, ported Dec 5 t78s561/t79u): with Directional flips, the left stick held to a side, then A
+    // held and let go 0.25 to 0.5 s after the press, is the side flip. A is never held back: a quick tap stays
+    // the game's jump (or the sidestep after a flick), and a hold past 0.5 s stays the charged leap. Forward and
+    // back taps are unchanged. Off: the side flip is the A tap of beta4b. Default: on. side_flip_hold.
+    bool sideFlipHold = true;
     // POINT JUMP (point_jump.hpp; the user, November 11; EngineBot's plan):
     // touching a surface, A+B (or hold B, then A) charges a jump the way you
     // look. A tap is a quick jump at the tap speed; held up to CHARGE TIME a
@@ -1741,7 +1747,7 @@ int presetOf(const Values&);
 // keys do): what tests check the table against.
 bool presetKnows(std::string_view key);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 33;
+inline constexpr int movementDefaultsRevision = 34;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a

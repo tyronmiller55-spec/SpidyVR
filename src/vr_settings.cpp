@@ -3249,6 +3249,7 @@ constexpr TabOnly tabOnly[] = {
     {"leg_reach_spread", &Values::legReachSpread, nullptr},
     {"air_poses", &Values::airPoses, nullptr},
     {"directional_flips", &Values::directionalFlips, nullptr},
+    {"side_flip_hold", &Values::sideFlipHold, nullptr},
     {"air_fists", &Values::airFists, nullptr},
     {"comfort_vignette", nullptr, &Values::comfortVignette},
     {"animated_web_grip", &Values::animatedWebGrip, nullptr},
@@ -3571,7 +3572,7 @@ Values withMovementDefaults(Values v, std::string_view text) {
     // side_flip_hold and unified_feet_lock, while 0.8.8-na-beta4b used 30/31/32 for the
     // handstand and kick toggles. A 0.8.7 ini with seen 30 or 31 must still get the
     // beta4b defaults, and must keep the 0.8.7 choices already written.
-    bool hasTurnOffAsw = false;
+    bool hasTurnOffAsw = false, hasSideFlipHold = false;
     bool hasHandstandLandTouch = false, hasHandstandCatchLoose = false, hasKickFinish = false;
     const auto starts = [](std::string_view line, std::string_view prefix) {
         return line.size() >= prefix.size() && line.substr(0, prefix.size()) == prefix;
@@ -3586,6 +3587,8 @@ Values withMovementDefaults(Values v, std::string_view text) {
             finisherStrikeOff = true;
         if (starts(line, "turn_off_asw="))
             hasTurnOffAsw = true;
+        if (starts(line, "side_flip_hold="))
+            hasSideFlipHold = true;
         if (starts(line, "handstand_land_touch="))
             hasHandstandLandTouch = true;
         if (starts(line, "handstand_catch_loose="))
@@ -3876,7 +3879,8 @@ Values withMovementDefaults(Values v, std::string_view text) {
     }
     // 0.8.7-na-beta3y/aa stamped 30/31 for different keys. If those keys are already
     // in the file and the beta4b keys are not, still apply revisions 30-32.
-    const bool from087aa = (seen == 30 || seen == 31) && hasTurnOffAsw && !hasHandstandLandTouch;
+    const bool from087aa = (seen == 30 || seen == 31) &&
+                          (hasTurnOffAsw || hasSideFlipHold) && !hasHandstandLandTouch;
     if (seen < 30 || (from087aa && !hasHandstandLandTouch)) {
         // Revision 30 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): HANDSTAND LANDING
         // TOUCHDOWN comes on once (a new key); a 0 chosen after this revision stays. Off equals
@@ -3901,6 +3905,13 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // stays. A 0.8.7-na-beta3y/aa file that already wrote the key keeps that choice.
         // Off equals beta4b (the ASW advice only).
         v.turnOffAsw = true;
+    }
+    if (seen < 34 && !(from087aa && hasSideFlipHold)) {
+        // Revision 34 (0.8.8-na-beta4.5; the owner, Dec 4 t172s1080, ported Dec 5 t78s561/t79u):
+        // SIDE FLIPS ON A HELD A comes on once (a new key); a 0 chosen after this revision stays.
+        // A 0.8.7-na-beta3aa file that already wrote the key keeps that choice. Off equals beta4b
+        // (the side flip is the A tap).
+        v.sideFlipHold = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);
