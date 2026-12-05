@@ -1,7 +1,7 @@
 # Discord posts: 0.8.8-na-beta4.5 is CURRENT (drafts; the owner posts them himself)
 
 Status: drafts only, nothing has been sent. Each post is under Discord's 2000-character limit.
-Fill the zip name, SHA-256 and release URL from the CURRENT publish before posting.
+Status updated Dec 5 after CURRENT was published. Nothing has been sent.
 
 ## Post 1: announcement
 
@@ -16,15 +16,15 @@ This replaces 0.8.8-na-beta4. It's still on official Spidy 0.8.8, with the Beta 
 - **Pin feet at a switch:** after a handoff into SpidyVR, your floor can sit on Spider-Man's feet (every switch, the default) so he doesn't float off the ground, a perch or a wall. Surfaces only fades the offset away by touchdown in the air. Off plays like Beta 4.
 
 **Download:** https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/latest
-File: `Spidy-0.8.8-na-beta4.5-win64-PLACEHOLDER.zip`
-SHA-256: `PLACEHOLDER`
+File: `Spidy-0.8.8-na-beta4.5-win64-161985f.zip`
+SHA-256: `a0fcf5be94809f7faade1b728d09aafb4d75c281f31fb4e33d96308caa233282`
 
 Install and the Update-button warning are in the next post 👇
 
 ## Post 2: install, Update warning, feedback
 
 **Installing Beta 4.5**
-1. Download `Spidy-0.8.8-na-beta4.5-win64-PLACEHOLDER.zip` from the release's **Assets**. Skip the "Source code" archives.
+1. Download `Spidy-0.8.8-na-beta4.5-win64-161985f.zip` from the release's **Assets**. Skip the "Source code" archives.
 2. Extract it into a **new, writable folder outside the game install**, for example your Desktop. Never copy files into the Spider-Man Remastered folder, and don't mix it with an older Spidy folder.
 3. Run **Spidy Launcher.exe**, open **Native Animation**, and start VR with Link (or Virtual Desktop) already running. The console should read `0.8.8-na-beta4.5`.
 4. On Meta Quest Link, **Turn off ASW (Quest Link)** is on and tries to disable Asynchronous Spacewarp at launch. You can still set **(PC) Asynchronous Spacewarp** to **Disabled** in Oculus Debug Tool if you want to confirm it.

@@ -96,15 +96,17 @@ or our logs.
 | beta4 (CURRENT) | official 0.8.8 + NA through beta3x, merge `48b6175`, Showtime/comfort vignette split `012cd83`, adopt-after-cut `2d8623e`, pack tip `4155d10` | [46312893113](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/46312893113) (`publish=false`, success) plus NativeAnimation [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9) | `Spidy-0.8.8-na-beta4-win64-4155d10.zip` | 19,168,019 | `fd13031acb548ff55ee7195ecdb4478f881697cebddb518277c7f71835bbafc6` |
 | beta4a (test, not CURRENT) | Unified polish `e2b695b` on `feat/088-na-polish` (point-jump teleport, landing hold, stuck point-jump wait, `beam:` telemetry) | local `/workspace/spidy-local-build.sh beta4a` (no Actions) | `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip` | 19,496,683 | `6858611ac99a7c13c612b63d3a76353e76070e51e344723d2b2d68298e4329a3` |
 | beta4b (test, not CURRENT) | Kicks/handstands `2d408b0` land touch, `26cf6aa` looser catch, `d80639f` kicks play out, on `feat/088-na-polish` | local `/workspace/spidy-local-build.sh beta4b` (no Actions) | `Spidy-0.8.8-na-beta4b-win64-d80639f.zip` | 19,499,368 | `116b5ba2b9474dc12cf48b3d73b9f830d2513c376652223350ffec35d19ba8e8` |
-| beta4.5 (CURRENT) | Port of beta3y–aa onto beta4b on `feat/088-na-polish` (rev 33 ASW off, 34 side flips, 35 feet lock; plus beta4a/4b). Version `0.8.8-na-beta4.5`. Pack tip is the docs commit on this branch. | Release workflow on `feat/088-na-polish` with `publish=false` (run id filled after CI), plus a NativeAnimation PR | `Spidy-0.8.8-na-beta4.5-win64-<sha7>.zip` | (after CI) | (after CI) |
+| beta4.5 (CURRENT) | Port of beta3y–aa onto beta4b on `feat/088-na-polish` (rev 33–35) plus the 80-char ASW help fix. Pack tip `161985f`. Version `0.8.8-na-beta4.5`. | [47539815828](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/47539815828) (`publish=false`, success) plus NativeAnimation [PR #10](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/10) and [PR #11](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/11) | `Spidy-0.8.8-na-beta4.5-win64-161985f.zip` | 18,672,971 | `a0fcf5be94809f7faade1b728d09aafb4d75c281f31fb4e33d96308caa233282` |
 
 ### 0.3 CURRENT release state
 
 [tyronmiller55-spec/SpidyVR-NativeAnimation](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation):
-As of December 5, CURRENT is **0.8.8-na-beta4.5** on `feat/088-na-polish` (the owner, t79u).
-The published tag is **`CURRENT-NativeAnimationv0.8.8-beta4.5`**. CI run id, SHA-256, PR and
-merge commit are filled after the Release workflow (`publish=false`) and the NativeAnimation
-PR (same method as Beta 4). The previous CURRENT was **0.8.8-na-beta4** (`4155d10`), merged by
+As of December 5, CURRENT is **0.8.8-na-beta4.5** (`161985f`) on `feat/088-na-polish` (the owner, t79u).
+Tag **`CURRENT-NativeAnimationv0.8.8-beta4.5`** on main's merge `85e872c` ([PR #10](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/10), [PR #11](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/11)),
+[release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4.5),
+asset `Spidy-0.8.8-na-beta4.5-win64-161985f.zip` (SHA-256 `a0fcf5be94809f7faade1b728d09aafb4d75c281f31fb4e33d96308caa233282`,
+18,672,971 bytes, CI [47539815828](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/47539815828)
+with `publish=false`). The previous CURRENT was **0.8.8-na-beta4** (`4155d10`), merged by
 [PR #9](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/9)
 (merge `0d0719d`), tag **`CURRENT-NativeAnimationv0.8.8-beta4`**,
 [release](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/releases/tag/CURRENT-NativeAnimationv0.8.8-beta4),
