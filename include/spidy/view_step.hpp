@@ -203,11 +203,14 @@ class Measure {
         // displacement is not the new travel: adopting that 1 m jump would
         // make the next ordinary step look like another jump. After a cut,
         // the next frame's actual travel becomes the reference, so a pendulum
-        // is not held to a stale pre-cut path (beta3w, t75u).
+        // is not held to a stale pre-cut path (beta3w, t75u). A >= 1 m anchor
+        // jump is not adopted either: keep the pre-jump travel (beta3z, ported
+        // onto beta4a's adopt-after-cut path; 99add2c / t168s1053).
         const bool adoptAfterCut = adoptTravel_;
-        if (adoptAfterCut && !sourceCut && finite(actualAnchorStep))
+        const bool smallTravel = finite(actualAnchorStep) && length(actualAnchorStep) < 1.f;
+        if (adoptAfterCut && !sourceCut && smallTravel)
             lastAnchorStep_ = actualAnchorStep;
-        else if (!cut && !sourceCut && finite(actualAnchorStep))
+        else if (!cut && !sourceCut && smallTravel)
             lastAnchorStep_ = actualAnchorStep;
         else if (sourceCut)
             lastAnchorStep_ = finite(anchorStep) ? anchorStep : Vec3{};
