@@ -1340,6 +1340,7 @@ Values sanitized(Values v) {
     v.smoothViewHandoffSpeedCmS = std::clamp(v.smoothViewHandoffSpeedCmS, 20, 1000);
     v.smoothViewCapMm = std::clamp(v.smoothViewCapMm, 5, 200);
     v.smoothViewCapCdeg = std::clamp(v.smoothViewCapCdeg, 25, 1000);
+    v.unifiedFeetLock = std::clamp(v.unifiedFeetLock, 0, 2);
     v.handoffEaseCurve = std::clamp(v.handoffEaseCurve, 0, 1);
     v.handoffGlideCmS = std::clamp(v.handoffGlideCmS, 0, 1000);
     v.handoffGlideMaxMs = std::clamp(v.handoffGlideMaxMs, 150, 2000);
@@ -3433,6 +3434,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_cap_mm", nullptr, &Values::smoothViewCapMm},
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
     {"unified_handoff", &Values::unifiedHandoff, nullptr},
+    {"unified_feet_lock", nullptr, &Values::unifiedFeetLock},
     {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
@@ -3572,7 +3574,7 @@ Values withMovementDefaults(Values v, std::string_view text) {
     // side_flip_hold and unified_feet_lock, while 0.8.8-na-beta4b used 30/31/32 for the
     // handstand and kick toggles. A 0.8.7 ini with seen 30 or 31 must still get the
     // beta4b defaults, and must keep the 0.8.7 choices already written.
-    bool hasTurnOffAsw = false, hasSideFlipHold = false;
+    bool hasTurnOffAsw = false, hasSideFlipHold = false, hasUnifiedFeetLock = false;
     bool hasHandstandLandTouch = false, hasHandstandCatchLoose = false, hasKickFinish = false;
     const auto starts = [](std::string_view line, std::string_view prefix) {
         return line.size() >= prefix.size() && line.substr(0, prefix.size()) == prefix;
@@ -3589,6 +3591,8 @@ Values withMovementDefaults(Values v, std::string_view text) {
             hasTurnOffAsw = true;
         if (starts(line, "side_flip_hold="))
             hasSideFlipHold = true;
+        if (starts(line, "unified_feet_lock="))
+            hasUnifiedFeetLock = true;
         if (starts(line, "handstand_land_touch="))
             hasHandstandLandTouch = true;
         if (starts(line, "handstand_catch_loose="))
@@ -3880,7 +3884,7 @@ Values withMovementDefaults(Values v, std::string_view text) {
     // 0.8.7-na-beta3y/aa stamped 30/31 for different keys. If those keys are already
     // in the file and the beta4b keys are not, still apply revisions 30-32.
     const bool from087aa = (seen == 30 || seen == 31) &&
-                          (hasTurnOffAsw || hasSideFlipHold) && !hasHandstandLandTouch;
+                          (hasTurnOffAsw || hasSideFlipHold || hasUnifiedFeetLock) && !hasHandstandLandTouch;
     if (seen < 30 || (from087aa && !hasHandstandLandTouch)) {
         // Revision 30 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): HANDSTAND LANDING
         // TOUCHDOWN comes on once (a new key); a 0 chosen after this revision stays. Off equals
@@ -3912,6 +3916,13 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // A 0.8.7-na-beta3aa file that already wrote the key keeps that choice. Off equals beta4b
         // (the side flip is the A tap).
         v.sideFlipHold = true;
+    }
+    if (seen < 35 && !(from087aa && hasUnifiedFeetLock)) {
+        // Revision 35 (0.8.8-na-beta4.5; the owner, Dec 4 t175u, ported Dec 5 t78s561/t79u):
+        // UNIFIED FEET LOCK comes on once as EVERY SWITCH (a new key); a 0 or 2 chosen after this
+        // revision stays. A 0.8.7-na-beta3aa file that already wrote the key keeps that choice.
+        // 0 equals beta4b (the tracking floor stays on the shown eyes).
+        v.unifiedFeetLock = 1;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

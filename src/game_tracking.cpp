@@ -388,6 +388,17 @@ bool GameTrackingRig::beginViewEase(Vec3 worldEyes, const Pose& head, float seco
     return viewEase_.begin(worldEyes - rig_.toWorld(head).position, seconds, verticalSeconds, holdSeconds, gentle,
                            farKeep);
 }
+Vec3 GameTrackingRig::offsetFromLock(Vec3 feet, const Pose& head) const {
+    if (!finite(feet) || !validTrackedPose(head) || !finite(rig_.origin) || !std::isfinite(rig_.yaw))
+        return {NAN, NAN, NAN};
+    return rig_.origin - hybrid_handoff::lockedOrigin(feet, rig_.yaw, head.position);
+}
+void GameTrackingRig::shiftOrigin(Vec3 d) {
+    if (!finite(d) || !finite(rig_.origin))
+        return;
+    rig_.origin += d;
+    lastHead_.position += d;
+}
 float GameTrackingRig::residualAcross(const Pose& head, Vec3 feet) const {
     return hybrid_handoff::residualAcross(rig_.origin, rig_.yaw, head.position, feet);
 }

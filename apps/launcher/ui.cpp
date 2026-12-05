@@ -1850,6 +1850,22 @@ void App::nativeAnimation(ImVec2 origin, ImVec2 size) {
                        tabChanged = true;
                    }
                });
+        option("Pin feet at a switch",
+               "With Unified handoff: where your tracking space sits against Spider-Man's feet after a switch into "
+               "SpidyVR, which decides whether he floats off the ground, a perch or a wall. Every switch: your "
+               "floor goes onto his feet and the view eases there at most 2 m/s. Surfaces only: the same where "
+               "something is under him, and in the air the offset fades away by touchdown. Off: as beta4b. "
+               "Default: every switch.",
+               S(150), [&] {
+                   static constexpr const char* feetLockChoices[] = {"Off", "Every switch", "Surfaces only"};
+                   int index = std::clamp(tabOnly_.unifiedFeetLock, 0, 2);
+                   ImGui::PushFont(fonts_.semibold, 14);
+                   if (ImGui::Combo("##unifiedfeetlock", &index, feetLockChoices, 3)) {
+                       tabOnly_.unifiedFeetLock = index;
+                       tabChanged = true;
+                   }
+                   ImGui::PopFont();
+               });
         option("Smooth view handoff",
                "When Unified handoff is off: the view glides over about 0.3 s instead of jumping, and no more than "
                "2 cm or 1 degree your head didn't make reaches your eyes in a frame while it does. Your heading is "

@@ -145,6 +145,9 @@ add_test(NAME view_step COMMAND spidy_view_step_tests)
 add_executable(spidy_unified_handoff_tests tests/unified_handoff_tests.cpp)
 target_link_libraries(spidy_unified_handoff_tests PRIVATE spidy_core)
 add_test(NAME unified_handoff COMMAND spidy_unified_handoff_tests)
+add_executable(spidy_unified_feet_lock_tests tests/unified_feet_lock_tests.cpp)
+target_link_libraries(spidy_unified_feet_lock_tests PRIVATE spidy_core)
+add_test(NAME unified_feet_lock COMMAND spidy_unified_feet_lock_tests)
 
 # HAND GRAB (hand_grab.hpp): the reach, hold, cost, release and slam math, and WebGrab holding bodies by hand.
 add_executable(spidy_hand_grab_tests tests/hand_grab_tests.cpp)
