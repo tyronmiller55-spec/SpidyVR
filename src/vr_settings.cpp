@@ -1210,7 +1210,6 @@ Values sanitized(Values v) {
                              &Values::cameraBobSidePct})
         v.*pct = std::clamp(v.*pct, 0, 100);
     v.cameraHeadAngleDeg = std::clamp(v.cameraHeadAngleDeg, -camera_motion::maxHeadAngle, camera_motion::maxHeadAngle);
-    v.legDoubleTapMs = std::clamp(v.legDoubleTapMs, 150, 600);
     v.pointJumpTrigger = std::clamp(v.pointJumpTrigger, 0, 1);
     v.punchViewEaseMs = std::clamp(v.punchViewEaseMs, 0, 1000);
     v.moveHapticsPct = std::clamp(v.moveHapticsPct, 0, 200);
@@ -3204,7 +3203,6 @@ constexpr TabOnly tabOnly[] = {
     {"leg_stiffness_pct", nullptr, &Values::legStiffnessPct},
     {"leg_damping_pct", nullptr, &Values::legDampingPct},
     {"leg_coupling_pct", nullptr, &Values::legCouplingPct},
-    {"leg_double_tap_ms", nullptr, &Values::legDoubleTapMs},
     {"punch_view_ease_ms", nullptr, &Values::punchViewEaseMs},
     {"move_haptics_pct", nullptr, &Values::moveHapticsPct},
     {"view_yaw_source", nullptr, &Values::viewYawSource},

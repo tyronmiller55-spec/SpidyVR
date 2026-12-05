@@ -25,7 +25,7 @@ Replaces LEG TOGGLE (bec50c8). Not headset-tested.
   past 0.30 restarts the wait; between the two it neither counts nor restarts (noise never cancels).
   Neutral while Y+X are still held keeps the legs engaged. The stick alone never engages.
 - **While engaged** the right stick poses the legs only: no turn, no zip, no heal (the November 10 double
-  tap is gone; `leg_double_tap_ms` is still read but unused).
+  tap is gone; an old `leg_double_tap_ms` line is ignored).
 - **Disengaged** midair, the legs spring back to straight (critically damped, 0.6 s) before the leg layer
   blends out. Flip break: right-stick pitch breaks only while the legs are engaged; turns never.
 - **Logs:** `legs: engaged (Y+X held)`, `legs: disengaged (right stick back to neutral | LEG CONTROL
