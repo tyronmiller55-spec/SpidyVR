@@ -35,6 +35,7 @@ import game_freeze
 from session_summary import write_summary
 import vr_display
 import xr_runtime
+import asw_off
 
 GAME_HOOKS = (*HOOKS, 0x2e67010, 0x1fbe360, 0x1fbda50, 0xa7b3a0, 0x1f9db60,
               0x18a0bb0, 0x189bd30, 0x186cc00, 0x1846c20, 0x19223e0,
@@ -512,16 +513,22 @@ ASW_ADVICE = (
     'On Meta Quest Link, set Asynchronous Spacewarp to Disabled in Oculus Debug Tool '
     '(Service > (PC) Asynchronous Spacewarp). This is advice only; the game does not change that setting.'
 )
+ASW_ADVICE_ON = (
+    "On Meta Quest Link, Turn off ASW (Quest Link) is on; see the ASW: line for whether Meta's tool ran."
+)
 
 
-def asw_advice_line(runtime_name):
+def asw_advice_line(runtime_name, manifest='', enabled=None):
     """A start-console line when this session's runtime is Meta's (Quest Link). None otherwise.
 
-    Advice only: the game never writes the Oculus Debug Tool setting.
+    When Turn off ASW (Quest Link) is on, point at the ASW: line from asw_off.launch.
+    When it is off, keep the beta4b advice-only wording.
     """
-    if re.search(r'oculus|meta quest|meta horizon', runtime_name or '', re.I):
-        return ASW_ADVICE
-    return None
+    if not asw_off.looks_meta(runtime_name, manifest):
+        return None
+    if enabled is None:
+        enabled = asw_off.read_setting()
+    return ASW_ADVICE_ON if enabled else ASW_ADVICE
 
 
 def preflight(requested):
@@ -550,7 +557,7 @@ def preflight(requested):
             raise RuntimeError(f'{error} {runtime_problem}') from error
         raise
     print(said, flush=True)
-    advice = asw_advice_line(runtime)
+    advice = asw_advice_line(runtime, str(manifest) if manifest else "")
     if advice:
         print(advice, flush=True)
     headset = next((line[len('Headset available: '):].split(';')[0] for line in said.splitlines()
@@ -2693,6 +2700,11 @@ def session(a, startup):
     print(f'Headset check: found at {clock_text(first_check)}.', flush=True)
     runtime['headset_checks'] = [dict(at=round(first_check, 3), found=True)]
     startup.fields['xr_runtime'] = runtime
+    # TURN OFF ASW (QUEST LINK) (beta4.5 / revision 33): on Meta's runtime, with the switch on,
+    # run OculusDebugToolCLI with "server: asw.Off" before the game starts. Never stops the
+    # launch. Writes only %APPDATA%\\Spidy\\asw-launch.txt; the game folder is never written
+    # (tools/asw_off.py).
+    asw_off.launch(runtime.get('name'), manifest)
     links = network_links()
     startup.fields['network'] = links
     if link_warning(links, runtime.get('name')):

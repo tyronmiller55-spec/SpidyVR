@@ -5,7 +5,7 @@
 // revision 25 (beta3n) turns WALL RUN PUSH, WALL FLING ANY WAY, STICKY PALMS and
 // GRIP HOLDS THE HANDSTAND on once, and revision 26 (beta3o) WALL SLIDE POSE and
 // GRIP LOCKS THE WALL JUMP and ROPE GRIP, and revision 27 (beta3p) LEVEL KEEPS HIM WITH YOU and HEAD LEVEL
-// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW, and revision 29 (beta3s) UNIFIED HANDOFF, and revision 30 (beta4b) HANDSTAND LANDING TOUCHDOWN, and revision 31 EASIER HANDSTAND CATCH, and revision 32 KICKS PLAY OUT.
+// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW, and revision 29 (beta3s) UNIFIED HANDOFF, and revision 30 (beta4b) HANDSTAND LANDING TOUCHDOWN, and revision 31 EASIER HANDSTAND CATCH, and revision 32 KICKS PLAY OUT, and revision 33 (0.8.8-na-beta4.5) TURN OFF ASW (QUEST LINK).
 #include "spidy/vr_settings.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -27,7 +27,7 @@ void check(bool ok, const char* what) {
 }
 
 int main() {
-    check(movementDefaultsRevision == 32, "this tree is not at revision 32");
+    check(movementDefaultsRevision == 33, "this tree is not at revision 33");
     check(!Values{}.crimeRun && Values{}.crimeStartScore == 20000 && Values{}.crimeHud && Values{}.crimeRealCrimes,
           "Crime Run's defaults (off, 20,000, HUD, real crimes)");
     const std::string onlyRev = "movement_defaults=23\n";
@@ -68,7 +68,7 @@ int main() {
 
     const std::string text = tabOnlyText(Values{});
     check(text.find("crime_run=0\n") != std::string::npos, "the defaults' text did not carry crime_run=0");
-    check(text.find("movement_defaults=32\n") != std::string::npos, "the defaults' text did not carry movement_defaults=32");
+    check(text.find("movement_defaults=33\n") != std::string::npos, "the defaults' text did not carry movement_defaults=33");
 
     // Revision 25 (beta3n): the walls' feel comes on once; a 0 chosen after it stays; off is beta3m's wall.
     const std::string rev24 = "movement_defaults=24\nwall_run_push=0\nwall_fling_any_way=0\nsticky_palms=0\nhandstand_grip_hold=0\n";
@@ -146,6 +146,27 @@ int main() {
     const std::string kept32 = "movement_defaults=32\nkick_finish=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept32), kept32).kickFinish,
           "a 0 chosen after revision 32 was overwritten");
+    // Revision 33 (0.8.8-na-beta4.5): TURN OFF ASW (QUEST LINK) comes on once; a 0 chosen after it stays.
+    check(Values{}.turnOffAsw, "TURN OFF ASW (QUEST LINK)'s default (on)");
+    const std::string rev32 = "movement_defaults=32\nkick_finish=0\n";
+    const Values m32 = withMovementDefaults(withTabOnly({}, rev32), rev32);
+    check(m32.turnOffAsw, "revision 33 did not turn TURN OFF ASW (QUEST LINK) on once");
+    check(!m32.kickFinish, "revision 33 changed a kick switch chosen before it");
+    check(m32.movementDefaults == 33, "revision 33 was not remembered");
+    const std::string kept33 = "movement_defaults=33\nturn_off_asw=0\n";
+    check(!withMovementDefaults(withTabOnly({}, kept33), kept33).turnOffAsw,
+          "a 0 chosen after revision 33 was overwritten");
+    check(tabOnlyText(Values{}).find("turn_off_asw=1\n") != std::string::npos, "turn_off_asw is not written");
+    const std::string read33 = "turn_off_asw=0\n";
+    check(!withTabOnly({}, read33).turnOffAsw, "turn_off_asw=0 was not read");
+    // A 0.8.7-na-beta3aa ini used revision 31 for turn_off_asw / side flips / feet lock, not
+    // for the beta4b handstand and kick keys. Keep the 0.8.7 choices and still apply 30-32.
+    const std::string from087 = "movement_defaults=31\nturn_off_asw=0\n";
+    const Values m087 = withMovementDefaults(withTabOnly({}, from087), from087);
+    check(!m087.turnOffAsw, "a 0.8.7-na-beta3aa turn_off_asw=0 was overwritten");
+    check(m087.handstandLandTouch && m087.handstandCatchLoose && m087.kickFinish,
+          "a 0.8.7-na-beta3aa ini did not get the beta4b handstand and kick defaults");
+    check(m087.movementDefaults == 33, "a 0.8.7-na-beta3aa ini was not marked revision 33");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;

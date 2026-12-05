@@ -9,6 +9,7 @@
 // that code means the headset is supported but not available right now (asleep,
 // off the head, Link not started) and that a later call may succeed; Spidy gave
 // up on the first one. It now asks again for a while, saying so.
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -151,12 +152,34 @@ inline constexpr const char* linkDropped =
     "The Link connection dropped. Put the headset on, re-enable Link (or reconnect the cable), and the game will "
     "continue.";
 
-// Whether the runtime is Meta's (Quest Link or Air Link): it calls itself "Oculus".
-inline bool metaRuntime(const char* runtime) {
-    if (!runtime)
+// Whether the runtime is Meta's (Quest Link or Air Link). Shared by the launcher
+// advice, tools/asw_off.py (looks_meta) and this header: the runtime name or
+// manifest contains "oculus" or "meta", any case.
+inline bool containsInsensitive(const char* hay, const char* needle) {
+    if (!hay || !needle || !*needle)
         return false;
-    const std::string name(runtime);
-    return name.find("Oculus") != std::string::npos || name.find("Meta") != std::string::npos;
+    for (const char* p = hay; *p; ++p) {
+        const char* h = p;
+        const char* n = needle;
+        while (*h && *n) {
+            const auto hc = static_cast<unsigned char>(*h);
+            const auto nc = static_cast<unsigned char>(*n);
+            if (std::tolower(hc) != std::tolower(nc))
+                break;
+            ++h;
+            ++n;
+        }
+        if (!*n)
+            return true;
+    }
+    return false;
+}
+
+inline bool metaRuntime(const char* runtime, const char* manifest = nullptr) {
+    const auto hit = [](const char* text) {
+        return containsInsensitive(text, "oculus") || containsInsensitive(text, "meta");
+    };
+    return hit(runtime) || hit(manifest);
 }
 
 // The player's line while waiting after the launcher's check had found the headset: the connection dropped in

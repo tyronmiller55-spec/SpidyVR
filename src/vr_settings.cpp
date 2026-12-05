@@ -3434,6 +3434,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_cap_mm", nullptr, &Values::smoothViewCapMm},
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
     {"unified_handoff", &Values::unifiedHandoff, nullptr},
+    {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
     {"kick_lunge", &Values::kickLunge, nullptr},
@@ -3568,6 +3569,15 @@ Values withMovementDefaults(Values v, std::string_view text) {
     int seen = 0;
     // The beta3 SHOWTIME AUTO: FINISHERS AND STRIKES key (one switch for both; split in beta3b): a saved 0.
     bool finisherStrikeOff = false;
+    // Keys already in the file: 0.8.7-na-beta3y/aa used revisions 30/31 for turn_off_asw,
+    // side_flip_hold and unified_feet_lock, while 0.8.8-na-beta4b used 30/31/32 for the
+    // handstand and kick toggles. A 0.8.7 ini with seen 30 or 31 must still get the
+    // beta4b defaults, and must keep the 0.8.7 choices already written.
+    bool hasTurnOffAsw = false;
+    bool hasHandstandLandTouch = false, hasHandstandCatchLoose = false, hasKickFinish = false;
+    const auto starts = [](std::string_view line, std::string_view prefix) {
+        return line.size() >= prefix.size() && line.substr(0, prefix.size()) == prefix;
+    };
     while (!text.empty()) {
         const size_t end = text.find('\n');
         std::string_view line = text.substr(0, end);
@@ -3576,6 +3586,14 @@ Values withMovementDefaults(Values v, std::string_view text) {
             line.remove_suffix(1);
         if (line == "showtime_auto_finisher_strike=0")
             finisherStrikeOff = true;
+        if (starts(line, "turn_off_asw="))
+            hasTurnOffAsw = true;
+        if (starts(line, "handstand_land_touch="))
+            hasHandstandLandTouch = true;
+        if (starts(line, "handstand_catch_loose="))
+            hasHandstandCatchLoose = true;
+        if (starts(line, "kick_finish="))
+            hasKickFinish = true;
         constexpr std::string_view key = "movement_defaults=";
         if (line.substr(0, key.size()) != key)
             continue;
@@ -3858,23 +3876,33 @@ Values withMovementDefaults(Values v, std::string_view text) {
         v.unifiedHandoff = true;
         // BETA3S MIGRATION END
     }
-    if (seen < 30) {
+    // 0.8.7-na-beta3y/aa stamped 30/31 for different keys. If those keys are already
+    // in the file and the beta4b keys are not, still apply revisions 30-32.
+    const bool from087aa = (seen == 30 || seen == 31) && hasTurnOffAsw && !hasHandstandLandTouch;
+    if (seen < 30 || (from087aa && !hasHandstandLandTouch)) {
         // Revision 30 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): HANDSTAND LANDING
         // TOUCHDOWN comes on once (a new key); a 0 chosen after this revision stays. Off equals
         // beta4a (the catch machine is not re-fed on the owner swap).
         v.handstandLandTouch = true;
     }
-    if (seen < 31) {
+    if (seen < 31 || (from087aa && !hasHandstandCatchLoose)) {
         // Revision 31 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): EASIER
         // HANDSTAND CATCH comes on once (a new key); a 0 chosen after this revision stays.
         // Off equals beta4a (60 deg, 10 cm, the slider's window, grip-hold as it was).
         v.handstandCatchLoose = true;
     }
-    if (seen < 32) {
+    if (seen < 32 || (from087aa && !hasKickFinish)) {
         // Revision 32 (0.8.8-na-beta4b; the owner, Nov 29 t77s540 / t77s544): KICKS PLAY OUT
         // comes on once (a new key); a 0 chosen after this revision stays. Off equals
         // beta4a (a mid-kick animation can still be handed to SpidyVR at once).
         v.kickFinish = true;
+    }
+    if (seen < 33 && !(from087aa && hasTurnOffAsw)) {
+        // Revision 33 (0.8.8-na-beta4.5; the owner, Dec 4 t168u, ported Dec 5 t78s561/t79u):
+        // TURN OFF ASW (QUEST LINK) comes on once (a new key); a 0 chosen after this revision
+        // stays. A 0.8.7-na-beta3y/aa file that already wrote the key keeps that choice.
+        // Off equals beta4b (the ASW advice only).
+        v.turnOffAsw = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

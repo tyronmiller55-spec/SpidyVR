@@ -798,6 +798,10 @@ int main() {
         check(metaRuntime("Oculus") && metaRuntime("Meta Quest Link") && !metaRuntime("VirtualDesktopXR") &&
                   !metaRuntime(nullptr),
               "Meta's runtime by name");
+        check(metaRuntime("oculus") && metaRuntime("meta") &&
+                  metaRuntime("SteamVR", "C:\\Program Files\\Oculus\\runtime.json") &&
+                  !metaRuntime("SteamVR") && !metaRuntime("Virtual Desktop"),
+              "Meta's runtime, any case, name or manifest (same as asw_off.looks_meta)");
         Renew renew;
         check(!renew.due(0) && !renew.due(19.9), "not before 20 s");
         check(renew.due(20.1) && !renew.due(21) && !renew.due(50), "once at 20 s");
@@ -25535,7 +25539,7 @@ int main() {
                   "the movement defaults overrode a choice made after them");
             check(withMovementDefaults(withTabOnly({}, ""), "").runCurve,
                   "no file: not the movement defaults");
-            check(tabOnlyText(migrated).find("movement_defaults=32\n") != std::string::npos,
+            check(tabOnlyText(migrated).find("movement_defaults=33\n") != std::string::npos,
                   "the migration is not remembered");
         }
         {
@@ -26207,6 +26211,7 @@ int main() {
                   "smooth_view_cap_mm=20\n"
                   "smooth_view_cap_cdeg=100\n"
                   "unified_handoff=1\n"
+                  "turn_off_asw=1\n"
                   "swing_rope_weight_pct=100\n"
                   "swing_rope_drag_pct=100\n"
                   "kick_lunge=1\n"
@@ -26242,7 +26247,7 @@ int main() {
                   "crime_best=0\n"
                   "crime_best_stops=0\n"
                   "log_level=1\n"
-                  "movement_defaults=32\n",
+                  "movement_defaults=33\n",
               "the defaults' text");
         Values changed = defaults;
         changed.recordingFov = 140;
