@@ -138,7 +138,7 @@ inline constexpr Page pages[] = {
     {"TROUBLESHOOTING", "TROUBLESHOOTING", "A 0xC0000409 at close is not a crash. A mid-play fault writes a .mdmp."},
     {"TROUBLESHOOTING", "  (2) LOGS", "Logs are in the reports folder: post the newest three files on Discord."},
     {"TROUBLESHOOTING", "  (3) ASW", "On Meta Quest Link, turn ASW off in Oculus Debug Tool (Service)."},
-    {"TROUBLESHOOTING", "  (4) ASW TOOL", "Set (PC) Asynchronous Spacewarp to Disabled. Turn off ASW (Quest Link), on, does this at launch."},
+    {"TROUBLESHOOTING", "  (4) ASW TOOL", "Set (PC) Asynchronous Spacewarp to Disabled. Turn off ASW (Quest Link) does it."},
 };
 inline constexpr size_t pageCount = sizeof(pages) / sizeof(pages[0]);
 
