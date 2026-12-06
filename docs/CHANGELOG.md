@@ -3,6 +3,24 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.8-na-beta4.5.1 (December 6, after the owner's t81s594: "Just fix it locally for now";
+branch `fix/088-na-right-stick`, on 0.8.8-na-beta4.5):** a local test package (no GitHub
+Actions, CURRENT stays Beta 4.5). ([checklist](NA_BETA4.5.1.md)). Settings revision stays 35;
+no new toggle.
+
+- **Right-stick turn:** Beta 4a's "keep the view on the headset" rule was applied whenever
+  UNIFIED HANDOFF was on, so the view yaw lock never latched and smooth and snap turn did
+  nothing for the whole session (t80u / t81u, the Dec 5 4.5 session: 0 `view turn:` lines,
+  61 `view yaw lock: off (head lock off)`, stick input at full deflection). The rule is now
+  only during a Native Animation stint (and the tracked-eye hold). In SpidyVR gameplay the
+  lock latches again and a held right stick turns the heading, as in Beta 4. The 4.2 m
+  point-jump fix stays: during a stint the eyes stay on the headset, and a missing shown
+  view is never taken from a metres-off animation head. The headset heading remains the
+  only direction authority; the stick turns the lock, and view yaw is never written from
+  game data. Off of UNIFIED HANDOFF is unchanged.
+- The version label is `0.8.8-na-beta4.5.1`: `parseVersion` still stops at the hyphen, so
+  this compares as official 0.8.8 and the Update button will not offer 0.8.8 over it.
+
 **0.8.8-na-beta4.5 (December 5, after the owner's t79u: "Let's update Native Animation CURRENT
 to beta 4.5/8.8 rebase"; branch `feat/088-na-polish`, on official 0.8.8 plus Beta 4 and the
 beta4a/4b polish):** Native Animation Beta 4.5, and the new CURRENT.

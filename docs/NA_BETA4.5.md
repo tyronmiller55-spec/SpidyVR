@@ -6,6 +6,10 @@ ported from 0.8.7-na-beta3y through beta3aa. Branch `feat/088-na-polish`. Settin
 
 The testers' previous CURRENT was [0.8.8-na-beta4](NA_BETA4.md) (`4155d10`).
 
+A later local test build, [0.8.8-na-beta4.5.1](NA_BETA4.5.1.md), fixes right-stick smooth and
+snap turn in SpidyVR gameplay (the 4a "eyes on the headset" rule had been applied for the
+whole session). CURRENT is still this build until the owner asks to publish the fix.
+
 ## Version label
 
 The console, the launcher and the zip use **`0.8.8-na-beta4.5`**.
