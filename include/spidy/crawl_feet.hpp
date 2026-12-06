@@ -1,5 +1,6 @@
 #pragma once
 #include "math.hpp"
+#include <cstdint>
 
 namespace spidy {
 // Visual foot contacts in world space. Pulling the body past a planted foot

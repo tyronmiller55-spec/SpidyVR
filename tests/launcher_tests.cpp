@@ -478,6 +478,12 @@ int main() {
         check(parseVersion("14.44.35211.0") >= std::array<int, 4>{14, 40, 0, 0}, "newer");
         check(parseVersion("14.38.33135") < std::array<int, 4>{14, 40, 0, 0}, "older");
         check(parseVersion("v14.40") == std::array<int, 4>{14, 40, 0, 0}, "prefix");
+        check(parseVersion("0.8.8-na-beta4.5.1") == std::array<int, 4>{0, 8, 8, 0},
+              "0.8.8-na-beta4.5.1 stops at the hyphen, same as official 0.8.8");
+        check(parseVersion("0.8.8-na-beta4.5.1") == parseVersion("0.8.8"),
+              "4.5.1 is not newer than official 0.8.8");
+        check(parseVersion("0.8.8-na-beta4.5.1") < parseVersion("0.8.9"),
+              "official 0.8.9 would still compare as newer");
     });
     test("another game version says which it is and what fixes it", [] {
         check(unsupportedGame("1.1212.0.0", "4.630.0.0", {true, "previous_version2", false}) ==

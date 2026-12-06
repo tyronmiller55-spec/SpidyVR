@@ -11847,7 +11847,8 @@ DWORD WINAPI run(void*) {
                                 // UNIFIED HANDOFF: never adopt the animation head when there is no
                                 // shown view. That head can already be metres off (beta3x point jump
                                 // at 534.453: 4.17 m head probe, then 4.24 m shown teleport).
-                                if (values.unifiedHandoff && !yawFromShown && motion.active) {
+                                if (unified_handoff::preferTrackedEyes(values.unifiedHandoff, yawFromShown,
+                                                                       motion.active)) {
                                     const Vec3 tracked{(motion.eyes[0][12] + motion.eyes[1][12]) * .5f,
                                                        (motion.eyes[0][13] + motion.eyes[1][13]) * .5f,
                                                        (motion.eyes[0][14] + motion.eyes[1][14]) * .5f};
@@ -13641,10 +13642,14 @@ DWORD WINAPI run(void*) {
                     // UNIFIED HANDOFF: the shown eyes stay 1:1 with the headset for the
                     // whole animation stint, not only the 200 ms hold. Releasing onto
                     // the animation head after the hold (beta3x) left the body metres
-                    // off, and the next G->T adopted that gap as a teleport.
-                    const bool headFollowEyes =
-                        animHeadFollowNow && animHeadMode != animated_moves::HeadFollow::off && !flatScreen &&
-                        !unifiedHoldTracked && !values.unifiedHandoff;
+                    // off, and the next G->T adopted that gap as a teleport. The
+                    // stint-only gate (headFollowEyesOn) keeps the view yaw lock, and
+                    // right-stick smooth and snap turn, in SpidyVR gameplay; a blanket
+                    // !unifiedHandoff killed that for the whole session (t80u / t81u).
+                    const bool animationStint = hybridOwner.domain == hybrid_owner::Domain::anim;
+                    const bool headFollowEyes = unified_handoff::headFollowEyesOn(
+                        animHeadFollowNow, animHeadMode != animated_moves::HeadFollow::off, flatScreen,
+                        unifiedHoldTracked, values.unifiedHandoff, animationStint);
                     const int64_t eyeBlendNow =
                         frame.predictedDisplayTime > 0
                             ? frame.predictedDisplayTime

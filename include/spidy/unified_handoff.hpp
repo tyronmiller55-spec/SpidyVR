@@ -250,4 +250,25 @@ class Machine {
     Residual decide_{};
 };
 
+// Shown eyes sit on the animation head (Full / Level / softlock) only when this
+// is true. UNIFIED HANDOFF keeps the view 1:1 with the headset during a Native
+// Animation stint and during the tracked-eye hold, so a point jump cannot adopt
+// a metres-off animation head (beta3x: 4.17 m). It must not also disable head
+// follow in SpidyVR gameplay: that tore down the view yaw lock and stopped
+// right-stick smooth and snap turn (0.8.8-na-beta4.5, t80u / t81u). Off of
+// UNIFIED HANDOFF is unchanged.
+inline bool headFollowEyesOn(bool animHeadFollowNow, bool headFollowEnabled, bool flatScreen,
+                             bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint) {
+    return animHeadFollowNow && headFollowEnabled && !flatScreen && !unifiedHoldTracked &&
+           !(unifiedHandoff && animationStint);
+}
+
+// When UNIFIED HANDOFF is on and there is no shown view, keep the tracked
+// (headset) eyes rather than the animation head, which can already be metres
+// off (beta3x point jump at 534.453: 4.17 m head probe, then 4.24 m shown
+// teleport).
+inline bool preferTrackedEyes(bool unifiedHandoff, bool haveShownView, bool motionActive) {
+    return unifiedHandoff && !haveShownView && motionActive;
+}
+
 } // namespace spidy::unified_handoff

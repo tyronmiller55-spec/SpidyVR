@@ -167,6 +167,24 @@ int main() {
         check(!snap.turning(0, 0), "then not");
         Lock unset;
         check(unset.turn(.1f, 1, 120, 0) == 0, "no turn before a latch");
+        // The 4.5 session had smooth_turn=180 and snap_turn=0. Once the view
+        // yaw lock is latched (SpidyVR gameplay with UNIFIED HANDOFF on), a
+        // held right stick must actually turn the heading.
+        Lock smooth180;
+        smooth180.latch(0, 0, 0);
+        float yaw180 = 0;
+        for (int i = 0; i < 90; ++i)
+            yaw180 += smooth180.turn(1.f / 90, 1.f, 180, 0);
+        check(std::abs(yaw180 + 180 * deg) < 1e-3f && near(smooth180.yaw, -180 * deg, 1e-3f),
+              "smooth 180 deg/s: full right for 1 s turns 180 deg");
+        check(smooth180.turning(1.f, 180), "a held stick at 180 deg/s counts as turning");
+        Lock snap30;
+        snap30.latch(0, 0, 0);
+        float snapBy = 0;
+        for (int i = 0; i < 30; ++i)
+            snapBy += snap30.turn(1.f / 90, .9f, 0, 30);
+        check(std::abs(snapBy + 30 * deg) < 1e-4f && snap30.snaps == 1,
+              "snap 30: one flick, one 30 deg heading step");
     }
     // TURN-IN-PLACE.
     {

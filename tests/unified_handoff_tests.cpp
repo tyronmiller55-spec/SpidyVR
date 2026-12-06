@@ -150,6 +150,49 @@ int main() {
               hybrid_handoff::blendDoneFor(hybrid_handoff::handoffNs, 0),
           "duration 0 finishes at 180 ms, not on the first frame");
 
+    // Right-stick turn (t80u / t81u): UNIFIED HANDOFF must not disable head
+    // follow in SpidyVR gameplay. The 4.2 m point-jump fix stays a stint-only
+    // rule (and the tracked-eye hold).
+    const bool follow = true, enabled = true, flat = false, noHold = false;
+    check(headFollowEyesOn(follow, enabled, flat, noHold, true, false),
+          "unified on, SpidyVR gameplay: head follow stays on (view yaw lock can latch)");
+    check(!headFollowEyesOn(follow, enabled, flat, noHold, true, true),
+          "unified on, Native Animation stint: eyes stay on the headset");
+    check(headFollowEyesOn(follow, enabled, flat, noHold, false, true),
+          "unified off, animation stint: head follow is unchanged (Beta 4)");
+    check(headFollowEyesOn(follow, enabled, flat, noHold, false, false),
+          "unified off, SpidyVR gameplay: head follow stays on");
+    check(!headFollowEyesOn(follow, enabled, flat, true, true, false),
+          "the tracked-eye hold still keeps eyes on the headset");
+    check(!headFollowEyesOn(follow, enabled, true, noHold, true, false),
+          "a flat game screen still turns head follow off");
+    check(!headFollowEyesOn(false, enabled, flat, noHold, true, false),
+          "no animation head follow this frame: stay off");
+    check(!headFollowEyesOn(follow, false, flat, noHold, true, false),
+          "head follow setting off: stay off");
+    check(preferTrackedEyes(true, false, true),
+          "unified on, no shown view: keep the tracked (headset) eyes");
+    check(!preferTrackedEyes(true, true, true),
+          "a shown view is not replaced by this rule");
+    check(!preferTrackedEyes(false, false, true),
+          "unified off: do not force tracked eyes (Beta 4 / classic)");
+    check(!preferTrackedEyes(true, false, false),
+          "no live motion: do not force tracked eyes");
+    // A metres-off animation head must not become the shown view when there
+    // is no shown view of our own (beta3x point jump: 4.17 m, then 4.24 m).
+    {
+        const Vec3 animHead{4.17f, 1.6f, 0.f};
+        const Vec3 tracked{0.f, 1.6f, 0.f};
+        Vec3 worldEyes = animHead;
+        bool eyesOk = true;
+        if (preferTrackedEyes(true, false, true)) {
+            worldEyes = tracked;
+            eyesOk = true;
+        }
+        check(eyesOk && length(worldEyes - tracked) < 1e-6f && length(worldEyes - animHead) > 4.f,
+              "a 4.17 m animation head is not adopted when the shown view is missing");
+    }
+
     std::printf("%d checks\n", passed);
     return 0;
 }
