@@ -4,6 +4,7 @@
 // anchors turned alike; the lock's R-stick turns (smooth rate, snaps);
 // TURN-IN-PLACE as a closed loop; the divergence metric; the settings.
 #include "spidy/animated_view.hpp"
+#include "spidy/camera_mode.hpp"
 #include "spidy/view_yaw_lock.hpp"
 #include "spidy/vr_settings.hpp"
 #include <cmath>
@@ -414,6 +415,34 @@ int main() {
         t.update(1.f / 90, true);
         t.update(NAN, false);
         check(!t.open(), "a new dodge restarts it; a NaN step is no time");
+    }
+    // RIGHT-STICK TURN ON TRACKED EYES (0.8.8-na-beta4.5.2): a snap flick held through the HYBRID latch
+    // (lock.flick set there) is not a second snap; let go and pushed again, it snaps.
+    {
+        Lock l;
+        l.set = true;
+        l.flick = true; // the latch saw the stick past flickOff
+        check(l.turn(1.f / 90, .95f, 0, 30) == 0.f, "a flick held through the latch: no second snap");
+        l.turn(1.f / 90, .1f, 0, 30);
+        check(near(l.turn(1.f / 90, .95f, 0, 30), -30 * deg), "let go and pushed again: one snap");
+        Lock m;
+        m.set = true;
+        m.flick = true;
+        check(near(m.turn(1.f / 90, 1.f, 180, 30), -2 * deg), "smooth turning ignores the carried flick");
+    }
+    // ... and the realign's own tap (camera_mode::SnapRealign::heldThrough).
+    {
+        camera_mode::SnapRealign r;
+        r.heldThrough(.95f);
+        check(!r.update(1.f / 90, .95f, false, 30).fire, "snap: a push held through the latch does not fire");
+        check(!r.update(1.f / 90, 0.f, false, 30).fire, "snap: let go, nothing");
+        check(r.update(1.f / 90, .95f, false, 30).fire, "snap: pushed again, it fires");
+        camera_mode::SnapRealign sm;
+        sm.heldThrough(.95f);
+        check(!sm.update(1.f / 90, 0.f, true, 30).fire, "smooth: a push carried into the lock, let go, is no tap");
+        camera_mode::SnapRealign idle;
+        idle.heldThrough(.2f);
+        check(!idle.out, "a stick at rest is not held through");
     }
     std::printf("view yaw lock: %d checks passed\n", passed);
     return 0;

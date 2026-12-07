@@ -1,6 +1,22 @@
 #pragma once
 #include <cstdint>
+#if __has_include(<dxgiformat.h>)
 #include <dxgiformat.h>
+#else
+// Linux test builds (no Windows SDK): the formats this header and its tests
+// name, with the SDK's own values (dxgiformat.h).
+enum DXGI_FORMAT : uint32_t {
+    DXGI_FORMAT_UNKNOWN = 0,
+    DXGI_FORMAT_R16G16B16A16_FLOAT = 10,
+    DXGI_FORMAT_R10G10B10A2_UNORM = 24,
+    DXGI_FORMAT_R8G8B8A8_TYPELESS = 27,
+    DXGI_FORMAT_R8G8B8A8_UNORM = 28,
+    DXGI_FORMAT_R8G8B8A8_UNORM_SRGB = 29,
+    DXGI_FORMAT_B8G8R8A8_UNORM = 87,
+    DXGI_FORMAT_B8G8R8A8_TYPELESS = 90,
+    DXGI_FORMAT_B8G8R8A8_UNORM_SRGB = 91,
+};
+#endif
 
 namespace spidy::hud_capture {
 // A probe for a steadier HUD: can Spidy take the game's HUD panel texture

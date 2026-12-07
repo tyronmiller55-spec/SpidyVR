@@ -263,6 +263,95 @@ inline bool headFollowEyesOn(bool animHeadFollowNow, bool headFollowEnabled, boo
            !(unifiedHandoff && animationStint);
 }
 
+// RIGHT-STICK TURN ON TRACKED EYES (0.8.8-na-beta4.5.2, t80u / t81u).
+//
+// Under HYBRID, animHeadFollowNow is only ever true while the animation owns
+// (followsHead needs yieldAnim, which is hybridOwner.animOwns, which needs
+// Domain::anim). So with UNIFIED HANDOFF on, headFollowEyesOn is false on every
+// reachable frame (beta4.5.1's stint-only term changed nothing from beta4.5's
+// blanket rule). Everything that turns the view with the right stick (the view
+// yaw lock, snap realign, LEVEL's own turn) lived inside head follow, and the
+// tracking rig hands R-stick yaw to it while the animation owns
+// (GameTrackingRig::animatedYawOwner): the stick was dead in every stint.
+//
+// The split: the shown eyes keep beta4.5's rule (`eyesOnHead`: with UNIFIED on,
+// 1:1 with the headset for the whole stint, ground or air, so a point jump can
+// never adopt a metres-off animation head). The head lock itself (`lock`: the
+// head reference, the view yaw lock, the heading, the stick's turn paths and
+// HEADSET FIRST's steering) runs as in Beta 4 (4155d10). When the lock runs on
+// tracked eyes (`trackedLock`), the view the player sees is the rig's, so the
+// stick's turn is applied to the rig (trackedStickTurn), about the head: the
+// view turns, the head does not move, and the rig carries the turn through
+// every handoff (no offset to hand over, nothing to pop).
+struct HeadFollowGates {
+    bool eyesOnHead = false; // the shown eyes sit on the animation head (anchored 2 / 4)
+    bool lock = false;       // the head lock runs (reference, view yaw lock, stick turn, steering)
+    bool trackedLock() const { return lock && !eyesOnHead; }
+};
+inline HeadFollowGates headFollowGates(bool animHeadFollowNow, bool headFollowEnabled, bool flatScreen,
+                                       bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint) {
+    HeadFollowGates g;
+    g.eyesOnHead = headFollowEyesOn(animHeadFollowNow, headFollowEnabled, flatScreen, unifiedHoldTracked,
+                                    unifiedHandoff, animationStint);
+    // The tracked-eye hold guards eye placement only; with UNIFIED on the eyes are
+    // tracked through the stint anyway, so the lock (and the stick) keeps going
+    // through a switch. Off of UNIFIED: Beta 4's term, unchanged.
+    g.lock = animHeadFollowNow && headFollowEnabled && !flatScreen && (unifiedHandoff || !unifiedHoldTracked);
+    return g;
+}
+
+// Who turns the rig with the right stick this frame. On tracked eyes under the
+// head lock the lock's own turn is applied to the rig (trackedStickTurn), so the
+// rig's ordinary turn must yield (no double turn) - but only where a lock turn
+// path ran last frame; otherwise the rig keeps the stick (nothing else would
+// turn the view the player sees). The lock's last step, still waiting for the
+// rig (pendingTurn) after the lock has ended, is that frame's turn: the rig's
+// own waits one frame, so a handoff never turns twice in one frame.
+// Elsewhere: HYBRID's rule (hybrid_steer::ownsYaw).
+inline bool rigYieldsStick(bool hybridOwnsYaw, bool trackedLockWas, bool lockTurnPathWas, float pendingTurn) {
+    if (trackedLockWas)
+        return lockTurnPathWas;
+    return hybridOwnsYaw || (std::isfinite(pendingTurn) && pendingTurn != 0.f);
+}
+
+// The rig takes the stick back from the head lock on tracked eyes with it still
+// pushed (held last frame and now): a snap the lock already made is not made
+// again (GameTrackingRig::holdSnapTurn; the rig's own "held into play" rule).
+inline constexpr float heldStick = .3f; // the rig's release threshold
+inline bool rigHoldsHeldStick(bool rigYieldedToLockWas, bool rigYieldsNow, float stickWas, float stickNow) {
+    return rigYieldedToLockWas && !rigYieldsNow && std::isfinite(stickWas) && std::isfinite(stickNow) &&
+           std::abs(stickWas) > heldStick && std::abs(stickNow) > heldStick;
+}
+
+inline float wrapYaw(float r) {
+    return std::isfinite(r) ? std::remainder(r, 6.2831853f) : 0.f;
+}
+
+// The right stick's turn of this frame, for the rig on tracked eyes (radians,
+// the lock's sign: + turns the look left). lockDelta: the view yaw lock's smooth
+// or snap step (viewLock.turn); levelDelta: LEVEL's own turn (animHeadTurn's
+// change); a realign: from the view the player saw (viewWas) to realignTo, in
+// place of the steps (it sets the view outright).
+// Zero unless the lock ran on tracked eyes last frame.
+inline float trackedStickTurn(bool trackedLockWas, float lockDelta, float levelDelta, bool realigned,
+                              float realignTo, float viewWas) {
+    if (!trackedLockWas)
+        return 0.f;
+    // A realign sets the view outright (the lock's own step this frame is overwritten by it, as in Beta 4).
+    if (realigned && std::isfinite(realignTo) && std::isfinite(viewWas))
+        return wrapYaw(realignTo - viewWas);
+    return wrapYaw((std::isfinite(lockDelta) ? lockDelta : 0.f) + (std::isfinite(levelDelta) ? levelDelta : 0.f));
+}
+
+// A latch of the lock on tracked eyes: the heading that puts the lock's view
+// (heading + the headset's turn off the reference) on the view the player sees,
+// so steering and the shown view agree from the first frame. NaN in: keep `was`.
+inline float trackedLatchHeading(float shownYaw, float hmdRel, float was) {
+    if (!std::isfinite(shownYaw) || !std::isfinite(hmdRel))
+        return was;
+    return wrapYaw(shownYaw - hmdRel);
+}
+
 // When UNIFIED HANDOFF is on and there is no shown view, keep the tracked
 // (headset) eyes rather than the animation head, which can already be metres
 // off (beta3x point jump at 534.453: 4.17 m head probe, then 4.24 m shown

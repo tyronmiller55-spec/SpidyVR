@@ -352,6 +352,19 @@ class GameTrackingRig {
     void animatedYawOwner(bool on) {
         animatedYawOwner_ = on;
     }
+    // RIGHT-STICK TURN ON TRACKED EYES (unified_handoff::trackedStickTurn): the
+    // head lock's turn, applied as the rig's own turn is - about the tracked
+    // head, so the view turns and the head stays where it is.
+    void turnView(float radians, Vec3 trackedHead) {
+        if (std::isfinite(radians) && radians != 0.f && finite(trackedHead))
+            rig_.turn(radians, trackedHead);
+    }
+    // The stick, still pushed, comes back from the head lock (unified_handoff::rigHoldsHeldStick): with
+    // SNAP turning it is held into play (no second snap) until it is let go. Smooth turning is unaffected.
+    void holdSnapTurn() {
+        if (smooth_ <= 0)
+            turnHeld_ = true;
+    }
     // LEG CONTROL owns the right stick (CONTROLLED FLIPS, in the air): it
     // turns nothing, and a push held into the landing is no snap turn.
     // GROUND FLIPS (ground_flip.hpp, S2): the spin (world axes, rad/s) the realistic flips take on his first airborne

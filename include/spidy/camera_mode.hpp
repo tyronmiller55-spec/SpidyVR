@@ -312,6 +312,16 @@ struct SnapRealign {
             pushTurn += by;
     }
     void began() { pushTurn = 0; }
+    // A push already out when the head lock latches on tracked eyes (RIGHT-STICK TURN ON TRACKED
+    // EYES): the rig turned with it until now, so it is neither a new snap nor, let go, a tap.
+    void heldThrough(float x) {
+        if (!std::isfinite(x) || std::abs(x) <= off)
+            return;
+        out = fired = true;
+        sign = x > 0 ? 1.f : -1.f;
+        outFor = tapSeconds + 1.f;
+        pushTurn = 0;
+    }
     float from(float viewNow, bool smooth) const {
         return smooth ? viewNow - pushTurn : viewNow;
     }

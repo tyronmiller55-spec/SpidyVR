@@ -1842,6 +1842,13 @@ DWORD WINAPI run(void*) {
         // turn watch. viewLockActive: published this frame (eyes, hands, arms);
         // fullLockGate: the R stick turns it (Full on the ground, not softlock).
         view_yaw_lock::Lock viewLock{};
+        // RIGHT-STICK TURN ON TRACKED EYES (unified_handoff::headFollowGates): last frame's head lock on the
+        // headset's eyes, whether a lock turn path ran, and the stick's turn waiting for the rig.
+        bool trackedLockWas = false, lockTurnPathWas = false, rigYieldedToLockWas = false;
+        float rigStickWas = 0.f;
+        float trackedTurnPending = 0.f, trackedTurnLogged = 0.f;
+        int64_t trackedTurnLogAt = -1;
+        uint32_t trackedTurnFrames = 0;
         view_yaw_lock::TurnInPlace turnInPlace{};
         // BODY FOLLOWS VIEW (body_follow.hpp): the actor's follow, the drawn body's catch, whether the turn under way is
         // the follow's, and the 10 s summary's counts.
@@ -4900,8 +4907,23 @@ DWORD WINAPI run(void*) {
                     const bool hybridInputCrawl =
                         swingState.wall == static_cast<uint32_t>(game_swing::Surface::game) ||
                         swingState.wall == static_cast<uint32_t>(game_swing::Surface::wall);
-                    rig.animatedYawOwner(
-                        hybrid_steer::ownsYaw(hybridInputLocked, values.animatedModelYaw, hybridInputCrawl));
+                    // RIGHT-STICK TURN ON TRACKED EYES: the head lock's turn is the rig's there (below), so the
+                    // rig's own turn yields to it; where no lock turn path ran, the rig keeps the stick.
+                    {
+                        const bool rigYields = unified_handoff::rigYieldsStick(
+                            hybrid_steer::ownsYaw(hybridInputLocked, values.animatedModelYaw, hybridInputCrawl),
+                            trackedLockWas, lockTurnPathWas, trackedTurnPending);
+                        rig.animatedYawOwner(rigYields);
+                        const float rigStick = controller.hands[1].valid ? controller.hands[1].stickX : 0.f;
+                        if (unified_handoff::rigHoldsHeldStick(rigYieldedToLockWas, rigYields, rigStickWas, rigStick)) {
+                            rig.holdSnapTurn();
+                            diag_log::writef("tracked turn: the stick came back from the head lock still pushed "
+                                             "(R %.2f): held until let go, no second snap",
+                                             rigStick);
+                        }
+                        rigYieldedToLockWas = rigYields && (trackedLockWas || trackedTurnPending != 0.f);
+                        rigStickWas = rigStick;
+                    }
                     // HANDSTAND (H1): a catch only in SpidyVR's air (hybrid: VR owns him).
                     // TORSO UPDATE's neighbour, the landing catch (Nov 13): the landing's
                     // hand-off to the animation (EnterAnim::land) leaves the catch its first
@@ -4955,6 +4977,25 @@ DWORD WINAPI run(void*) {
                                 unifiedFeetPending = {};
                             }
                         }
+                    }
+                    // RIGHT-STICK TURN ON TRACKED EYES: last frame's stick turn, about the tracked head, as the
+                    // rig's own turn would be made (before the update, so eyes, hands and body take it together).
+                    if (trackedTurnPending != 0.f) {
+                        const XrFrame turnAt = seated::raised(controller, seatRaise);
+                        if (validTrackedPose(turnAt.head)) {
+                            rig.turnView(trackedTurnPending, turnAt.head.position);
+                            trackedTurnLogged += trackedTurnPending;
+                            ++trackedTurnFrames;
+                        }
+                        trackedTurnPending = 0.f;
+                    }
+                    if (trackedTurnFrames > 0 && frame.predictedDisplayTime - trackedTurnLogAt > 1'000'000'000) {
+                        diag_log::writef("tracked turn: the right stick turned the headset view %+.0f deg over %u "
+                                         "frames (head lock on tracked eyes, UNIFIED HANDOFF)",
+                                         trackedTurnLogged * 57.2958f, trackedTurnFrames);
+                        trackedTurnLogAt = frame.predictedDisplayTime;
+                        trackedTurnLogged = 0.f;
+                        trackedTurnFrames = 0;
                     }
                     motion = rig.update(seated::raised(controller, seatRaise), feet,
                                         {camera[8], camera[9], camera[10]}, gameplay,
@@ -6074,6 +6115,7 @@ DWORD WINAPI run(void*) {
                         ++armEpoch;
                     // M1: Level's R-stick turn (as in cutscenes with head tracking off)
                     // for THIS frame, before the hands are mapped; eyes and hands use it.
+                    const float levelTurnBefore = animHeadTurn;
                     if (levelTurnGate && animHeadRefSet && !legStickActive) {
                         const float x = frame.hands[1].stickX;
                         const float degrees = 3.14159265f / 180;
@@ -6089,6 +6131,7 @@ DWORD WINAPI run(void*) {
                                 animHeadFlick = false;
                         }
                     }
+                    const float levelTurnDelta = animHeadTurn - levelTurnBefore;
                     levelTurnGate = false; // the eyes, below, say again for the next frame
                     // FULL head lock on the stable heading: the R stick turns the lock's
                     // heading (smooth deg/s or snap) for THIS frame, before the hands are
@@ -6256,6 +6299,11 @@ DWORD WINAPI run(void*) {
                                              "again (heading %.0f hero %.0f)", hybridHeading.yaw * toDeg, hin.hero * toDeg);
                         viewLock.yaw = hybridHeading.yaw;
                     }
+                    // RIGHT-STICK TURN ON TRACKED EYES: what the stick turned this frame (the lock's step, LEVEL's
+                    // own turn, or a realign from the view the player saw), for the rig at the next update.
+                    trackedTurnPending = unified_handoff::trackedStickTurn(
+                        trackedLockWas, viewLockDelta, levelTurnDelta, realignNow && std::isfinite(realignTo), realignTo,
+                        lastViewYaw);
                     if (realignNow && std::isfinite(realignTo)) {
                         // REALIGN: the heading is where he looked (+ the tap's snap); the hero is
                         // brought onto it (the snap hold's walk stick), the headset's turn is
@@ -13642,14 +13690,24 @@ DWORD WINAPI run(void*) {
                     // UNIFIED HANDOFF: the shown eyes stay 1:1 with the headset for the
                     // whole animation stint, not only the 200 ms hold. Releasing onto
                     // the animation head after the hold (beta3x) left the body metres
-                    // off, and the next G->T adopted that gap as a teleport. The
-                    // stint-only gate (headFollowEyesOn) keeps the view yaw lock, and
-                    // right-stick smooth and snap turn, in SpidyVR gameplay; a blanket
-                    // !unifiedHandoff killed that for the whole session (t80u / t81u).
+                    // off, and the next G->T adopted that gap as a teleport. That stays
+                    // (headFollowEyes). The head lock itself - the view yaw lock, the
+                    // right stick's turn, the heading and steering - runs as in Beta 4
+                    // (headLock); on the headset's eyes its stick turn goes to the rig
+                    // (unified_handoff::headFollowGates, t80u / t81u). Under HYBRID the
+                    // 4.5.1 stint-only term alone was false on every reachable frame.
                     const bool animationStint = hybridOwner.domain == hybrid_owner::Domain::anim;
-                    const bool headFollowEyes = unified_handoff::headFollowEyesOn(
+                    const auto headGates = unified_handoff::headFollowGates(
                         animHeadFollowNow, animHeadMode != animated_moves::HeadFollow::off, flatScreen,
                         unifiedHoldTracked, values.unifiedHandoff, animationStint);
+                    const bool headFollowEyes = headGates.eyesOnHead;
+                    const bool headLock = headGates.lock;
+                    const bool trackedLock = headGates.trackedLock();
+                    if (trackedLock != trackedLockWas)
+                        diag_log::writef("tracked turn: head lock %s the headset's eyes (owner %s, unified %d, R %.2f)",
+                                         trackedLock ? "on" : "off", animationStint ? "anim" : "vr",
+                                         values.unifiedHandoff ? 1 : 0,
+                                         frame.hands[1].valid ? frame.hands[1].stickX : 0.f);
                     const int64_t eyeBlendNow =
                         frame.predictedDisplayTime > 0
                             ? frame.predictedDisplayTime
@@ -13702,7 +13760,7 @@ DWORD WINAPI run(void*) {
                     // are built (reference latched at its first frame) as the blend's
                     // destination, so the blend ends on exactly the view that follows.
                     bool viewLockRelatch = false;
-                    if (headFollowEyes) {
+                    if (headLock) {
                         // An owner switch or a recenter: the lock starts afresh, on the neck.
                         // HEADSET FIRST: the headset's turn off the reference about to be replaced, so the
                         // heading can take it over and the view does not jump (the new reference is zero).
@@ -13841,6 +13899,30 @@ DWORD WINAPI run(void*) {
                                     } else if (hybridHeading.hold == hybrid_movement::Heading::Hold::none ||
                                                !hybridHeading.set)
                                         hybridHeading.latch(std::isfinite(heroYawNow) ? heroYawNow : boneYaw);
+                                    // RIGHT-STICK TURN ON TRACKED EYES: the view the player sees is the
+                                    // rig's; the heading takes it, so steering and the shown view agree.
+                                    if (trackedLock && values.headsetFirst && motion.active) {
+                                        const Pose shownEye = animated_view::fromNative(motion.eyes[0]);
+                                        const float shown = hybrid_handoff::lookYaw(
+                                            shownEye.orientation.rotate({0, 0, -1}));
+                                        const float rel =
+                                            animHeadRefSet && validTrackedPose(frame.head)
+                                                ? stable_yaw::wrap(
+                                                      hybrid_handoff::lookYaw(
+                                                          screenAhead(frame.head, 0).orientation.rotate({0, 0, -1})) -
+                                                      hybrid_handoff::lookYaw(
+                                                          animHeadRef.orientation.rotate({0, 0, -1})))
+                                                : NAN;
+                                        hybridHeading.yaw =
+                                            unified_handoff::trackedLatchHeading(shown, rel, hybridHeading.yaw);
+                                        hybridHeading.set = true;
+                                    }
+                                    // A held snap flick carried through a switch is not a second snap.
+                                    if (trackedLock && frame.hands[1].valid &&
+                                        std::abs(frame.hands[1].stickX) > view_yaw_lock::flickOff) {
+                                        viewLock.flick = true;
+                                        snapRealign.heldThrough(frame.hands[1].stickX);
+                                    }
                                     viewLock.set = true;
                                     viewLock.yaw = hybridHeading.yaw;
                                     ++viewLock.latches;
@@ -14288,7 +14370,33 @@ DWORD WINAPI run(void*) {
                             eyes.eyes[i].fov[2] = f.down;
                             eyes.eyes[i].fov[3] = f.up;
                         }
+                        if (!headFollowEyes) {
+                            // UNIFIED HANDOFF: the shown eyes stay the headset's (the rig's) for the
+                            // whole stint, exactly as before; the lock above only steers and turns.
+                            // The stick's turn reaches these eyes through the rig (trackedStickTurn).
+                            eyes.anchored = 1;
+                            for (unsigned i = 0; i < 2; ++i) {
+                                eyes.eyes[i].world = motion.eyes[i];
+                                const auto& f = motion.fovs[i];
+                                eyes.eyes[i].fov[0] = f.left;
+                                eyes.eyes[i].fov[1] = f.right;
+                                eyes.eyes[i].fov[2] = f.down;
+                                eyes.eyes[i].fov[3] = f.up;
+                            }
+                            // The view measure (HEADSET FIRST's stick basis, a realign's "from", the body
+                            // follows view) is the view shown: the rig's eyes, not the lock's own view.
+                            if (motion.active) {
+                                const Pose shownEye = animated_view::fromNative(motion.eyes[0]);
+                                const float shown =
+                                    hybrid_handoff::lookYaw(shownEye.orientation.rotate({0, 0, -1}));
+                                if (std::isfinite(shown))
+                                    lastViewYaw = stable_yaw::wrap(shown);
+                            }
+                        }
+                        trackedLockWas = trackedLock;
+                        lockTurnPathWas = trackedLock && (fullLockGate || levelTurnGate);
                     } else {
+                        trackedLockWas = lockTurnPathWas = false;
                         animHeadRefSet = false;
                         if (viewLock.set)
                             diag_log::writef("view yaw lock: off (head lock off)");

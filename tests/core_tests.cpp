@@ -1,4 +1,5 @@
 #include "spidy/aim_steady.hpp"
+#include <cstdio>
 #include "spidy/handoff_gap.hpp"
 #include "spidy/air_flip_tap.hpp"
 #include "spidy/realistic_flip.hpp"
@@ -25952,8 +25953,8 @@ int main() {
         appendPhoneScreen(none, view);
         view.tracks = 1;
         view.playing = true;
-        strncpy_s(view.song, "THE KILLERS - MR. BRIGHTSIDE", _TRUNCATE);
-        strncpy_s(view.source, "SPOTIFY", _TRUNCATE);
+        std::snprintf(view.song, sizeof(view.song), "%s", "THE KILLERS - MR. BRIGHTSIDE");
+        std::snprintf(view.source, sizeof(view.source), "%s", "SPOTIFY");
         appendPhoneScreen(playing, view);
         view.pcMedia = false;
         appendPhoneScreen(folder, view);

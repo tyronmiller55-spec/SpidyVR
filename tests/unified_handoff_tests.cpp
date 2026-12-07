@@ -2,6 +2,9 @@
 // prepare / swap / momentum / release machine, the pass bar, continuity hold,
 // and the session-log line. Off (bypassClassic(false)) leaves the classic stack.
 #include "spidy/unified_handoff.hpp"
+#include "spidy/camera_mode.hpp"
+#include "spidy/math.hpp"
+#include "spidy/view_yaw_lock.hpp"
 #include "spidy/vr_settings.hpp"
 #include <cmath>
 #include <cstdio>
@@ -20,6 +23,265 @@ void check(bool ok, const char* what) {
     ++passed;
 }
 bool near(float a, float b, float e = 1e-3f) { return std::abs(a - b) <= e; }
+
+// RIGHT-STICK TURN ON TRACKED EYES (0.8.8-na-beta4.5.2): game_xr.cpp's frame order, reduced to what
+// turns the view - the rig's stick yield, the lock's step waiting for the rig, the rig's own stick turn
+// (GameTrackingRig::update), the turn section (snap realign + view yaw lock + trackedStickTurn) and the
+// eye section (headFollowGates, the HYBRID latch, the shown eyes). UNIFIED HANDOFF on, HEADSET FIRST.
+struct Sim {
+    Rig rig{};
+    view_yaw_lock::Lock lock{};
+    camera_mode::SnapRealign realign{};
+    bool turnHeld = false, trackedLockWas = false, lockTurnPathWas = false, yieldedToLockWas = false;
+    float stickWas = 0, pending = 0, lastView = 0;
+    int smoothDeg = 180, snapDeg = 30;
+    float dt = 1.f / 90.f;
+    Vec3 trackedHead{.3f, 1.6f, -.2f};
+    Vec3 shownEye{};
+    bool eyesOnHead = false;
+    uint32_t snaps = 0, holds = 0;
+    float view() const {
+        return view_yaw_lock::yawOf(rig.orientation().rotate({0, 0, -1}));
+    }
+    Vec3 head() const {
+        return rig.toWorld({trackedHead, {}}).position;
+    }
+    void frame(bool animOwns, float x, Vec3 animHead, bool unified = true) {
+        // 1. the rig's stick (game_xr.cpp, before rig.update)
+        const bool yields = rigYieldsStick(animOwns, trackedLockWas, lockTurnPathWas, pending);
+        if (rigHoldsHeldStick(yieldedToLockWas, yields, stickWas, x)) {
+            ++holds;
+            if (smoothDeg <= 0)
+                turnHeld = true; // holdSnapTurn
+        }
+        yieldedToLockWas = yields && (trackedLockWas || pending != 0.f);
+        stickWas = x;
+        // 2. the lock's last step, about the tracked head
+        if (pending != 0.f)
+            rig.turn(pending, trackedHead);
+        pending = 0;
+        // 3. GameTrackingRig::update's own stick turn
+        const float rate = static_cast<float>(smoothDeg) * view_yaw_lock::degrees;
+        const float snap = static_cast<float>(snapDeg) * view_yaw_lock::degrees;
+        if (yields) {
+            turnHeld = false;
+        } else if (smoothDeg > 0) {
+            const float tilt = std::clamp((std::abs(x) - .2f) / .7f, 0.f, 1.f);
+            if (tilt > 0 && !turnHeld)
+                rig.turn(std::copysign(rate * tilt * dt, -x), trackedHead);
+        } else if (std::abs(x) > .7f && !turnHeld && snapDeg > 0) {
+            rig.turn(x > 0 ? -snap : snap, trackedHead);
+            turnHeld = true;
+            ++snaps;
+        }
+        if (std::abs(x) < .3f)
+            turnHeld = false;
+        // 4. the turn section (last frame's gates: lockTurnPathWas is fullLockGate there)
+        const bool gate = lockTurnPathWas && lock.set;
+        const auto tap = realign.update(dt, gate ? x : 0.f, smoothDeg > 0, snapDeg);
+        if (tap.began)
+            realign.began();
+        bool realignNow = false;
+        float realignTo = NAN;
+        if (tap.fire && gate) {
+            realignNow = true;
+            realignTo = view_yaw_lock::wrap(realign.from(lastView, smoothDeg > 0) + tap.turn);
+            ++snaps;
+        }
+        const float turnX = smoothDeg <= 0 ? 0.f : x;
+        float delta = 0;
+        if (gate) {
+            delta = lock.turn(dt, turnX, smoothDeg, snapDeg);
+            realign.turned(delta);
+        } else {
+            lock.turn(dt, 0.f, smoothDeg, snapDeg);
+        }
+        pending = trackedStickTurn(trackedLockWas, delta, 0.f, realignNow, realignTo, lastView);
+        if (realignNow)
+            lock.yaw = realignTo;
+        // 5. the eye section
+        const HeadFollowGates g = headFollowGates(animOwns, true, false, false, unified, animOwns);
+        eyesOnHead = g.eyesOnHead;
+        if (g.lock) {
+            if (!lock.set) {
+                lock.yaw = trackedLatchHeading(view(), 0.f, lock.yaw);
+                if (g.trackedLock() && std::abs(x) > view_yaw_lock::flickOff) {
+                    lock.flick = true;
+                    realign.heldThrough(x);
+                }
+                lock.set = true;
+            }
+            trackedLockWas = g.trackedLock();
+            lockTurnPathWas = g.trackedLock();
+        } else {
+            lock.reset();
+            trackedLockWas = lockTurnPathWas = false;
+        }
+        shownEye = g.eyesOnHead ? animHead : head();
+        lastView = view();
+    }
+};
+float stepDeg(float a, float b) {
+    return std::abs(view_yaw_lock::wrap(b - a)) / view_yaw_lock::degrees;
+}
+
+void trackedTurnTests() {
+    // The gates: a ground hybrid frame (the animation owns, UNIFIED on) keeps the tracked eyes and runs the lock.
+    {
+        const HeadFollowGates g = headFollowGates(true, true, false, false, true, true);
+        check(!g.eyesOnHead && g.lock && g.trackedLock(), "a hybrid anim frame: tracked eyes, the head lock runs");
+        const HeadFollowGates hold = headFollowGates(true, true, false, true, true, true);
+        check(!hold.eyesOnHead && hold.lock, "the tracked-eye hold keeps the lock running under UNIFIED");
+        const HeadFollowGates b4 = headFollowGates(true, true, false, false, false, true);
+        check(b4.eyesOnHead && b4.lock && !b4.trackedLock(), "UNIFIED off: Beta 4 (eyes on the head, lock on)");
+        const HeadFollowGates b4hold = headFollowGates(true, true, false, true, false, true);
+        check(!b4hold.eyesOnHead && !b4hold.lock, "UNIFIED off, hold: Beta 4 (neither)");
+        check(!headFollowGates(false, true, false, false, true, false).lock, "VR owns: no lock");
+        check(!headFollowGates(true, false, false, false, true, true).lock, "head follow off: no lock");
+        check(!headFollowGates(true, true, true, false, true, true).lock, "flat screen: no lock");
+    }
+    // Who turns the rig.
+    check(rigYieldsStick(false, true, true, 0) && !rigYieldsStick(true, true, false, 0),
+          "on tracked eyes the rig yields exactly where a lock turn path ran");
+    check(rigYieldsStick(true, false, false, 0) && !rigYieldsStick(false, false, false, 0),
+          "elsewhere HYBRID's rule");
+    check(rigYieldsStick(false, false, false, .02f), "the lock's last step waiting: the rig's own waits a frame");
+    check(rigHoldsHeldStick(true, false, .9f, .9f) && !rigHoldsHeldStick(true, false, .1f, .9f) &&
+              !rigHoldsHeldStick(false, false, .9f, .9f) && !rigHoldsHeldStick(true, true, .9f, .9f),
+          "a stick still pushed when the rig takes it back from the lock is held");
+    // The turn handed to the rig.
+    check(trackedStickTurn(false, .1f, .1f, false, 0, 0) == 0.f, "no lock on tracked eyes last frame: no turn");
+    check(near(trackedStickTurn(true, -.03f, 0, false, 0, 0), -.03f), "the lock's step");
+    check(near(trackedStickTurn(true, 0, .02f, false, 0, 0), .02f), "LEVEL's own turn");
+    check(near(trackedStickTurn(true, -.03f, 0, true, 1.f, .5f), .5f), "a realign sets the view outright");
+    check(near(trackedStickTurn(true, 0, 0, true, -3.f, 3.f), wrapYaw(-6.f)), "a realign takes the short way");
+    check(near(trackedStickTurn(true, NAN, 0, false, 0, 0), 0.f), "NaN step: none");
+    check(near(trackedLatchHeading(.4f, .1f, 9.f), .3f) && trackedLatchHeading(NAN, 0, 9.f) == 9.f,
+          "the latch puts the lock's view on the shown view");
+    // A ground hybrid frame turns: smooth 180 deg/s, 1 s of full right stick, the animation owning.
+    {
+        Sim s;
+        for (int i = 0; i < 10; ++i)
+            s.frame(true, 0, {0, 1.6f, 0});
+        const Vec3 head0 = s.head();
+        const float v0 = s.view();
+        float maxStep = 0;
+        float was = v0;
+        float turned = 0; // signed, summed per frame (a wrap at 180 would hide the sign)
+        for (int i = 0; i < 93; ++i) {
+            s.frame(true, i < 90 ? 1.f : 0.f, {0, 1.6f, 0});
+            maxStep = std::max(maxStep, stepDeg(was, s.view()));
+            turned += view_yaw_lock::wrap(s.view() - was) / view_yaw_lock::degrees;
+            was = s.view();
+        }
+        (void)v0;
+        check(std::abs(turned + 180.f) < 2.5f, "ground hybrid: the right stick turns the view 180 deg in 1 s (right)");
+        check(maxStep <= 2.f + 1e-3f, "ground hybrid: no step over one frame's turn");
+        check(length(s.head() - head0) < 1e-4f, "ground hybrid: the head stays where it is");
+        check(!s.eyesOnHead, "ground hybrid: the eyes are the headset's");
+    }
+    // A midair animation stint with the stick held turns (the stint is the gate's input, ground or air).
+    {
+        Sim s;
+        s.frame(false, 0, {});
+        const float v0 = s.view();
+        for (int i = 0; i < 45; ++i)
+            s.frame(true, -1.f, {0, 12.f, 0});
+        const float turned = view_yaw_lock::wrap(s.view() - v0) / view_yaw_lock::degrees;
+        check(turned > 80.f && turned < 92.f, "midair stint, smooth: the held stick turns the view left");
+    }
+    {
+        Sim s;
+        s.smoothDeg = 0;
+        s.frame(false, 0, {});
+        for (int i = 0; i < 5; ++i)
+            s.frame(true, 0, {0, 12.f, 0});
+        const float v0 = s.view();
+        for (int i = 0; i < 30; ++i)
+            s.frame(true, 1.f, {0, 12.f, 0});
+        for (int i = 0; i < 5; ++i)
+            s.frame(true, 0, {0, 12.f, 0});
+        check(near(view_yaw_lock::wrap(s.view() - v0) / view_yaw_lock::degrees, -30.f, .01f),
+              "midair stint, snap: one flick is one 30 deg snap");
+        for (int i = 0; i < 30; ++i)
+            s.frame(true, -1.f, {0, 12.f, 0});
+        for (int i = 0; i < 5; ++i)
+            s.frame(true, 0, {0, 12.f, 0});
+        check(near(view_yaw_lock::wrap(s.view() - v0) / view_yaw_lock::degrees, 0.f, .01f),
+              "midair stint, snap: a flick back snaps back");
+    }
+    // A point jump: the animation head metres off is never shown; no view jump of 3 m or more.
+    {
+        Sim s;
+        Vec3 was{};
+        bool first = true;
+        float maxJump = 0;
+        for (int i = 0; i < 200; ++i) {
+            const bool anim = (i / 25) % 2 == 1;
+            const Vec3 animHead = anim ? Vec3{4.17f + .01f * i, 1.6f, 0} : Vec3{};
+            s.frame(anim, i % 50 < 40 ? 1.f : 0.f, animHead);
+            if (!first)
+                maxJump = std::max(maxJump, length(s.shownEye - was));
+            check(!anim || length(s.shownEye - animHead) > 3.f, "point jump: the 4.17 m animation head is not shown");
+            was = s.shownEye;
+            first = false;
+        }
+        check(maxJump < 3.f && maxJump < 1e-3f, "point jump: no view jump (>= 3 m), the eye stays on the head");
+    }
+    // A handoff switch with the stick held: smooth, no step over one frame's turn and no position pop.
+    {
+        Sim s;
+        s.frame(false, 0, {});
+        const Vec3 head0 = s.head();
+        float was = s.view(), maxStep = 0, total = 0;
+        int stalls = 0, intoAnim = 0;
+        bool animWas = false;
+        for (int i = 0; i < 180; ++i) {
+            const bool anim = (i / 13) % 2 == 1;
+            intoAnim += anim && !animWas;
+            animWas = anim;
+            s.frame(anim, 1.f, {3.f, 1.6f, 0});
+            const float step = stepDeg(was, s.view());
+            maxStep = std::max(maxStep, step);
+            stalls += i > 0 && step < 1e-3f;
+            total += view_yaw_lock::wrap(s.view() - was);
+            was = s.view();
+        }
+        check(maxStep <= 2.f + 1e-3f, "switch, smooth held: never two frames' turn at once");
+        // VR -> anim: the latch frame and the next (the lock's first step reaches the rig a frame later);
+        // anim -> VR: none (the lock's last step is that frame's turn, the rig's own waits for it).
+        check(stalls <= 2 * intoAnim, "switch, smooth held: at most two frames' pause into the animation, none out");
+        check(total < 0 && length(s.head() - head0) < 1e-4f, "switch, smooth held: keeps turning, no position pop");
+    }
+    // ... and snap: a flick held through switches is one snap.
+    {
+        Sim s;
+        s.smoothDeg = 0;
+        s.frame(false, 0, {});
+        const float v0 = s.view();
+        for (int i = 0; i < 120; ++i)
+            s.frame((i / 13) % 2 == 1, 1.f, {3.f, 1.6f, 0});
+        for (int i = 0; i < 5; ++i)
+            s.frame(false, 0, {});
+        check(near(view_yaw_lock::wrap(s.view() - v0) / view_yaw_lock::degrees, -30.f, .01f),
+              "switch, snap held: a flick held through VR/anim switches is one snap");
+        check(s.holds > 0, "switch, snap held: the rig took the stick back held");
+    }
+    // ... and smooth, a short push across a switch is no tap realign.
+    {
+        Sim s;
+        s.frame(false, 0, {});
+        const float v0 = s.view();
+        for (int i = 0; i < 6; ++i)
+            s.frame(false, 1.f, {});
+        for (int i = 0; i < 6; ++i)
+            s.frame(true, 1.f, {});
+        for (int i = 0; i < 5; ++i)
+            s.frame(true, 0, {});
+        const float turned = view_yaw_lock::wrap(s.view() - v0) / view_yaw_lock::degrees;
+        check(turned < 0 && turned > -25.f, "switch, smooth: a push carried into the lock is no snap realign");
+    }
+}
 } // namespace
 
 int main() {
@@ -193,6 +455,7 @@ int main() {
               "a 4.17 m animation head is not adopted when the shown view is missing");
     }
 
+    trackedTurnTests();
     std::printf("%d checks\n", passed);
     return 0;
 }
