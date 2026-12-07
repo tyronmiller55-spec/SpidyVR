@@ -1,3 +1,5 @@
+> **LOCAL TEST 0.8.8-na-beta4.5.2 (right-stick turn, not CURRENT):** read **NA_BETA4.5.2.txt** first. The right stick turns again in SpidyVR gameplay and during Native Animation clips, ground or mid-air. The point-jump fix is kept. The console should read `0.8.8-na-beta4.5.2`.
+
 > **NEW FEEDBACK + CANCEL FOLLOW-UP PLAYTEST:** Read FEEDBACK_CANCEL_PLAYTEST.txt first. Native indicators restored and stale-input cancel bypass repaired; full upper-torso alignment work is NOT included yet. No headset outcome claimed. Historical action-frame and diagnostic notes below remain for context.
 
 > **NEW Native Animation action-frame gameplay playtest (0.8.5, unmerged).**

@@ -1,4 +1,4 @@
-# SpidyVR Native Animation handoff (as of 2026-12-05, Pacific time)
+# SpidyVR Native Animation handoff (as of 2026-12-07, Pacific time)
 
 Updated Saturday, December 5, 2026 (America/Los_Angeles), after Native Animation Beta 4.5 (0.8.8-na-beta4.5)
 was built to become CURRENT (the owner, t79u), so a fresh assistant — a copy of the
@@ -14,6 +14,46 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 `/workspace/plans/HANDOFF-1128.md` when the box is still this one.
 
 ---
+
+## 0.0 Latest state (Monday, December 7, 2026, Pacific)
+
+- **CURRENT is unchanged: 0.8.8-na-beta4.5** (`161985f`, `feat/088-na-polish`). Do not touch
+  CURRENT, releases or PRs for the right-stick work unless the owner asks.
+- **Right stick, the bug.** The right stick was dead in every Native Animation stint from Beta 4a
+  (`e2b695b`) through 4.5. The last good build is **Beta 4 (`4155d10`)**. Beta 4a's "eyes on the
+  headset while UNIFIED HANDOFF is on" term (the 4.2 m point-jump fix) also gated the whole head
+  lock. Under HYBRID, the rig hands the stick to that lock while the animation owns
+  (`GameTrackingRig::animatedYawOwner`).
+- **Beta 4.5.1** (`b614405` fix, `22b7cd7` docs) narrowed the term to a stint. Under HYBRID that
+  changed nothing: the head lock only runs while the animation owns, which is a stint. The Drive
+  test folder (`1u9SaL0KgE734pYvyMiDgXppe-kpfsaqw`) held only the 4.5.1 zip and no session
+  reports, so the latest headset evidence is still the Dec 5 Beta 4.5 session.
+- **0.8.8-na-beta4.5.2** (local test zip, branch **`fix/088-na-right-stick`**, on `22b7cd7`).
+  The owner approved committing the fix and asked that the stick also turn during mid-air
+  animations, with the point-jump fix kept.
+  - The eyes' place and the head lock are separate gates (`unified_handoff::headFollowGates`).
+    The eyes stay on the headset for the whole stint, as in 4.5. The lock runs as in Beta 4.
+  - On tracked eyes, the lock's turn goes to the tracking rig about the head
+    (`trackedStickTurn` → `GameTrackingRig::turnView`).
+  - The rig's own turn yields (`rigYieldsStick`). A held flick across a switch is one snap
+    (`SnapRealign::heldThrough`, `GameTrackingRig::holdSnapTurn`).
+  - There is no new toggle and the revision stays 35. Off of UNIFIED HANDOFF is Beta 4.
+  - Checklist and log lines: [NA_BETA4.5.2.md](NA_BETA4.5.2.md). New diag lines start
+    `tracked turn:`.
+  - The zip is `Spidy-0.8.8-na-beta4.5.2-win64-<sha7 of the docs commit>.zip`. It was built with
+    `tools/local-build.sh` and uploaded to the Drive test folder.
+- **Linux tests:** all 58 suites build and pass with
+  `cmake -S . -B <dir> -G Ninja && cmake --build <dir> && ctest --test-dir <dir>`. That now
+  includes `core_tests` (DXGI format stub in `hud_capture.hpp`, `snprintf` for `strncpy_s`).
+- **Box toolchain:** `/workspace/wintoolchain/` was recreated on Dec 7:
+  - `clang-cl-xwin.cmake`, `casemap-winrt-headers.py`, `package_windows_zip.py`;
+  - the `winkit` symlink, so `llvm-rc` gets an include path with no space;
+  - xwin 0.10.0, MSVC 14.29, SDK 10.0.22621.
+  
+  The packager adds extra notes from `SPIDY_NOTES` (for example
+  `SPIDY_NOTES=docs/NA_BETA4.5.2.md` → `NA_BETA4.5.2.txt` in the zip).
+- **Next:** a headset session on 4.5.2 (checklist steps 1–8). If it passes, ask the owner
+  whether 4.5.2 should become CURRENT. Do not publish without his words.
 
 ## 0. Start here (Nov 28)
 
@@ -97,6 +137,8 @@ or our logs.
 | beta4a (test, not CURRENT) | Unified polish `e2b695b` on `feat/088-na-polish` (point-jump teleport, landing hold, stuck point-jump wait, `beam:` telemetry) | local `/workspace/spidy-local-build.sh beta4a` (no Actions) | `Spidy-0.8.8-na-beta4a-win64-e2b695b.zip` | 19,496,683 | `6858611ac99a7c13c612b63d3a76353e76070e51e344723d2b2d68298e4329a3` |
 | beta4b (test, not CURRENT) | Kicks/handstands `2d408b0` land touch, `26cf6aa` looser catch, `d80639f` kicks play out, on `feat/088-na-polish` | local `/workspace/spidy-local-build.sh beta4b` (no Actions) | `Spidy-0.8.8-na-beta4b-win64-d80639f.zip` | 19,499,368 | `116b5ba2b9474dc12cf48b3d73b9f830d2513c376652223350ffec35d19ba8e8` |
 | beta4.5 (CURRENT) | Port of beta3y–aa onto beta4b on `feat/088-na-polish` (rev 33–35) plus the 80-char ASW help fix. Pack tip `161985f`. Version `0.8.8-na-beta4.5`. | [47539815828](https://github.com/tyronmiller55-spec/SpidyVR/actions/runs/47539815828) (`publish=false`, success) plus NativeAnimation [PR #10](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/10) and [PR #11](https://github.com/tyronmiller55-spec/SpidyVR-NativeAnimation/pull/11) | `Spidy-0.8.8-na-beta4.5-win64-161985f.zip` | 18,672,971 | `a0fcf5be94809f7faade1b728d09aafb4d75c281f31fb4e33d96308caa233282` |
+| beta4.5.1 (local test, not CURRENT) | stint-only eye rule `b614405` (a no-op under HYBRID), docs `22b7cd7`, on `fix/088-na-right-stick` | local (no Actions) | `Spidy-0.8.8-na-beta4.5.1-win64-22b7cd7.zip` (Drive test folder) | — | — |
+| beta4.5.2 (local test, not CURRENT) | right-stick turn on tracked eyes (fix commit), docs commit = zip sha7, on `fix/088-na-right-stick` | local `tools/local-build.sh beta4.5.2` (no Actions) | `Spidy-0.8.8-na-beta4.5.2-win64-<sha7>.zip` (Drive test folder; SHA-256 in the session report) | — | — |
 
 ### 0.3 CURRENT release state
 

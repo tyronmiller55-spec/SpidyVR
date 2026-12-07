@@ -1,5 +1,9 @@
 # 0.8.8-na-beta4.5.1: right-stick turn (local test)
 
+> **Superseded by [0.8.8-na-beta4.5.2](NA_BETA4.5.2.md) (Dec 7).** Under HYBRID, this build's
+> stint-only rule changed nothing in play. The head lock only runs while the animation owns,
+> so the stick stayed dead, as in 4.5.
+
 This is a **local test zip** (the owner, Dec 5–6 t80u / t81u / t81s594: "Just fix it locally
 for now"). **CURRENT stays [0.8.8-na-beta4.5](NA_BETA4.5.md).** Branch `fix/088-na-right-stick`,
 off `feat/088-na-polish`. Settings revision stays **35**. No new toggle.

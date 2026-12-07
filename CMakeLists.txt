@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(Spidy VERSION 0.8.8 LANGUAGES C CXX)
 # The version players see (the launcher, the log's build line, the modules' version strings): Native
-# Animation Beta 4.5.1 of official 0.8.8 (local test zip; CURRENT stays 4.5). The numbers stay 0.8.8
+# Animation Beta 4.5.2 of official 0.8.8 (local test zip; CURRENT stays 4.5). The numbers stay 0.8.8
 # so the launcher's update check does not offer official 0.8.8 as an update.
-set(SPIDY_VERSION_LABEL "${PROJECT_VERSION}-na-beta4.5.1")
+set(SPIDY_VERSION_LABEL "${PROJECT_VERSION}-na-beta4.5.2")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

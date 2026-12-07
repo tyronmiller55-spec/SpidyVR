@@ -3,6 +3,30 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.8-na-beta4.5.2 (December 7, after the owner approved committing the right-stick fix
+and asked that turning keep working during mid-air animations; branch `fix/088-na-right-stick`,
+on 4.5.1 `22b7cd7`):** a local test package (no GitHub Actions, CURRENT stays Beta 4.5).
+([checklist](NA_BETA4.5.2.md)). Settings revision stays 35; no new toggle.
+
+- **Right-stick turn, in SpidyVR gameplay and in animation stints (ground or air):** 4.5.1's
+  stint-only rule was a no-op under HYBRID. The head lock only runs while the animation owns
+  (a stint), so the rule was true on every frame that could have turned. The shown eyes'
+  place and the head lock are now separate gates (`unified_handoff::headFollowGates`). The
+  eyes keep 4.5's rule: with UNIFIED HANDOFF on, they stay 1:1 with the headset for the whole
+  stint, so the 4.2 m point-jump fix stays. The head lock runs as in Beta 4 (reference, view
+  yaw lock, smooth/snap, snap realign, LEVEL's turn, HEADSET FIRST's steering). On tracked
+  eyes, the lock's turn is applied to the tracking rig about the head
+  (`trackedStickTurn`, `GameTrackingRig::turnView`). The rig's own turn yields so nothing
+  turns twice (`rigYieldsStick`), and a held flick across a switch is one snap
+  (`SnapRealign::heldThrough`, `GameTrackingRig::holdSnapTurn`). New diag lines start
+  `tracked turn:`. Off of UNIFIED HANDOFF is unchanged (Beta 4).
+- Tests: `unified_handoff` gains a frame-loop simulation that checks four cases: a ground
+  hybrid frame turns, a mid-air stint turns (smooth and snap), a point jump causes no view
+  jump, and a switch with the stick held does not pop. `view_yaw_lock` gains the carried
+  flick and tap checks. The Linux `core_tests` build again (DXGI stub, `snprintf`), and all
+  58 suites pass.
+- The version label is `0.8.8-na-beta4.5.2`, which still compares as official 0.8.8.
+
 **0.8.8-na-beta4.5.1 (December 6, after the owner's t81s594: "Just fix it locally for now";
 branch `fix/088-na-right-stick`, on 0.8.8-na-beta4.5):** a local test package (no GitHub
 Actions, CURRENT stays Beta 4.5). ([checklist](NA_BETA4.5.1.md)). Settings revision stays 35;

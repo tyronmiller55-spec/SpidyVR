@@ -59,7 +59,9 @@ web or a punch, and fixes two log wording issues. Settings revision 24; off of e
 
 **0.8.8-na-beta4.5** (CURRENT, Dec 5; the owner, t79u): official Spidy 0.8.8 plus Beta 4, the beta4a/4b polish (point-jump teleport, late/heavy landings, beam telemetry, handstand catch, kicks that finish), and the features ported from 0.8.7-na-beta3y–aa: ASW off at Quest Link launch, side flips on a held A, and pin feet at a switch. Settings revision 35. The version label is `0.8.8-na-beta4.5`, so the launcher does not offer official 0.8.8 as an update. [Checklist](docs/NA_BETA4.5.md).
 
-**0.8.8-na-beta4.5.1** (local test, Dec 6; not CURRENT; the owner, t81s594): right-stick smooth and snap turn work again in SpidyVR gameplay while UNIFIED HANDOFF is on. The 4.2 m point-jump fix is unchanged (eyes stay on the headset during a Native Animation stint). Settings revision stays 35. [Checklist](docs/NA_BETA4.5.1.md).
+**0.8.8-na-beta4.5.1** (local test, Dec 6; not CURRENT; the owner, t81s594): right-stick smooth and snap turn work again in SpidyVR gameplay while UNIFIED HANDOFF is on. The 4.2 m point-jump fix is unchanged (eyes stay on the headset during a Native Animation stint). Settings revision stays 35. [Checklist](docs/NA_BETA4.5.1.md). Superseded by 4.5.2: under HYBRID this build changed nothing in play.
+
+**0.8.8-na-beta4.5.2** (local test, Dec 7; not CURRENT): the right stick turns smooth and snap again in SpidyVR gameplay **and during Native Animation clips, on the ground or mid-air**, with the 4.2 m point-jump fix kept (the eyes stay on the headset during a clip; the stick's turn goes to the tracking rig). Settings revision stays 35; no new toggle. [Checklist](docs/NA_BETA4.5.2.md).
 
 **0.8.8-na-beta4** (previous CURRENT, Nov 29): official Spidy 0.8.8 plus the Native Animation line through beta3x. Unified handoff (on; off equals beta3r), the body stays with the headset, smoother landings and mid-air cuts, physics webs that no longer fight a taut line, and an advice-only ASW tip on Meta's runtime. [Checklist](docs/NA_BETA4.md).
 
