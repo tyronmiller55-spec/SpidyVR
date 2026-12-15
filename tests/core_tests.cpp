@@ -26214,6 +26214,7 @@ int main() {
                   "unified_handoff=1\n"
                   "unified_feet_lock=1\n"
                   "head_follow_animations=1\n"
+                  "point_jump_perch=1\n"
                   "turn_off_asw=1\n"
                   "swing_rope_weight_pct=100\n"
                   "swing_rope_drag_pct=100\n"

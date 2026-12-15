@@ -43,6 +43,7 @@
 #include "spidy/unified_feet_lock.hpp"
 #include "spidy/unified_handoff.hpp"
 #include "spidy/head_follow_anim.hpp"
+#include "spidy/point_jump_perch.hpp"
 #include "spidy/game_joints.hpp"
 #include "spidy/web_aim.hpp"
 #include "spidy/game_grab.hpp"
@@ -2044,6 +2045,10 @@ DWORD WINAPI run(void*) {
         Vec3 headFollowLastView{};
         bool headFollowLastViewOk = false;
         bool headFollowExitPending = false;
+        // POINT-JUMP PERCH (point_jump_perch.hpp): who takes him at the end of a point jump; a hand-back for
+        // next frame's owner.
+        point_jump_perch::Watch pointJumpPerchWatch;
+        bool pointJumpLaunchedNow = false, pointJumpPerchHandBack = false, pointJumpPerchHandBackLogged = false;
         // The check that keeps that reference seated on the neck over every switch (head_seat.hpp).
         head_seat::Glide animHeadSeat{};
         // HEAD SEAT PULL (head_seat_pull, H4): the last frame's clock, and the metres pulled since the last
@@ -3556,6 +3561,7 @@ DWORD WINAPI run(void*) {
                                 pointJumpFired = pointJumpHold = true;
                                 pointJumpHoldAge = 0;
                                 pointJumpOffLogged = false;
+                                pointJumpLaunchedNow = true;
                                 // The body takes the RAW look (any angle, down too), not the 10 degree out-fixed way.
                                 {
                                     point_bullet::Params pbp;
@@ -3641,7 +3647,10 @@ DWORD WINAPI run(void*) {
                             // landing used to hold SpidyVR on the ground for 400 ms (the
                             // landing then felt late, at 0 m/s). A few frames is enough to
                             // see a real takeoff; off still waits the original 400 ms.
-                            const float surfaceWait = values.unifiedHandoff ? .08f : .4f;
+                            // POINT-JUMP PERCH (point_jump_perch.hpp): 300 ms, the game's own takeoff
+                            // (+156 to +234 ms in the Dec 8 logs) plus a few frames; off: 80 ms as before.
+                            const float surfaceWait =
+                                point_jump_perch::surfaceWait(values.unifiedHandoff, values.pointJumpPerch);
                             if (off || pointJumpHoldAge > surfaceWait) {
                                 if (!off)
                                     diag_log::writef("point jump: still on the surface %.0f ms after the launch "
@@ -11708,6 +11717,8 @@ DWORD WINAPI run(void*) {
                             hybridFrame.groundWebHold = groundWebHolding;
                         }
                         legChordAirAnimLast = false;
+                        // POINT-JUMP PERCH: last frame's hand-back (a still perch on SpidyVR's hold after a point jump).
+                        hybridFrame.perchHandBack = values.pointJumpPerch && pointJumpPerchHandBack;
                         if (hybridOn) {
                             hybridOwner.update(hybridFrame, handoffNs);
                             if (values.kickFinish && hybridOwner.kickFinishWhy) {
@@ -11723,6 +11734,43 @@ DWORD WINAPI run(void*) {
                                     diag_log::writef("kick plays out: cap after %.0f ms, anim->vr", heldMs);
                                 if (hybridOwner.kickFinishWhy != 1)
                                     kickFinishHoldLogged = false;
+                            }
+                            // POINT-JUMP PERCH (point_jump_perch.hpp): who takes him at the end of a point jump.
+                            {
+                                point_jump_perch::In pin;
+                                pin.enabled = values.pointJumpPerch;
+                                pin.launched = pointJumpLaunchedNow;
+                                pin.dt = frame.seconds;
+                                pin.vrOwns = hybridOwner.domain == hybrid_owner::Domain::vr;
+                                pin.owned = swingFresh && swingState.owned != 0;
+                                pin.line = animState.webbed || animState.zipping || animState.fighting;
+                                pin.supported = hybrid_owner::supported(animState);
+                                pin.spidyWall =
+                                    swingFresh && swingState.wall == static_cast<uint32_t>(game_swing::Surface::wall);
+                                pin.wallNormal = swingState.wallNormal;
+                                pin.speed = hybridSpeedH;
+                                pin.up = hybridFrame.velY;
+                                pin.enteredAnim = hybridOwner.enterAnim;
+                                pin.gamePerch = perchWatch.perched;
+                                pin.holdOver = !pointJumpHold;
+                                const auto pout = pointJumpPerchWatch.update(pin);
+                                pointJumpLaunchedNow = false;
+                                if (pout.handBack && !pointJumpPerchHandBackLogged) {
+                                    pointJumpPerchHandBackLogged = true;
+                                    diag_log::writef("point jump perch: still on SpidyVR's hold %.0f ms after the launch "
+                                                     "(%.1f m/s across, %+.1f up) -> the game's perch (hand back)",
+                                                     camera_mode::PerchWatch::enterSeconds * 1000.f, pin.speed, pin.up);
+                                }
+                                pointJumpPerchHandBack = pout.handBack;
+                                if (pout.report) {
+                                    pointJumpPerchHandBackLogged = false;
+                                    diag_log::writef("point jump perch: landed, owner %s, %.0f ms after the launch "
+                                                     "(point_jump_perch %d, wait %.0f ms)",
+                                                     point_jump_perch::ownerName(pout.owner), pout.seconds * 1000.f,
+                                                     values.pointJumpPerch ? 1 : 0,
+                                                     point_jump_perch::surfaceWait(values.unifiedHandoff,
+                                                                                   values.pointJumpPerch) * 1000.f);
+                                }
                             }
                             // MINIMUM STINT / RISING TOUCHDOWN (hybrid_owner.hpp): a landing held back, once a stint.
                             if (hybridOwner.landingsHeld != landingsHeldSeen) {

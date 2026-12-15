@@ -3274,6 +3274,18 @@ void App::options(ImVec2 origin, ImVec2 size) {
                 "game's launch sounds, on a point jump, a ground flip and a handstand leap. Skipped when the "
                 "game's own jump is already playing them, so you never hear them twice. On by default.",
                 S(42), [&] { tabToggle("##pointjumpsound", Item::pointJumpSound); });
+            option("Point-jump perch",
+                   "A point jump from the ground waits for the game's own takeoff (up to 0.3 s instead of 0.08 s), "
+                   "and when a point jump ends with Spider-Man standing still on something SpidyVR is holding him "
+                   "on (not a wall face), the game's own perch takes him instead of him floating above it. Off: as "
+                   "beta4.5.2. On by default.",
+                   S(42), [&] {
+                       bool on = tabOnly_.pointJumpPerch;
+                       if (toggle("##pointjumpperch", &on)) {
+                           tabOnly_.pointJumpPerch = on;
+                           tabChanged = true;
+                       }
+                   });
             settingOption(Item::wallJumpSound, "Wall jump sound",
                    "SpidyVR's wall jump plays one of two sounds the game makes around its own wall jumps "
                    "(Sound A by default, Sound B to compare). Tell us which fits better. Off: wall jumps stay "

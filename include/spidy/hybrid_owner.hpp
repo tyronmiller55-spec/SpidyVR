@@ -415,6 +415,10 @@ struct Frame {
     // game's ground on a perch it holds him on (a pole, a zip's point) - no
     // web, no wall, the swing not driving. The animation's, as the ground is.
     bool perched{};
+    // POINT-JUMP PERCH (point_jump_perch.hpp, 0.8.8-na-beta4.6): after a point jump SpidyVR holds him still,
+    // perched, off the game's ground and not on a wall face: hand him to the animation as a landing so the game's
+    // perch owns him. False (the setting off): as before.
+    bool perchHandBack{};
     // KICKS PLAY OUT (kick_finish): hold a mid-kick animation (air or swing kick, or a dive)
     // until it ends, then hand to SpidyVR; kickFinishCapNs is the safety cap.
     bool kickFinish{};
@@ -768,7 +772,7 @@ struct HybridOwner {
         // GROUND: the animation's, always. Landing comes back at once; nothing
         // on the ground (grip, trigger, a web, a jump press) switches. Only a
         // takeoff the swing actually dispatched leaves VR there to leave.
-        if (supported(f.state) || (f.perched && f.state.wall != surfaceWall)) {
+        if (supported(f.state) || (f.perched && f.state.wall != surfaceWall) || f.perchHandBack) {
             airAnimNs = fallNs = -1;
             handedBack_ = false; // the landing came
             const bool churnKind = vrBy == EnterVr::punch || vrBy == EnterVr::cancel;
@@ -784,7 +788,7 @@ struct HybridOwner {
                 landHeldAtNs = nowNs - sinceNs;
             }
             if (domain == Domain::vr && !f.groundAction && !f.pointJumpHold && !churn && !rising)
-                goAnim(nowNs, f.state.grounded || f.perched ? EnterAnim::land : EnterAnim::mount);
+                goAnim(nowNs, f.state.grounded || f.perched || f.perchHandBack ? EnterAnim::land : EnterAnim::mount);
             if (f.zipPress || f.state.zipping) {
                 zipNs = nowNs;
                 if (f.zipPress || zipPressNs < 0)

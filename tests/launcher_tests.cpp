@@ -863,7 +863,8 @@ int main() {
                 key == "wall_grip_jump_lock" || key == "web_rope_grip" || key == "level_head_lock" ||
                 key.rfind("body_follow", 0) == 0 || key == "view_jump_log" ||
                 key.rfind("smooth_view_", 0) == 0 || key == "unified_handoff" || key == "turn_off_asw" ||
-                key == "side_flip_hold" || key == "unified_feet_lock" || key == "head_follow_animations")
+                key == "side_flip_hold" || key == "unified_feet_lock" || key == "head_follow_animations" ||
+                key == "point_jump_perch")
                 continue;
             if (key == "wall_slide_friction")
                 continue;

@@ -234,6 +234,27 @@ void animRows() {
         c.update(g, u + landMinStintNs + ms);
         check(c.domain == Domain::anim && c.lastEnterAnim == EnterAnim::mount, "game crawl: mount");
     }
+    // POINT-JUMP PERCH (0.8.8-na-beta4.6): a perch on SpidyVR's own surface hold does not land by itself (as
+    // before); the point-jump perch hand-back lands him there, so the game's perch owns him.
+    {
+        HybridOwner o;
+        const int64_t t = enter(o, EnterVr::web, 0);
+        Frame p = air(0);
+        p.state.wall = surfaceWall;
+        p.perched = true;
+        o.update(p, t + landMinStintNs + ms);
+        check(o.domain == Domain::vr, "a perch on SpidyVR's wall hold: no landing without the hand-back");
+        p.perchHandBack = true;
+        o.update(p, t + landMinStintNs + 2 * ms);
+        check(o.domain == Domain::anim && o.lastEnterAnim == EnterAnim::land, "point-jump perch hand-back: lands");
+        HybridOwner h;
+        const int64_t u = enter(h, EnterVr::web, 0);
+        Frame q = air(0);
+        q.perchHandBack = true;
+        q.pointJumpHold = true;
+        h.update(q, u + landMinStintNs + ms);
+        check(h.domain == Domain::vr, "the takeoff hold still blocks the hand-back");
+    }
     // A wall run out of a Native Run hands back when the stick is let go on the wall.
     {
         HybridOwner o;

@@ -456,6 +456,12 @@ struct Values {
     // Never writes view yaw. Off equals 0.8.8-na-beta4.5.2 (the headset's eyes for the whole stint).
     // Default: on. head_follow_animations.
     bool headFollowAnimations = true;
+    // POINT-JUMP PERCH (0.8.8-na-beta4.6, settings revision 36; owner-approved Dec 14; point_jump_perch.hpp):
+    // the point jump's takeoff wait is 300 ms (the game's own jump leaves the ground at +156 to +234 ms; Beta 4a
+    // waited 80 ms) and, after a point jump, SpidyVR's surface hold hands a still, perched body to the animation
+    // (a landing) so the game's perch owns it; a hold on a wall face stays. Off equals 0.8.8-na-beta4.5.2 (the
+    // 80 ms wait, no hand-back). Default: on. point_jump_perch.
+    bool pointJumpPerch = true;
     // TURN OFF ASW (QUEST LINK) (ported to 0.8.8-na-beta4.5, settings revision 33; the owner, Dec 4
     // t168u: "turn off ASW by default", ported Dec 5 t78s561/t79u; tools/asw_off.py): at game launch,
     // when the session's OpenXR runtime is Meta's, the session runs Meta's OculusDebugToolCLI.exe with

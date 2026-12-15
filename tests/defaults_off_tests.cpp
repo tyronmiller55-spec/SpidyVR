@@ -206,6 +206,11 @@ int main() {
     const std::string kept36 = "movement_defaults=36\nhead_follow_animations=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept36), kept36).headFollowAnimations,
           "a 0 chosen after revision 36 was overwritten (head_follow_animations)");
+    check(Values{}.pointJumpPerch, "POINT-JUMP PERCH's default (on)");
+    check(m35.pointJumpPerch, "revision 36 did not turn POINT-JUMP PERCH on once");
+    const std::string kept36p = "movement_defaults=36\npoint_jump_perch=0\n";
+    check(!withMovementDefaults(withTabOnly({}, kept36p), kept36p).pointJumpPerch,
+          "a 0 chosen after revision 36 was overwritten (point_jump_perch)");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;
