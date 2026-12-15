@@ -1,4 +1,4 @@
-# SpidyVR Native Animation handoff (as of 2026-12-07, Pacific time)
+# SpidyVR Native Animation handoff (as of 2026-12-14, Pacific time)
 
 Updated Saturday, December 5, 2026 (America/Los_Angeles), after Native Animation Beta 4.5 (0.8.8-na-beta4.5)
 was built to become CURRENT (the owner, t79u), so a fresh assistant — a copy of the
@@ -15,7 +15,39 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 ---
 
-## 0.0 Latest state (Monday, December 7, 2026, Pacific)
+## 0.0 Latest state (Monday, December 14, 2026, Pacific)
+
+- **CURRENT is unchanged: 0.8.8-na-beta4.5.** Nothing was released, tagged or published.
+- **0.8.8-na-beta4.6** (local test zip, branch **`feat/088-na-walls`**, on 4.5.2 `a77b6d4`). The
+  owner approved three changes, each with its own switch (on by default, off = 4.5.2), settings
+  revision **36**: Head follow in animations (`head_follow_animations`), Wall contact
+  (`wall_contact` plus `wall_run_catch_hold_ms` / `wall_run_catch_speed_cms` sliders, both 0), and
+  Point-jump perch (`point_jump_perch`; takeoff wait 300 ms). Checklist and diag lines:
+  [NA_BETA4.6.md](NA_BETA4.6.md). Wall design: [plans/walls-1214.md](plans/walls-1214.md) (rebuilt
+  on Dec 14 from the task brief and `/workspace/plans/logs-1214-analysis.md`; the original
+  `wall-system-plan.md` and the Dec 10 handoff attachment were not readable on the box).
+- Commits: `6bef8d5` head follow, `2ee306c` point-jump perch, `5da9ba5` wall contact, `186b745`
+  docs, then this handoff commit.
+- **Linux tests:** 61/61 suites pass (`/workspace/spidy-linux-tests`).
+- **Builds (local, no GitHub Actions):**
+
+  | Build | Commit | Zip | Bytes | Files | SHA-256 |
+  |---|---|---|---|---|---|
+  | 0.8.8-na-beta4.6 | `186b745` | `/workspace/spidyvr-tests/Spidy-0.8.8-na-beta4.6-win64-186b745.zip` | 19571350 | 91 | `649978E730AF2100A8247E5BB9B243881EE87F17817356261DA897F413292ED9` |
+  | 0.8.8-na-beta4.5.2 | `a77b6d4` (docs) | Drive test folder | | | |
+
+- **How it was built:** `tools/local-build.sh` could not run as-is on the Dec 14 box (the
+  `third_party` folders are not git checkouts, so its pin step fails, and
+  `casemap-winrt-headers.py` was missing). The same steps were run by hand: clang-cl + xwin
+  (`/workspace/wintoolchain/splat`, MSVC 14.44, SDK 10.0.26100, `winkit` symlink for `llvm-rc`),
+  static CRT, then `/workspace/wintoolchain/package_windows_zip.py` (mirrors `tools/package.ps1`,
+  pinned Python embed, `SPIDY_NOTES=docs/NA_BETA4.6.md`) and `tools/check_pe_manifests.py --zip`
+  (OK). The packaged-Python import check needs Windows and was skipped.
+- **Next:** a headset session on 4.6 (checklist in NA_BETA4.6.md). The owner should review the NA
+  HELP wording (two new rows, the GRIP TO STICK row) and confirm that "Wall run catch speed" is a
+  minimum slide speed.
+
+## 0.0a Previous state (Monday, December 7, 2026, Pacific)
 
 - **CURRENT is unchanged: 0.8.8-na-beta4.5** (`161985f`, `feat/088-na-polish`). Do not touch
   CURRENT, releases or PRs for the right-stick work unless the owner asks.
