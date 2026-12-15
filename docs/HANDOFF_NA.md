@@ -17,6 +17,9 @@ continue this work lives in this file and in `docs/plans/`. The box copy of this
 
 ## 0.0 Latest state (Monday, December 14, 2026, Pacific)
 
+- **Handoff for the next copy (Dec 15):** [plans/handoff-1215.md](plans/handoff-1215.md) explains the beta4.6
+  changes, the Dec 8 findings, the owner decisions, the rules, build issues and open items.
+
 - **CURRENT is unchanged: 0.8.8-na-beta4.5.** Nothing was released, tagged or published.
 - **0.8.8-na-beta4.6** (local test zip, branch **`feat/088-na-walls`**, on 4.5.2 `a77b6d4`). The
   owner approved three changes, each with its own switch (on by default, off = 4.5.2), settings
