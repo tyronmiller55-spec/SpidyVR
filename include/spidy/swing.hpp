@@ -5,6 +5,7 @@
 #include "math.hpp"
 #include "reel_out.hpp"
 #include "swing_kick.hpp"
+#include "wall_contact.hpp"
 #include "wall_feel.hpp"
 #include "wall_slide.hpp"
 #include "web_landing.hpp"
@@ -737,6 +738,37 @@ class Swing {
     unsigned stickyPalmHands() const {
         return (palms_[0].touching ? 1u : 0u) | (palms_[1].touching ? 2u : 0u);
     }
+    // WALL CONTACT (0.8.8-na-beta4.6, wall_contact.hpp; off: beta4.5.2's walls). With GRIP TO STICK: the run
+    // catches on the stick in any direction in the wall's plane, after it is held catchHoldMs (0..500) at a
+    // slide of at least catchSpeedCms (0..1000 cm/s), held 250 ms after the stick is let go of and crossfaded
+    // over 250 ms; a squeeze, an open palm or a grip only brakes (the four frictions summed, capped at the WALL
+    // BRAKE's 32 m/s^2) and he sticks only when the slide stops (under 0.5 m/s).
+    void wallContact(bool on, int catchHoldMs, int catchSpeedCms) {
+        wallContact_ = on;
+        contactHold_ = static_cast<float>(std::clamp(catchHoldMs, 0, wall_contact::catchHoldMaxMs)) / 1000.f;
+        contactSpeed_ = static_cast<float>(std::clamp(catchSpeedCms, 0, wall_contact::catchSpeedMaxCms)) / 100.f;
+        if (!on)
+            contact_.reset();
+    }
+    bool wallContactEnabled() const {
+        return wallContact_;
+    }
+    wall_contact::State wallContactState() const {
+        return contact_.state();
+    }
+    std::uint32_t wallRunCatches() const {
+        return contact_.catches();
+    }
+    std::uint32_t wallRunDrops() const {
+        return contact_.drops();
+    }
+    // The left stick in the wall's plane (0..1) and the summed friction (m/s^2), the last step on a slide.
+    float wallStickInPlane() const {
+        return contactStick_;
+    }
+    float wallContactFriction() const {
+        return contactFriction_;
+    }
     // How far the slide has blended into the stick's run (0..1).
     float wallRunBlend() const {
         return runBlend_;
@@ -1247,6 +1279,14 @@ class Swing {
     std::array<Palm, 2> palms_{};
     void palmInputs(const Input&, const WorldQueries&);
     Vec3 wallRun(Vec3 along, Vec3 n, const Input&, float dt) const;
+    // WALL CONTACT (beta4.6): the switch, the catch's hold (s) and speed (m/s), the machine, the last stick in
+    // the plane and friction, and the squeezing hands' brakes (GRIP TO STICK's squeeze, now a brake).
+    bool wallContact_{};
+    float contactHold_{}, contactSpeed_{}, contactStick_{}, contactFriction_{};
+    wall_contact::Machine contact_{};
+    std::array<bool, 2> squeezeBrake_{};
+    std::array<float, 2> squeezePress_{};
+    void contactMotion(float dt, const Input&);
     float climbSeconds_{};
     void climbInputs(const Input&, const WorldQueries&);
     void gripInputs(const Input&, const WorldQueries&);

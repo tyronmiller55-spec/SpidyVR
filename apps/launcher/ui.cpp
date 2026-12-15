@@ -3567,6 +3567,25 @@ void App::options(ImVec2 origin, ImVec2 size) {
                    S(42), [&] { flagToggle("##wallslidepose", tabOnly_.wallSlidePose); });
             settingOption(Item::none, "Grip locks the wall jump", "Changes the feel: while you grip one of SpidyVR's walls, A does not jump off it - let go of the grip first. A+B, the point jump, still fires through the grip. Off: A wall jumps with a grip held, as beta3n. Default: on.",
                    S(42), [&] { flagToggle("##wallgripjumplock", tabOnly_.wallGripJumpLock); });
+            settingOption(Item::none, "Wall contact", "Changes the feel of SpidyVR's walls (with Grip to stick): push the left stick any way while you slide and you wall run that way; let go and the run carries on a quarter second, then you slide again. A squeeze, an open palm or a grip only brakes the slide; you stick when you come to a stop. The slide pose shows on every slide, with a slight lean, and the wall run and crawl bodies show with Hand climbing off. Off: as beta4.5.2. Default: on.",
+                   S(42), [&] { flagToggle("##wallcontact", tabOnly_.wallContact); });
+            settingOption(Item::none, "Wall run catch hold", "With Wall contact: how long you hold the stick while sliding before the wall run catches. 0 ms: at once. Default: 0 ms.",
+                   S(150), [&] { fineSlider("##wallruncatchhold", tabOnly_.wallRunCatchHoldMs, 0, 500, 10, "%d ms", "At once"); });
+            settingOption(Item::none, "Wall run catch speed", "With Wall contact: how fast you must be sliding for the stick to catch a wall run. 0: any speed. Default: 0.",
+                   S(150), [&] {
+                       int value = tabOnly_.wallRunCatchSpeedCms;
+                       char text[32];
+                       std::snprintf(text, sizeof text, "%.1f m/s", static_cast<float>(value) / 100.f);
+                       ImGui::PushFont(fonts_.semibold, 14);
+                       if (slider("##wallruncatchspeed", &value, 0, 1000, value <= 0 ? "Any speed" : text)) {
+                           value = std::clamp((value + 25) / 50 * 50, 0, 1000);
+                           if (value != tabOnly_.wallRunCatchSpeedCms) {
+                               tabOnly_.wallRunCatchSpeedCms = value;
+                               tabChanged = true;
+                           }
+                       }
+                       ImGui::PopFont();
+                   });
             // BETA3E LAUNCHER END
         });
         // KICKS (0.8.7-na-beta3f): the air kick's lunge and the kicks' feel, each on by default for testing. The same

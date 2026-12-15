@@ -1756,7 +1756,12 @@ DWORD WINAPI run(void*) {
         ground_flip::Trigger groundFlipTrigger;
         ground_flip::TapTrigger groundFlipTap; // side flips: a directional A tap
         bool torsoChannelLogged{}; // TORSO CHANNEL (J1): last logged on/off
-        bool wallSlidePoseOn{};    // WALL SLIDE POSE (beta3o): the legs' slide pose shows (and was logged so)
+        bool wallSlidePoseOn{};
+        // WALL CONTACT (wall_contact.hpp): the live account's counts and state last seen, the stick line's clock,
+        // and the slide pose's hold through a brief gap in the contact.
+        uint32_t wallCatchesSeen{}, wallDropsSeen{}, wallContactWas{};
+        int64_t wallStickPlaneLogNs = -1;
+        float wallSlidePoseGap{};    // WALL SLIDE POSE (beta3o): the legs' slide pose shows (and was logged so)
         // GRIP LOCKS THE WALL JUMP (beta3o, grip_jump.hpp): an A pressed while a grip holds SpidyVR's wall is
         // swallowed until let go of; the count for the log.
         grip_jump::Lock gripJumpLock;
@@ -7653,7 +7658,17 @@ DWORD WINAPI run(void*) {
                             if (values.stickyPalms)
                                 ask.flags |= 8u;
                             ask.stickyPct = static_cast<uint32_t>(std::clamp(values.stickyPalmsPct, 0, 200));
+                            // WALL CONTACT (beta4.6, wall_contact.hpp): the run caught on the stick in the wall's
+                            // plane, brakes that never stick, and its catch.
+                            if (values.wallContact)
+                                ask.flags |= 16u;
+                            ask.catchHoldMs = static_cast<uint32_t>(std::clamp(values.wallRunCatchHoldMs, 0, 500));
+                            ask.catchSpeedCms = static_cast<uint32_t>(std::clamp(values.wallRunCatchSpeedCms, 0, 1000));
                             const bool taken = wallStickCall(&ask) == 0;
+                            if (taken != wallStickTaken && taken)
+                                diag_log::writef("wall contact: %s (catch hold %u ms, catch speed %.1f m/s)",
+                                                 values.wallContact ? "on" : "off", ask.catchHoldMs,
+                                                 static_cast<float>(ask.catchSpeedCms) / 100.f);
                             if (taken != wallStickTaken)
                                 diag_log::writef("grip to stick: %s (slide friction %u%%); wall run push: %s (%u ms); "
                                                  "wall fling any way: %s; sticky palms: %s (%u%%)",
@@ -7679,6 +7694,33 @@ DWORD WINAPI run(void*) {
                             wallSlidesSeen = slides;
                             wallSticksSeen = sticks;
                             wallStuckWas = stuck;
+                            // WALL CONTACT (wall_contact.hpp): the run's catch and drop, the stop that sticks, and
+                            // the stick in the wall's plane (once a second while on the wall with it pushed).
+                            const uint32_t contact = wl->contact, catches = wl->catches, drops = wl->drops;
+                            const float plane = wl->stickPlane, blend = wl->runBlend, friction = wl->friction;
+                            if (catches != wallCatchesSeen && catches > wallCatchesSeen)
+                                diag_log::writef("wall contact: run caught (stick %.2f in the wall plane, %.1f m/s "
+                                                 "along), #%u",
+                                                 plane, speed, catches);
+                            if (drops != wallDropsSeen && drops > wallDropsSeen)
+                                diag_log::writef("wall contact: run dropped to a slide (stick let go 250 ms, %.1f m/s "
+                                                 "along), #%u",
+                                                 speed, drops);
+                            if (contact == 3 && (wallContactWas == 1 || wallContactWas == 2))
+                                diag_log::writef("wall contact: stuck, the slide came to a stop (%.1f m/s, friction "
+                                                 "%.1f m/s2)",
+                                                 speed, friction);
+                            const int64_t nowNs = frame.predictedDisplayTime;
+                            if ((contact == 1 || contact == 2) && plane > .05f &&
+                                (wallStickPlaneLogNs < 0 || nowNs - wallStickPlaneLogNs >= 1'000'000'000ll)) {
+                                wallStickPlaneLogNs = nowNs;
+                                diag_log::writef("wall contact: stick in the wall plane %.2f (%s, run blend %.2f, "
+                                                 "friction %.1f m/s2, %.1f m/s along)",
+                                                 plane, contact == 2 ? "run" : "slide", blend, friction, speed);
+                            }
+                            wallCatchesSeen = catches;
+                            wallDropsSeen = drops;
+                            wallContactWas = contact;
                         }
                         for (unsigned i = 0; i < 2; ++i) {
                             const bool out = swingState.status && (swingState.webs[i].attached & 1u) &&
@@ -13039,7 +13081,26 @@ DWORD WINAPI run(void*) {
                                 bool slideNow = false;
                                 float down = 0, across = 0;
                                 const volatile game_swing::WallStickLive* wl = wallStickLive;
-                                if (values.wallSlidePose && values.body && !flatScreen && !calibrationInput && wl &&
+                                // WALL CONTACT (wall_contact.hpp): every slide on SpidyVR's wall shows the pose -
+                                // standing on the wall, on the ground's edge or in the air alike - and holds it
+                                // through a contact gap under 250 ms; the run and the stick are not slides.
+                                const bool contactPose = values.wallContact && wl && wl->on;
+                                if (contactPose) {
+                                    const uint32_t contact = wl->contact;
+                                    const bool sliding = values.wallSlidePose && values.body && !flatScreen &&
+                                                         !calibrationInput && swingFresh && contact == 1 &&
+                                                         !motion.ventCrawl && !(pose.flags & native_body::kick);
+                                    wallSlidePoseGap = sliding ? 0.f
+                                                               : wallSlidePoseGap + (std::isfinite(frame.seconds)
+                                                                                         ? std::clamp(frame.seconds, 0.f, .1f)
+                                                                                         : 0.f);
+                                    slideNow = sliding || (wallSlidePoseOn && contact == 0 &&
+                                                           wallSlidePoseGap < leg_layers::wallSlideFadeSeconds);
+                                    if (finite(swingState.velocity)) {
+                                        down = -swingState.velocity.y;
+                                        across = std::hypot(swingState.velocity.x, swingState.velocity.z);
+                                    }
+                                } else if (values.wallSlidePose && values.body && !flatScreen && !calibrationInput && wl &&
                                     wl->stuck == 2 && swingFresh && swingState.owned && !swingState.grounded &&
                                     swingState.wall == static_cast<uint32_t>(game_swing::Surface::wall) &&
                                     !motion.standing && !motion.ventCrawl && (pose.flags & native_body::airborne) &&
@@ -13063,6 +13124,8 @@ DWORD WINAPI run(void*) {
                             leg_layers::Input layerIn;
                             layerIn.dt = legDt;
                             layerIn.wallSlide = wallSlidePoseOn;
+                            layerIn.wallSlideAny = wallSlidePoseOn && values.wallContact && wallStickLive &&
+                                                   wallStickLive->on;
                             layerIn.air = legAir;
                             layerIn.active = legBase && legHoldOut.engaged;
                             layerIn.easing = legEasing;
@@ -13249,7 +13312,7 @@ DWORD WINAPI run(void*) {
                         const bool wallGrip = game_swing::outdoorClimbGrip(
                             climbState, frame.predictedDisplayTime > 0 ? frame.predictedDisplayTime : 0);
                         const bool runningPose = wallRunBody.update(motion, hold, swingState.velocity,
-                            swingFresh && values.handClimb && values.body && !flatScreen &&
+                            swingFresh && (values.handClimb || values.wallContact) && values.body && !flatScreen &&
                             !(pose.flags & native_body::kick) && !wallSlidePoseOn, swingState.grounded != 0, wallGrip ? climbState.hands : 0, frame.seconds,
                             vr_settings::fixedMomentumStepPace * .01f);
                         if (motion.ventCrawl && values.handClimb && values.body && !flatScreen) {
@@ -13265,7 +13328,8 @@ DWORD WINAPI run(void*) {
                             pose.floor = hold.anchor - motion.anchor;
                         }
                         if (wallCrawlBody.update(motion, hold,
-                            values.handClimb && values.body && !flatScreen && !runningPose && !wallSlidePoseOn,
+                            (values.handClimb || values.wallContact) && values.body && !flatScreen && !runningPose &&
+                                !wallSlidePoseOn,
                             frame.seconds, wallGrip ? climbState.hands : 0)) {
                             pose.flags |= native_body::crawl | native_body::crawlPlanted |
                                           native_body::crawlHandSync;
@@ -13295,6 +13359,15 @@ DWORD WINAPI run(void*) {
                             pose.runBank = std::tan(vr_settings::fixedMomentumBodyTilt * .0174532925f);
                             pose.runLean = vr_settings::fixedMomentumForwardLean * .0174532925f;
                             pose.runStride = vr_settings::fixedMomentumStepLength * .01f;
+                            // WALL CONTACT: SpidyVR's stride comes in with the run's 250 ms blend out of a slide.
+                            if (values.wallContact && wallStickLive && wallStickLive->contact == 2) {
+                                const float b = std::isfinite(wallStickLive->runBlend)
+                                                    ? std::clamp(static_cast<float>(wallStickLive->runBlend), 0.f, 1.f)
+                                                    : 1.f;
+                                pose.runStride *= b;
+                                pose.runBank *= b;
+                                pose.runLean *= b;
+                            }
                         }
                         pose.eyes = Vec3{(motion.eyes[0][12] + motion.eyes[1][12]) / 2,
                                          (motion.eyes[0][13] + motion.eyes[1][13]) / 2,

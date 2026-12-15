@@ -367,13 +367,27 @@ void Swing::stickWall() {
     }
 }
 void Swing::stickInputs(const Input& in, const WorldQueries& world) {
+    // WALL CONTACT (wall_contact.hpp): off the wall the machine starts over; stuck, it says so.
+    squeezeBrake_ = {};
+    squeezePress_ = {};
+    const bool contact = wallContact_ && gripToStick_;
+    if (!contact || !wall_.on)
+        contact_.reset();
+    else if (wall_.stuck) {
+        wall_contact::In ci;
+        ci.on = ci.stuck = true;
+        contact_.update(ci);
+    }
     // GRIP TO STICK: a grip closed with the palm at the wall (hand climbing's own test, with hand climbing on
     // or off, the stick pushed or not) sticks the body; hand climbing's hold (climbInputs) sticks it too.
+    // WALL CONTACT: neither sticks; each is a brake (contactMotion), and he sticks when the slide stops.
     if (!gripToStick_ || !wall_.on || wall_.stuck || !in.focused)
         return;
     for (int i = 0; i < 2; ++i) {
         const auto& h = in.hands[i];
         if (climbing_[i].attached) {
+            if (contact)
+                continue;
             stickWall();
             return;
         }
@@ -381,6 +395,12 @@ void Swing::stickInputs(const Input& in, const WorldQueries& world) {
             h.wallGrip <= .65f)
             continue;
         if (pointsAtWall(h) && wallContact(h, world)) {
+            if (contact) {
+                squeezeBrake_[i] = true;
+                squeezePress_[i] =
+                    std::clamp(-dot(h.wallPosition - wall_.point, wall_.normal), 0.f, grip_.maxPress);
+                continue;
+            }
             // The grip catches the slide, as hand climbing's hold does (the WALL BRAKE is hand climbing's).
             stickWall();
             body_.velocity = wall_.normal * dot(body_.velocity, wall_.normal);
@@ -758,10 +778,20 @@ void Swing::climbInputs(const Input& in, const WorldQueries& world) {
                 c.surface = hit->surface;
                 c.previous = h.gripRelativeToHead;
                 events_.push_back({EventKind::WallGrip, i, .45f});
-                stickWall(); // GRIP TO STICK: hand climbing's hold sticks the body
+                if (wallContact_ && gripToStick_ && !wall_.stuck) {
+                    // WALL CONTACT: a grip on a slide is only a brake; a slide already stopped sticks.
+                    const Vec3 slide = body_.velocity - wall_.normal * dot(body_.velocity, wall_.normal);
+                    if (grip::brakeBegins(length(slide), grip_)) {
+                        c.braking = true;
+                        ++gripReport_.brakes;
+                    } else {
+                        stickWall();
+                    }
+                } else
+                    stickWall(); // GRIP TO STICK: hand climbing's hold sticks the body
                 // WALL BRAKE (grip.hpp): a press on a sliding body is friction, not a stop at once; with
                 // the other hand holding, the body's speed is the hand's own and the brake stays out.
-                if (gripBrake_ && !climbing_[1 - i].attached) {
+                if (!(wallContact_ && gripToStick_) && gripBrake_ && !climbing_[1 - i].attached) {
                     const Vec3 slide = body_.velocity - wall_.normal * dot(body_.velocity, wall_.normal);
                     if (grip::brakeBegins(length(slide), grip_)) {
                         c.braking = true;
@@ -865,6 +895,10 @@ void Swing::wallMotion(float dt, const Input& in) {
         body_.velocity = wrapWay_ * speed + n * dot(body_.velocity, n);
         return;
     }
+    if (wallContact_ && gripToStick_ && !wall_.stuck) {
+        contactMotion(dt, in);
+        return;
+    }
     if (handClimb_ && climbingHands()) {
         // WALL BRAKE (grip.hpp): the hands that closed on a slide slow it, summing their friction; under
         // stopSpeed each one turns into the hold below.
@@ -938,6 +972,82 @@ void Swing::wallMotion(float dt, const Input& in) {
     runBlend_ = 0;
     const float out = dot(body_.velocity, n);
     const Vec3 along = wallRun(body_.velocity - n * out, n, in, dt);
+    body_.velocity = limited(along + n * (press_ ? -config_.pressSpeed : out), config_.maxSpeed);
+}
+void Swing::contactMotion(float dt, const Input& in) {
+    // WALL CONTACT (wall_contact.hpp): one slide for every brake, the run caught on the stick in the plane.
+    const Vec3 n = wall_.normal;
+    const float out = dot(body_.velocity, n);
+    const Vec3 now = body_.velocity - n * out;
+    const Vec3 stick = wall_contact::stickPlane(in.move, n);
+    contactStick_ = length(stick);
+    wall_contact::In ci;
+    ci.on = true;
+    ci.stick = contactStick_;
+    ci.speed = length(now);
+    ci.dt = dt;
+    ci.catchHold = contactHold_;
+    ci.catchSpeed = contactSpeed_;
+    const auto co = contact_.update(ci);
+    runBlend_ = co.blend;
+    // The slide: gravity along the wall, then the summed friction off its speed (capped at the WALL BRAKE's).
+    Vec3 slide = wall_slide::step(now, n, config_.gravity, 0.f, dt);
+    wall_contact::Friction fr;
+    fr.base = std::clamp(slideFriction_, 0.f, 1.f) * config_.gravity;
+    unsigned braking{};
+    for (int i = 0; i < 2; ++i) {
+        if (climbing_[i].attached) {
+            fr.grip += grip::brakeDecel(climbing_[i].press, grip_);
+            braking |= 1u << i;
+        } else if (squeezeBrake_[i]) {
+            fr.grip += grip::brakeDecel(squeezePress_[i], grip_);
+            braking |= 1u << i;
+        }
+    }
+    Vec3 stroke{};
+    if (stickyPalms_) {
+        Vec3 sweep{};
+        unsigned count{};
+        for (const auto& p : palms_)
+            if (p.touching) {
+                sweep += p.sweep;
+                ++count;
+            }
+        if (count) {
+            sweep = sweep / static_cast<float>(count);
+            fr.palms = wall_contact::palmDrag(slide, n, sweep, count, stickyStrength_);
+            stroke = wall_contact::palmStroke(n, sweep, count, stickyStrength_, dt);
+        }
+    }
+    const float decel = fr.total();
+    contactFriction_ = decel;
+    slide = wall_contact::brake(slide, decel, dt) + stroke;
+    slide -= n * dot(slide, n);
+    Vec3 along = slide;
+    if (co.blend > 0) {
+        Input run = in;
+        run.move = stick;
+        along = wall_feel::mix(slide, wallRun(now, n, run, dt), co.blend);
+    }
+    if (braking) {
+        gripReport_.brakeHands = braking;
+        gripReport_.brakeSpeed = length(now);
+        gripReport_.brakeDecel = decel;
+    }
+    // He sticks only when the slide comes to a stop: a brake (a grip, a squeeze or a palm) has it under
+    // stopSpeed, or the wall's own friction stopped it.
+    const bool stopped = co.state == wall_contact::State::slide && length(along) < wall_contact::stopSpeed &&
+                         (fr.handBrake() || (fr.base > 0 && length(slide) <= 0 && length(now) < wall_contact::stopSpeed));
+    if (stopped) {
+        stickWall();
+        for (auto& c : climbing_)
+            c.braking = false;
+        along = {};
+        wall_contact::In held;
+        held.on = held.stuck = true;
+        contact_.update(held);
+        runBlend_ = 0;
+    }
     body_.velocity = limited(along + n * (press_ ? -config_.pressSpeed : out), config_.maxSpeed);
 }
 Vec3 Swing::wallRun(Vec3 along, Vec3 n, const Input& in, float dt) const {

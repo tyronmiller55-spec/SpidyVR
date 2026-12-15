@@ -259,6 +259,10 @@ inline constexpr Legs wallSlidePose{{{1.2f, .55f, 1.2f}, {.7f, -.5f, 1.1f}}};
 // (m/s, + down), `across` the speed along it the other ways (m/s). Hysteresis: on, it stays while across is
 // under 1.5x down plus 0.6 m/s; off, it starts under 1x down plus 0.3 m/s.
 inline constexpr float slideAcrossIn = 1.f, slideAcrossOut = 1.5f, slideSlackIn = .3f, slideSlackOut = .6f;
+// WALL CONTACT (0.8.8-na-beta4.6, wall_contact.hpp): every slide shows the pose, in the air too, with a slight
+// forward curl of the upper body on the torso channel, crossfaded over 250 ms (the run's own blend).
+inline constexpr Torso wallSlideTorso{.12f, 0, 0};
+inline constexpr float wallSlideFadeSeconds = .25f;
 inline bool wallSlideWanted(bool sliding, float down, float across, bool was) {
     if (!sliding || !std::isfinite(down) || !std::isfinite(across))
         return false;
@@ -319,6 +323,9 @@ struct Input {
     // WALL SLIDE POSE (beta3o): SpidyVR's wall slides him and the pose is wanted (wallSlideWanted, the caller's
     // hysteresis). Off the air only: the air's layers take the legs in the air.
     bool wallSlide = false;
+    // WALL CONTACT (beta4.6): any slide on SpidyVR's wall shows the pose, in the air too (under a kick or LEG
+    // CONTROL), with wallSlideTorso; it fades over wallSlideFadeSeconds.
+    bool wallSlideAny = false;
 };
 struct Output {
     Layer layer = Layer::off;
@@ -420,6 +427,8 @@ class Mixer {
                 layer = Layer::kick;
             else if (in.active && !(in.flail && stick < flailStickZone))
                 layer = Layer::active;
+            else if (in.wallSlideAny && s.wallSlide)
+                layer = Layer::wallSlide;
             else if (in.flail)
                 layer = Layer::flail;
             else if (in.easing)
@@ -428,12 +437,16 @@ class Mixer {
                 layer = Layer::autoPose;
             else if (passiveOn)
                 layer = Layer::passive;
-        } else if (in.wallSlide && s.wallSlide) {
+        } else if ((in.wallSlide || in.wallSlideAny) && s.wallSlide) {
             layer = Layer::wallSlide;
         }
         out.torsoOn = layer == Layer::autoPose && poseMax > .001f;
         if (!out.torsoOn)
             out.torso = {};
+        if (layer == Layer::wallSlide && in.wallSlideAny) {
+            out.torsoOn = true;
+            out.torso = wallSlideTorso;
+        }
         if (layer == Layer::kick && in.kickLeanOn) {
             out.torsoOn = true;
             out.torso = {torsoClamp(in.kickTorso.pitch), torsoClamp(in.kickTorso.roll), torsoClamp(in.kickTorso.yaw)};
@@ -494,7 +507,10 @@ class Mixer {
         if (layer != Layer::flail)
             flailPhase_ = 0;
         // The shown amount eases at body_ik's airLegBlendSeconds pace (0.2 s full scale).
-        amount_ = approach(amount_, want, dt / (layer == Layer::kick && in.kickQuick ? .06f : .2f));
+        const bool slideFade = in.wallSlideAny || slideAny_;
+        slideAny_ = in.wallSlideAny && layer == Layer::wallSlide;
+        amount_ = approach(amount_, want,
+                           dt / (layer == Layer::kick && in.kickQuick ? .06f : slideFade ? wallSlideFadeSeconds : .2f));
         out.amount = amount_;
         return out;
     }
@@ -516,6 +532,7 @@ class Mixer {
         return std::clamp(s.passiveCouplingPct, 0, 100) * .01f;
     }
     Layer layer_ = Layer::off;
+    bool slideAny_ = false; // WALL CONTACT: the slide pose showed last update (its fade out)
     float airSeconds_ = 0, crouchW_ = 0, reachW_ = 0, amount_ = 0, flailPhase_ = 0;
     bool crouchOn_ = false, reachOn_ = false;
     float crouchOnFor_ = 0, exitFor_ = 0;

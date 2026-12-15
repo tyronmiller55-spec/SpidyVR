@@ -462,6 +462,19 @@ struct Values {
     // (a landing) so the game's perch owns it; a hold on a wall face stays. Off equals 0.8.8-na-beta4.5.2 (the
     // 80 ms wait, no hand-back). Default: on. point_jump_perch.
     bool pointJumpPerch = true;
+    // WALL CONTACT (0.8.8-na-beta4.6, settings revision 36; the owner's answers of Dec 14; wall_contact.hpp,
+    // docs/plans/walls-1214.md): one state machine for SpidyVR's walls with GRIP TO STICK. The run catches on the
+    // left stick in any direction in the wall's plane; a squeeze, an open palm or a grip only brakes (the four
+    // frictions summed, capped at the WALL BRAKE's 32 m/s^2) and he sticks only when the slide stops; the slide
+    // pose covers every slide with a slight torso lean; the wall run and crawl bodies show with hand climbing
+    // off; the slide and SpidyVR's run stride crossfade over 250 ms, the run held 250 ms after the stick is let
+    // go of. Off equals 0.8.8-na-beta4.5.2. Default: on. wall_contact.
+    bool wallContact = true;
+    // WALL RUN CATCH HOLD / SPEED (wall_contact.hpp): how long the stick must be held (ms, 0 to 500) and how
+    // fast the slide must be (cm/s, 0 to 1000; the row shows m/s) before the run catches. 0 / 0: at once, any
+    // speed. wall_run_catch_hold_ms, wall_run_catch_speed_cms.
+    int wallRunCatchHoldMs = 0;
+    int wallRunCatchSpeedCms = 0;
     // TURN OFF ASW (QUEST LINK) (ported to 0.8.8-na-beta4.5, settings revision 33; the owner, Dec 4
     // t168u: "turn off ASW by default", ported Dec 5 t78s561/t79u; tools/asw_off.py): at game launch,
     // when the session's OpenXR runtime is Meta's, the session runs Meta's OculusDebugToolCLI.exe with

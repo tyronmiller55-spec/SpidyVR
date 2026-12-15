@@ -1341,6 +1341,8 @@ Values sanitized(Values v) {
     v.smoothViewCapMm = std::clamp(v.smoothViewCapMm, 5, 200);
     v.smoothViewCapCdeg = std::clamp(v.smoothViewCapCdeg, 25, 1000);
     v.unifiedFeetLock = std::clamp(v.unifiedFeetLock, 0, 2);
+    v.wallRunCatchHoldMs = std::clamp(v.wallRunCatchHoldMs, 0, 500);
+    v.wallRunCatchSpeedCms = std::clamp(v.wallRunCatchSpeedCms, 0, 1000);
     v.handoffEaseCurve = std::clamp(v.handoffEaseCurve, 0, 1);
     v.handoffGlideCmS = std::clamp(v.handoffGlideCmS, 0, 1000);
     v.handoffGlideMaxMs = std::clamp(v.handoffGlideMaxMs, 150, 2000);
@@ -3437,6 +3439,9 @@ constexpr TabOnly tabOnly[] = {
     {"unified_feet_lock", nullptr, &Values::unifiedFeetLock},
     {"head_follow_animations", &Values::headFollowAnimations, nullptr},
     {"point_jump_perch", &Values::pointJumpPerch, nullptr},
+    {"wall_contact", &Values::wallContact, nullptr},
+    {"wall_run_catch_hold_ms", nullptr, &Values::wallRunCatchHoldMs},
+    {"wall_run_catch_speed_cms", nullptr, &Values::wallRunCatchSpeedCms},
     {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
@@ -3932,6 +3937,8 @@ Values withMovementDefaults(Values v, std::string_view text) {
         v.headFollowAnimations = true;
         // POINT-JUMP PERCH:
         v.pointJumpPerch = true;
+        // WALL CONTACT:
+        v.wallContact = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);

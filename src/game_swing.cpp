@@ -2019,6 +2019,10 @@ void visit(const native_rays::QueryContext& world) {
             solver.wallRunPush(v2 && (ws.flags & 2u), static_cast<int>(v2 ? ws.runBlendMs : 0u));
             solver.wallFlingAnyWay(v2 && (ws.flags & 4u));
             solver.stickyPalms(v2 && (ws.flags & 8u), static_cast<int>(v2 ? ws.stickyPct : 0u));
+            // WALL CONTACT (beta4.6, wall_contact.hpp): version 3's; older asks have it off.
+            const bool v3 = fresh && ws.version >= 3;
+            solver.wallContact(v3 && (ws.flags & 16u), static_cast<int>(v3 ? ws.catchHoldMs : 0u),
+                               static_cast<int>(v3 ? ws.catchSpeedCms : 0u));
             volatile WallStickLive& wl = SpidyWallStickLive;
             const auto& wall = solver.wall();
             wl.on = solver.wallGripToStickEnabled() ? 1u : 0u;
@@ -2027,6 +2031,12 @@ void visit(const native_rays::QueryContext& world) {
             wl.sticks = solver.wallSticks();
             const Vec3 v = solver.body().velocity;
             wl.speed = wall.on && finite(v) ? length(v - wall.normal * dot(v, wall.normal)) : 0.f;
+            wl.contact = solver.wallContactEnabled() ? static_cast<uint32_t>(solver.wallContactState()) : 0u;
+            wl.catches = solver.wallRunCatches();
+            wl.drops = solver.wallRunDrops();
+            wl.runBlend = solver.wallRunBlend();
+            wl.stickPlane = solver.wallStickInPlane();
+            wl.friction = solver.wallContactFriction();
         }
         volatile JumpPullLive& live = SpidyJumpPullLive;
         const uint64_t target = pick.valid ? pick.id : 0;

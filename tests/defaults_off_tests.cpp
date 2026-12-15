@@ -211,6 +211,13 @@ int main() {
     const std::string kept36p = "movement_defaults=36\npoint_jump_perch=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept36p), kept36p).pointJumpPerch,
           "a 0 chosen after revision 36 was overwritten (point_jump_perch)");
+    check(Values{}.wallContact && Values{}.wallRunCatchHoldMs == 0 && Values{}.wallRunCatchSpeedCms == 0,
+          "WALL CONTACT's defaults (on; catch hold 0 ms, catch speed 0)");
+    check(m35.wallContact, "revision 36 did not turn WALL CONTACT on once");
+    const std::string kept36w = "movement_defaults=36\nwall_contact=0\nwall_run_catch_hold_ms=900\nwall_run_catch_speed_cms=-5\n";
+    const Values m36w = withMovementDefaults(withTabOnly({}, kept36w), kept36w);
+    check(!m36w.wallContact, "a 0 chosen after revision 36 was overwritten (wall_contact)");
+    check(m36w.wallRunCatchHoldMs == 500 && m36w.wallRunCatchSpeedCms == 0, "the catch sliders are clamped (0-500 ms, 0-1000 cm/s)");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;

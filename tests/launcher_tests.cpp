@@ -864,7 +864,7 @@ int main() {
                 key.rfind("body_follow", 0) == 0 || key == "view_jump_log" ||
                 key.rfind("smooth_view_", 0) == 0 || key == "unified_handoff" || key == "turn_off_asw" ||
                 key == "side_flip_hold" || key == "unified_feet_lock" || key == "head_follow_animations" ||
-                key == "point_jump_perch")
+                key == "point_jump_perch" || key == "wall_contact" || key.rfind("wall_run_catch_", 0) == 0)
                 continue;
             if (key == "wall_slide_friction")
                 continue;

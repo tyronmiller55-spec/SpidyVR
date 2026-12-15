@@ -154,6 +154,9 @@ add_test(NAME head_follow_anim COMMAND spidy_head_follow_anim_tests)
 add_executable(spidy_point_jump_perch_tests tests/point_jump_perch_tests.cpp)
 target_link_libraries(spidy_point_jump_perch_tests PRIVATE spidy_core)
 add_test(NAME point_jump_perch COMMAND spidy_point_jump_perch_tests)
+add_executable(spidy_wall_contact_tests tests/wall_contact_tests.cpp)
+target_link_libraries(spidy_wall_contact_tests PRIVATE spidy_core)
+add_test(NAME wall_contact COMMAND spidy_wall_contact_tests)
 
 # HAND GRAB (hand_grab.hpp): the reach, hold, cost, release and slam math, and WebGrab holding bodies by hand.
 add_executable(spidy_hand_grab_tests tests/hand_grab_tests.cpp)

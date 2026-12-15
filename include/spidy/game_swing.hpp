@@ -791,29 +791,41 @@ static_assert(sizeof(ReelOutAsk) == 32);
 // flags bit 1, WALL RUN PUSH (wall_run_push), and `runBlendMs` its blend (0 to 1000); bit 2, WALL FLING ANY
 // WAY (wall_fling_any_way); bit 3, STICKY PALMS (sticky_palms), and `stickyPct` its strength (0 to 200); a
 // version 1 ask is
-// beta3m's (none of version 2's on).
+// beta3m's (none of version 2's on). Version 3 (0.8.8-na-beta4.6, 40 bytes, WALL CONTACT, wall_contact.hpp):
+// flags bit 4, WALL CONTACT (wall_contact), "catchHoldMs" (0 to 500) and "catchSpeedCms" (0 to 1000) its run
+// catch; versions 1 and 2 have it off.
 struct WallStickAsk {
-    uint32_t magic = 0x53575753, version = 2, bytes = sizeof(WallStickAsk), serial{};
+    uint32_t magic = 0x53575753, version = 3, bytes = sizeof(WallStickAsk), serial{};
     uint32_t flags{}, frictionPct = 50;
     uint32_t runBlendMs = 250, stickyPct = 100;
+    uint32_t catchHoldMs{}, catchSpeedCms{};
 };
-static_assert(sizeof(WallStickAsk) == 32);
+static_assert(sizeof(WallStickAsk) == 40);
 inline bool validWallStick(const WallStickAsk& a) {
     if (a.magic != 0x53575753 || a.bytes != sizeof(WallStickAsk) || a.frictionPct > 100)
         return false;
     if (a.version == 1)
         return !(a.flags & ~1u);
-    return a.version == 2 && !(a.flags & ~15u) && a.runBlendMs <= 1000 && a.stickyPct <= 200;
+    if (a.version == 2)
+        return !(a.flags & ~15u) && a.runBlendMs <= 1000 && a.stickyPct <= 200;
+    return a.version == 3 && !(a.flags & ~31u) && a.runBlendMs <= 1000 && a.stickyPct <= 200 &&
+           a.catchHoldMs <= 500 && a.catchSpeedCms <= 1000;
 }
 // SpidyWallStickLive: GRIP TO STICK's account for XR's log. `on` whether the switch is in force; `stuck` 1
 // while the body is on SpidyVR's wall and stuck to it, 2 while it slides there, 0 off any; `slides` the walls
 // come onto sliding, `sticks` the walls stuck to (a grip, a mount, carried on), both counting up.
+// Version 2 (0.8.8-na-beta4.6, WALL CONTACT): "contact" the machine's state (wall_contact::State: 0 none, 1
+// slide, 2 run, 3 stuck; 0 with it off), "catches" / "drops" the runs caught and dropped (counting up),
+// "runBlend" 0 slide .. 1 run, "stickPlane" the left stick in the wall's plane (0..1), "friction" the summed
+// friction (m/s^2).
 struct WallStickLive {
-    uint32_t magic = 0x5357534c, version = 1, bytes = sizeof(WallStickLive), on{};
+    uint32_t magic = 0x5357534c, version = 2, bytes = sizeof(WallStickLive), on{};
     uint32_t stuck{}, slides{}, sticks{};
     float speed{}; // along the wall now (m/s)
+    uint32_t contact{}, catches{}, drops{};
+    float runBlend{}, stickPlane{}, friction{};
 };
-static_assert(sizeof(WallStickLive) == 32);
+static_assert(sizeof(WallStickLive) == 56);
 // SpidyJumpPullLive: what the pull did. `events` counts up LAST (a pick began, changed or ended); `active` is 1 while a
 // pick is in force; `target` his record, `weight` 0..1, `angleDeg` off the picking line, `distance` to him (m), `added` what
 // this jump has had added (m/s), `byStick` whether the stick's cone picked him. `pulls` counts jumps that were pulled.
