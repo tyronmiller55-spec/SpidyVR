@@ -42,6 +42,7 @@
 #include "spidy/view_step.hpp"
 #include "spidy/unified_feet_lock.hpp"
 #include "spidy/unified_handoff.hpp"
+#include "spidy/head_follow_anim.hpp"
 #include "spidy/game_joints.hpp"
 #include "spidy/web_aim.hpp"
 #include "spidy/game_grab.hpp"
@@ -2036,6 +2037,13 @@ DWORD WINAPI run(void*) {
         headset_smoothing::Filter animHeadSmooth;
         camera_motion::Bob animHeadBob;
         Vec3 cameraBobShift{};
+        // HEAD FOLLOW IN ANIMATIONS (head_follow_anim.hpp): the guard, its world offset (also the hands' anchor,
+        // as CAMERA MOTION's bob), the view shown last frame and an exit that waits for the rig.
+        head_follow_anim::Guard headFollowGuard;
+        Vec3 headFollowShift{};
+        Vec3 headFollowLastView{};
+        bool headFollowLastViewOk = false;
+        bool headFollowExitPending = false;
         // The check that keeps that reference seated on the neck over every switch (head_seat.hpp).
         head_seat::Glide animHeadSeat{};
         // HEAD SEAT PULL (head_seat_pull, H4): the last frame's clock, and the metres pulled since the last
@@ -6432,6 +6440,10 @@ DWORD WINAPI run(void*) {
                                 armView.anchor[12] += cameraBobShift.x;
                                 armView.anchor[13] += cameraBobShift.y;
                                 armView.anchor[14] += cameraBobShift.z;
+                                // HEAD FOLLOW IN ANIMATIONS: the guard's offset, as the eyes have it.
+                                armView.anchor[12] += headFollowShift.x;
+                                armView.anchor[13] += headFollowShift.y;
+                                armView.anchor[14] += headFollowShift.z;
                             }
                             const bool world = armFrameWas == animated_view::Frame::world;
                             armView.reference = world ? frame.head : animHeadRef;
@@ -13697,9 +13709,15 @@ DWORD WINAPI run(void*) {
                     // (unified_handoff::headFollowGates, t80u / t81u). Under HYBRID the
                     // 4.5.1 stint-only term alone was false on every reachable frame.
                     const bool animationStint = hybridOwner.domain == hybrid_owner::Domain::anim;
+                    // HEAD FOLLOW IN ANIMATIONS (head_follow_anim.hpp, revision 36): the eyes may go back on the
+                    // animation head in a stint, not around a point jump (charged, or held for its takeoff),
+                    // nor once the guard dropped this stint.
+                    const bool headFollowAnimWant = values.headFollowAnimations && values.unifiedHandoff &&
+                                                    animationStint && !pointJumpCharged && !pointJumpHold &&
+                                                    !headFollowGuard.dropped();
                     const auto headGates = unified_handoff::headFollowGates(
                         animHeadFollowNow, animHeadMode != animated_moves::HeadFollow::off, flatScreen,
-                        unifiedHoldTracked, values.unifiedHandoff, animationStint);
+                        unifiedHoldTracked, values.unifiedHandoff, animationStint, headFollowAnimWant);
                     const bool headFollowEyes = headGates.eyesOnHead;
                     const bool headLock = headGates.lock;
                     const bool trackedLock = headGates.trackedLock();
@@ -14436,6 +14454,57 @@ DWORD WINAPI run(void*) {
                             haveAnimHead = true;
                         }
                     }
+                    // HEAD FOLLOW IN ANIMATIONS: the guarded offset on the animation head's eyes.
+                    {
+                        const bool guarded = headFollowEyes && headFollowAnimWant &&
+                                             (eyes.anchored == 2 || eyes.anchored == 4);
+                        head_follow_anim::In hin;
+                        hin.stint = animationStint;
+                        hin.want = guarded && haveAnimHead;
+                        hin.headOk = haveAnimHead;
+                        if (haveAnimHead) {
+                            Vec3 sum{};
+                            for (unsigned i = 0; i < 2; ++i) {
+                                const Mat4 at = native_eyes::onHead(eyes.eyes[i].world, animHeadNow);
+                                sum += Vec3{at[12], at[13], at[14]};
+                            }
+                            hin.head = sum * .5f;
+                        }
+                        hin.view = headFollowLastView;
+                        hin.viewOk = headFollowLastViewOk;
+                        hin.dt = frame.seconds;
+                        const auto hout = headFollowGuard.update(hin);
+                        if (hout.entered)
+                            diag_log::writef("head follow: on the animation head (gap %.2f m)", hout.gap);
+                        if (hout.dropped)
+                            diag_log::writef("head follow: guard dropped (step %.2f m) -> headset eyes",
+                                             hout.step > 0 ? hout.step : hout.gap);
+                        if (hout.exited && animationStint)
+                            headFollowExitPending = true;
+                        headFollowShift = {};
+                        if (hout.show && haveAnimHead && (eyes.anchored == 2 || eyes.anchored == 4)) {
+                            const Vec3 local = head_follow_anim::inHeadAxes(animHeadNow, hout.offset);
+                            for (unsigned i = 0; i < 2; ++i) {
+                                eyes.eyes[i].world[12] += local.x;
+                                eyes.eyes[i].world[13] += local.y;
+                                eyes.eyes[i].world[14] += local.z;
+                            }
+                            headFollowShift = hout.offset;
+                        } else if (guarded) {
+                            // Not shown on the head (no head this frame, or the guard refused the gap):
+                            // the headset's eyes, exactly as the !headFollowEyes path above.
+                            eyes.anchored = 1;
+                            haveAnimHead = false;
+                            for (unsigned i = 0; i < 2; ++i) {
+                                eyes.eyes[i].world = motion.eyes[i];
+                                const auto& f = motion.fovs[i];
+                                eyes.eyes[i].fov[0] = f.left;
+                                eyes.eyes[i].fov[1] = f.right;
+                                eyes.eyes[i].fov[2] = f.down;
+                                eyes.eyes[i].fov[3] = f.up;
+                            }
+                        }
+                    }
                     // Hybrid 180 ms pos+rot blend: slerp published eyes from the
                     // edge capture toward the live owner (tracking on G→T,
                     // headbone-centred on T→G). adoptEyes already re-anchored
@@ -14734,6 +14803,39 @@ DWORD WINAPI run(void*) {
                             unifiedHoldStartNs = -1;
                         }
                         viewStepCause = 0;
+                    }
+                    // HEAD FOLLOW IN ANIMATIONS: the view shown this frame (the guard's start next frame), and
+                    // an exit mid-stint puts the rig there (Rig::preserveHead) so the headset's eyes take over
+                    // with no pop. At the stint's end the G->T switch adopts hybridShown as before.
+                    {
+                        const bool onHeadEyes = eyes.anchored == 2 || eyes.anchored == 4;
+                        headFollowLastViewOk = false;
+                        if (eyes.enabled == 1 && (!onHeadEyes || haveAnimHead)) {
+                            Mat4 shown[2];
+                            for (unsigned i = 0; i < 2; ++i)
+                                shown[i] = onHeadEyes ? native_eyes::onHead(eyes.eyes[i].world, animHeadNow)
+                                                      : eyes.eyes[i].world;
+                            headFollowLastView = Vec3{(shown[0][12] + shown[1][12]) * .5f,
+                                                      (shown[0][13] + shown[1][13]) * .5f,
+                                                      (shown[0][14] + shown[1][14]) * .5f};
+                            headFollowLastViewOk = finite(headFollowLastView);
+                            if (headFollowExitPending && animationStint && motion.active &&
+                                validTrackedPose(frame.head)) {
+                                const Pose s0 = animated_view::fromNative(shown[0]);
+                                const Pose s1 = animated_view::fromNative(shown[1]);
+                                const Pose m0 = animated_view::fromNative(motion.eyes[0]);
+                                const Pose m1 = animated_view::fromNative(motion.eyes[1]);
+                                const Vec3 move = (s0.position + s1.position) * .5f - (m0.position + m1.position) * .5f;
+                                if (finite(move)) {
+                                    rig.preserveShownHead({motion.headPose.position + move, s0.orientation}, frame.head,
+                                                          motion.headPose.position);
+                                    diag_log::writef("head follow: off the animation head, the rig put on the view "
+                                                     "shown (%.2f m)", length(move));
+                                }
+                            }
+                        }
+                        if (!animationStint || headFollowLastViewOk)
+                            headFollowExitPending = false;
                     }
                     // Slice C: keep what this command shows, in the world, as the next
                     // edge's blend source (head-locked eyes put on this frame's head).

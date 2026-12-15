@@ -324,7 +324,7 @@ struct Values {
     // from before it gets RUN CURVE on and EARLY JUMP QUICK TAP once (the
     // user: "movement fixes will be defaults"); after that the player's own
     // choice stands. Not a row. movement_defaults.
-    int movementDefaults = 35; // movementDefaultsRevision: a new file has seen them
+    int movementDefaults = 36; // movementDefaultsRevision: a new file has seen them
     // SOFT LANDING (the tab's SOFT LANDING; Swing::allowSoftLanding,
     // run_update::softLandVertical): a fall the swing flies, with no web
     // holding, eases to 9 m/s down over its last 3 m (or 0.35 s), its speed
@@ -448,6 +448,14 @@ struct Values {
     // entry bleeds toward the lock so it is nearly zero by touchdown). Idle with Unified handoff off.
     // Never writes view yaw. Default: 1. unified_feet_lock.
     int unifiedFeetLock = 1;
+    // HEAD FOLLOW IN ANIMATIONS (0.8.8-na-beta4.6, settings revision 36; the owner's Plan A, Dec 14;
+    // head_follow_anim.hpp): with Unified handoff, the eyes ride the animated head during a Native Animation
+    // stint again (FULL or LEVEL as ANIMATED HEAD says on the ground, Beta 4's softlock in the air) behind a
+    // guarded offset that eases from the view shown to zero over 250 ms; a step over 0.5 m goes into the offset,
+    // a gap over 1.5 m drops that animation to the headset's eyes; point jumps stay on the headset's eyes.
+    // Never writes view yaw. Off equals 0.8.8-na-beta4.5.2 (the headset's eyes for the whole stint).
+    // Default: on. head_follow_animations.
+    bool headFollowAnimations = true;
     // TURN OFF ASW (QUEST LINK) (ported to 0.8.8-na-beta4.5, settings revision 33; the owner, Dec 4
     // t168u: "turn off ASW by default", ported Dec 5 t78s561/t79u; tools/asw_off.py): at game launch,
     // when the session's OpenXR runtime is Meta's, the session runs Meta's OculusDebugToolCLI.exe with
@@ -1755,7 +1763,7 @@ int presetOf(const Values&);
 // keys do): what tests check the table against.
 bool presetKnows(std::string_view key);
 // The movement defaults' revision (Values::movementDefaults) this build has.
-inline constexpr int movementDefaultsRevision = 35;
+inline constexpr int movementDefaultsRevision = 36;
 // November 12 movement cleanup: a settings file (that text) older than
 // movementDefaultsRevision gets the new movement defaults once - RUN CURVE
 // on, EARLY JUMP at least QUICK TAP - and is marked as having seen them; a

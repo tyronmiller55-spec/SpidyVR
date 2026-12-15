@@ -257,10 +257,13 @@ class Machine {
 // follow in SpidyVR gameplay: that tore down the view yaw lock and stopped
 // right-stick smooth and snap turn (0.8.8-na-beta4.5, t80u / t81u). Off of
 // UNIFIED HANDOFF is unchanged.
+// HEAD FOLLOW IN ANIMATIONS (0.8.8-na-beta4.6, head_follow_anim.hpp): animHeadEyes puts the eyes back on the
+// animation head in a stint under UNIFIED (Beta 4's term), behind head_follow_anim::Guard. False: as above.
 inline bool headFollowEyesOn(bool animHeadFollowNow, bool headFollowEnabled, bool flatScreen,
-                             bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint) {
+                             bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint,
+                             bool animHeadEyes = false) {
     return animHeadFollowNow && headFollowEnabled && !flatScreen && !unifiedHoldTracked &&
-           !(unifiedHandoff && animationStint);
+           !(unifiedHandoff && animationStint && !animHeadEyes);
 }
 
 // RIGHT-STICK TURN ON TRACKED EYES (0.8.8-na-beta4.5.2, t80u / t81u).
@@ -288,11 +291,14 @@ struct HeadFollowGates {
     bool lock = false;       // the head lock runs (reference, view yaw lock, stick turn, steering)
     bool trackedLock() const { return lock && !eyesOnHead; }
 };
+// animHeadEyes (HEAD FOLLOW IN ANIMATIONS): on head-follow eyes the lock is Beta 4's (trackedLock false); on
+// the headset's eyes (off, a point jump, the guard dropped) the 4.5.2 tracked path, unchanged.
 inline HeadFollowGates headFollowGates(bool animHeadFollowNow, bool headFollowEnabled, bool flatScreen,
-                                       bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint) {
+                                       bool unifiedHoldTracked, bool unifiedHandoff, bool animationStint,
+                                       bool animHeadEyes = false) {
     HeadFollowGates g;
     g.eyesOnHead = headFollowEyesOn(animHeadFollowNow, headFollowEnabled, flatScreen, unifiedHoldTracked,
-                                    unifiedHandoff, animationStint);
+                                    unifiedHandoff, animationStint, animHeadEyes);
     // The tracked-eye hold guards eye placement only; with UNIFIED on the eyes are
     // tracked through the stint anyway, so the lock (and the stick) keeps going
     // through a switch. Off of UNIFIED: Beta 4's term, unchanged.

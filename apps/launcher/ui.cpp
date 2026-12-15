@@ -1850,6 +1850,19 @@ void App::nativeAnimation(ImVec2 origin, ImVec2 size) {
                        tabChanged = true;
                    }
                });
+        option("Head follow in animations",
+               "With Unified handoff: during Native Animation clips your view rides Spider-Man's animated head "
+               "again (Full or Level as Animated head says on the ground, level in the air). It eases on from "
+               "where you were over a quarter second; a big jump of his head is never shown, and if he is more "
+               "than 1.5 m away the clip stays on your headset. Point jumps stay on your headset. Your heading "
+               "is never moved. Off: as beta4.5.2. Default: on.",
+               S(42), [&] {
+                   bool on = tabOnly_.headFollowAnimations;
+                   if (toggle("##headfollowanimations", &on)) {
+                       tabOnly_.headFollowAnimations = on;
+                       tabChanged = true;
+                   }
+               });
         option("Pin feet at a switch",
                "With Unified handoff: where your tracking space sits against Spider-Man's feet after a switch into "
                "SpidyVR, which decides whether he floats off the ground, a perch or a wall. Every switch: your "

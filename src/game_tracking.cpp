@@ -379,6 +379,15 @@ float GameTrackingRig::lockToFeet(Vec3 feet, Vec3 worldEyes, float worldLookYaw,
         return 0.f;
     return std::hypot(worldEyes.x - feet.x, worldEyes.z - feet.z);
 }
+void GameTrackingRig::preserveShownHead(const Pose& shownHead, const Pose& head, Vec3 placedHead) {
+    if (!finite(shownHead.position) || !finite(placedHead) || !validTrackedPose(head))
+        return;
+    Vec3 extra = placedHead - rig_.toWorld(head).position;
+    if (!finite(extra))
+        extra = {};
+    rig_.preserveHead({shownHead.position - extra, shownHead.orientation}, head);
+    lastHead_ = head;
+}
 bool GameTrackingRig::beginViewEase(Vec3 worldEyes, const Pose& head, float seconds, float verticalSeconds,
                                     float holdSeconds, bool gentle, float farKeep) {
     if (!finite(worldEyes) || !validTrackedPose(head) || !finite(rig_.origin) || !std::isfinite(rig_.yaw)) {

@@ -5,7 +5,7 @@
 // revision 25 (beta3n) turns WALL RUN PUSH, WALL FLING ANY WAY, STICKY PALMS and
 // GRIP HOLDS THE HANDSTAND on once, and revision 26 (beta3o) WALL SLIDE POSE and
 // GRIP LOCKS THE WALL JUMP and ROPE GRIP, and revision 27 (beta3p) LEVEL KEEPS HIM WITH YOU and HEAD LEVEL
-// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW, and revision 29 (beta3s) UNIFIED HANDOFF, and revision 30 (beta4b) HANDSTAND LANDING TOUCHDOWN, and revision 31 EASIER HANDSTAND CATCH, and revision 32 KICKS PLAY OUT, and revision 33 (0.8.8-na-beta4.5) TURN OFF ASW (QUEST LINK), and revision 34 SIDE FLIPS ON A HELD A, and revision 35 UNIFIED FEET LOCK.
+// as the default (a saved FULL becomes LEVEL once), and revision 28 (beta3q) BODY FOLLOWS VIEW, and revision 29 (beta3s) UNIFIED HANDOFF, and revision 30 (beta4b) HANDSTAND LANDING TOUCHDOWN, and revision 31 EASIER HANDSTAND CATCH, and revision 32 KICKS PLAY OUT, and revision 33 (0.8.8-na-beta4.5) TURN OFF ASW (QUEST LINK), and revision 34 SIDE FLIPS ON A HELD A, and revision 35 UNIFIED FEET LOCK, and revision 36 (0.8.8-na-beta4.6) HEAD FOLLOW IN ANIMATIONS, WALL CONTACT and POINT-JUMP PERCH.
 #include "spidy/vr_settings.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -27,7 +27,7 @@ void check(bool ok, const char* what) {
 }
 
 int main() {
-    check(movementDefaultsRevision == 35, "this tree is not at revision 35");
+    check(movementDefaultsRevision == 36, "this tree is not at revision 36");
     check(!Values{}.crimeRun && Values{}.crimeStartScore == 20000 && Values{}.crimeHud && Values{}.crimeRealCrimes,
           "Crime Run's defaults (off, 20,000, HUD, real crimes)");
     const std::string onlyRev = "movement_defaults=23\n";
@@ -68,7 +68,7 @@ int main() {
 
     const std::string text = tabOnlyText(Values{});
     check(text.find("crime_run=0\n") != std::string::npos, "the defaults' text did not carry crime_run=0");
-    check(text.find("movement_defaults=35\n") != std::string::npos, "the defaults' text did not carry movement_defaults=35");
+    check(text.find("movement_defaults=36\n") != std::string::npos, "the defaults' text did not carry movement_defaults=36");
 
     // Revision 25 (beta3n): the walls' feel comes on once; a 0 chosen after it stays; off is beta3m's wall.
     const std::string rev24 = "movement_defaults=24\nwall_run_push=0\nwall_fling_any_way=0\nsticky_palms=0\nhandstand_grip_hold=0\n";
@@ -154,7 +154,7 @@ int main() {
     check(!m32.kickFinish, "revision 33 changed a kick switch chosen before it");
     check(m32.sideFlipHold, "revision 34 did not turn SIDE FLIPS ON A HELD A on a beta4b file");
     check(m32.unifiedFeetLock == 1, "revision 35 did not turn UNIFIED FEET LOCK on a beta4b file");
-    check(m32.movementDefaults == 35, "a beta4b file was not marked revision 35");
+    check(m32.movementDefaults == 36, "a beta4b file was not marked revision 36");
     const std::string kept33 = "movement_defaults=33\nturn_off_asw=0\n";
     check(!withMovementDefaults(withTabOnly({}, kept33), kept33).turnOffAsw,
           "a 0 chosen after revision 33 was overwritten");
@@ -168,7 +168,7 @@ int main() {
     check(!m087.turnOffAsw, "a 0.8.7-na-beta3aa turn_off_asw=0 was overwritten");
     check(m087.handstandLandTouch && m087.handstandCatchLoose && m087.kickFinish,
           "a 0.8.7-na-beta3aa ini did not get the beta4b handstand and kick defaults");
-    check(m087.movementDefaults == 35, "a 0.8.7-na-beta3aa ini was not marked revision 35");
+    check(m087.movementDefaults == 36, "a 0.8.7-na-beta3aa ini was not marked revision 36");
     check(m087.unifiedFeetLock == 1, "a 0.8.7-na-beta3aa ini without unified_feet_lock did not get EVERY SWITCH");
     check(Values{}.sideFlipHold, "SIDE FLIPS ON A HELD A's default (on)");
     const std::string rev33 = "movement_defaults=33\nturn_off_asw=0\n";
@@ -197,6 +197,15 @@ int main() {
     const Values m087feet = withMovementDefaults(withTabOnly({}, from087feet), from087feet);
     check(m087feet.unifiedFeetLock == 0, "a 0.8.7-na-beta3aa unified_feet_lock=0 was overwritten");
     check(m087feet.handstandLandTouch && m087feet.sideFlipHold, "a 0.8.7 feet-lock ini missed later defaults");
+    // Revision 36 (0.8.8-na-beta4.6): HEAD FOLLOW IN ANIMATIONS comes on once; a 0 chosen after it stays.
+    check(Values{}.headFollowAnimations, "HEAD FOLLOW IN ANIMATIONS' default (on)");
+    const std::string rev35 = "movement_defaults=35\nhead_follow_animations=0\n";
+    const Values m35 = withMovementDefaults(withTabOnly({}, rev35), rev35);
+    check(m35.headFollowAnimations, "revision 36 did not turn HEAD FOLLOW IN ANIMATIONS on once");
+    check(m35.movementDefaults == 36, "a revision 35 file was not marked revision 36");
+    const std::string kept36 = "movement_defaults=36\nhead_follow_animations=0\n";
+    check(!withMovementDefaults(withTabOnly({}, kept36), kept36).headFollowAnimations,
+          "a 0 chosen after revision 36 was overwritten (head_follow_animations)");
 
     // Off of Crime Run matches "no mode": the previous build has no run, no HUD key, no fifth app.
     Values off;

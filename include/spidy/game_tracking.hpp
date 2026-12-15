@@ -613,6 +613,11 @@ class GameTrackingRig {
     // ground, the old adoptEyes placement would have put the head from the
     // feet (the offset now discarded); -1 when nothing was done.
     float lockToFeet(Vec3 feet, Vec3 worldEyes, float worldLookYaw, const Pose& head);
+    // HEAD FOLLOW IN ANIMATIONS (head_follow_anim.hpp): leaving the animated head's eyes mid-stint, the rig is
+    // put where the view was shown (Rig::preserveHead: yaw from the forwards, origin under the head) so the
+    // headset's eyes take over with no pop. placedHead: this frame's placed world head (GameMotionFrame::headPose),
+    // so what the placement adds over the bare rig (stand-off, surface, head drop) is kept.
+    void preserveShownHead(const Pose& shownHead, const Pose& head, Vec3 placedHead);
     // UNIFIED FEET LOCK (unified_feet_lock.hpp): the rig's origin minus the position lock's origin for `feet`
     // (hybrid_handoff::lockedOrigin, the head's floor point on the feet): x/z across the ground, y the rig floor's
     // height over the feet. Zero right after lockToFeet; what adoptEyes leaves. NaN when it cannot be told.

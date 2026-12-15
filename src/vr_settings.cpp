@@ -3435,6 +3435,7 @@ constexpr TabOnly tabOnly[] = {
     {"smooth_view_cap_cdeg", nullptr, &Values::smoothViewCapCdeg},
     {"unified_handoff", &Values::unifiedHandoff, nullptr},
     {"unified_feet_lock", nullptr, &Values::unifiedFeetLock},
+    {"head_follow_animations", &Values::headFollowAnimations, nullptr},
     {"turn_off_asw", &Values::turnOffAsw, nullptr},
     {"swing_rope_weight_pct", nullptr, &Values::swingRopeWeightPct},
     {"swing_rope_drag_pct", nullptr, &Values::swingRopeDragPct},
@@ -3923,6 +3924,11 @@ Values withMovementDefaults(Values v, std::string_view text) {
         // revision stays. A 0.8.7-na-beta3aa file that already wrote the key keeps that choice.
         // 0 equals beta4b (the tracking floor stays on the shown eyes).
         v.unifiedFeetLock = 1;
+    }
+    if (seen < 36) {
+        // Revision 36 (0.8.8-na-beta4.6; the owner, Dec 14): new switches come on once (new keys); a 0 chosen
+        // after this revision stays. 0 equals 0.8.8-na-beta4.5.2. HEAD FOLLOW IN ANIMATIONS:
+        v.headFollowAnimations = true;
     }
     v.movementDefaults = movementDefaultsRevision;
     return sanitized(v);
