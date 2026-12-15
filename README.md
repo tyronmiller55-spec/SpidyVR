@@ -63,6 +63,8 @@ web or a punch, and fixes two log wording issues. Settings revision 24; off of e
 
 **0.8.8-na-beta4.5.2** (local test, Dec 7; not CURRENT): the right stick turns smooth and snap again in SpidyVR gameplay **and during Native Animation clips, on the ground or mid-air**, with the 4.2 m point-jump fix kept (the eyes stay on the headset during a clip; the stick's turn goes to the tracking rig). Settings revision stays 35; no new toggle. [Checklist](docs/NA_BETA4.5.2.md).
 
+**0.8.8-na-beta4.6** (local test, Dec 14; not CURRENT): the view rides his animated head again in Native Animation clips behind a guard (Head follow in animations), one wall system for SpidyVR's walls (Wall contact: the stick runs any way in the wall's plane, grips and palms only brake), and point jumps that let the game's own takeoff and perch play (Point-jump perch). Each has its own launcher switch, on by default; off plays as 4.5.2. Settings revision 36. [Checklist](docs/NA_BETA4.6.md).
+
 **0.8.8-na-beta4** (previous CURRENT, Nov 29): official Spidy 0.8.8 plus the Native Animation line through beta3x. Unified handoff (on; off equals beta3r), the body stays with the headset, smoother landings and mid-air cuts, physics webs that no longer fight a taut line, and an advice-only ASW tip on Meta's runtime. [Checklist](docs/NA_BETA4.md).
 
 **0.8.7-na-beta3u** (test build, Nov 28; not CURRENT; local zip, no Actions minutes): handoff polish on beta3t (heading flips are not teleports; the view hold lasts a few frames). Same Unified handoff switch (revision 29; off equals beta3r). [Checklist](docs/NA_BETA3.md#beta3u-handoff-polish-after-beta3t).

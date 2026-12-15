@@ -34,6 +34,7 @@ inline constexpr Page pages[] = {
     {"JUMPS & POINT JUMP", "  (3) CHARGE", "Tap for a hop, hold up to 1 s for a leap. A grip cancels the charge."},
     {"JUMPS & POINT JUMP", "  (3) ON A WALL", "On a wall a grip no longer cancels it: A+B jumps you off the wall grab."},
     {"JUMPS & POINT JUMP", "  (4) AIR DODGE", "In SpidyVR's air, B alone dodges the way the left stick points (rest: back)."},
+    {"JUMPS & POINT JUMP", "  (5) PERCH", "POINT-JUMP PERCH: land still on a perch and the game's own perch takes you."},
 
     {"FLIPS (A TAPS)", "FLIPS (A TAPS)", "Hold the left stick a way and tap A (under 180 ms): a flip that way."},
     {"FLIPS (A TAPS)", "  (2) FRONT AND BACK", "Right stick flicked down then A: backflip; flicked up then A: front flip."},
@@ -104,7 +105,7 @@ inline constexpr Page pages[] = {
     {"HAND GRAB", "  (2) HEAVIES", "Heavies and bosses resist throws unless stunned or webbed up (open)."},
     {"HAND GRAB", "  (3) TIRING", "Shield guards and bosses tire your hand 3x faster; an open enemy is free."},
     {"HAND GRAB", "  (4) GRIP TO STICK", "GRIP TO STICK: walls no longer stick you; you slide down them with friction."},
-    {"HAND GRAB", "  (5) STICK, CRAWL", "Squeeze a grip with your palm on the wall to stick, then crawl as usual. 50%."},
+    {"HAND GRAB", "  (5) STICK, CRAWL", "WALL CONTACT: a squeeze or palm only brakes; you stick once stopped. 50%."},
 
     {"HANDSTAND", "HANDSTAND", "Fall inverted onto both palms (REALISTIC FLIPS on): you balance on your hands."},
     {"HANDSTAND", "  (2) MOVING", "Lean to walk, push off to leap, let go or lean past FALL ANGLE to drop."},
@@ -121,6 +122,7 @@ inline constexpr Page pages[] = {
 
     {"CAMERA & STABILIZATION", "CAMERA & STABILIZATION", "How much the animation moves your view: CAMERA MOTION, PITCH, ROLL, BOB."},
     {"CAMERA & STABILIZATION", "  (2) SMOOTHING", "How smoothly: STABILIZATION and the LIGHT / HEAVY times. Lower = calmer."},
+    {"CAMERA & STABILIZATION", "  (3) HEAD FOLLOW", "HEAD FOLLOW IN ANIMATIONS: in clips your view eases onto his animated head."},
 
     {"HANDOFF TIMING", "HANDOFF TIMING", "LANDING BLEND, GLIDE SPEED and LONGEST, PLACE, ANGLE TIME, HEAD SEAT:"},
     {"HANDOFF TIMING", "  (2) WHAT THEY DO", "how view and body glide between animation and SpidyVR. Smaller = snappier."},

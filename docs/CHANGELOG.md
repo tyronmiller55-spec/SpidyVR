@@ -3,6 +3,37 @@
 Every build, newest first, with what changed, why, and what was measured.
 Per-check results are in [VALIDATION.md](VALIDATION.md).
 
+**0.8.8-na-beta4.6 (December 14, after the owner approved Plan A, the wall system and the
+point-jump perch fix, each with its own switch; branch `feat/088-na-walls`, on 4.5.2 `a77b6d4`):**
+a local test package (no GitHub Actions, CURRENT stays Beta 4.5). ([checklist](NA_BETA4.6.md)).
+Settings revision **36**: it turns the three new switches on once; off of each plays as 4.5.2.
+
+- **Head follow in animations** (`head_follow_animations`, on; `head_follow_anim.hpp`): with
+  UNIFIED HANDOFF the eyes ride the animated head again during a stint (FULL or LEVEL on the
+  ground, Beta 4's softlock in the air), behind a guarded offset: it starts at the view shown
+  minus the animated head and eases to zero over 250 ms (at most 5 cm a frame); a head step over
+  0.5 m goes into the offset; a gap over 1.5 m drops that animation to the headset's eyes. Point
+  jumps stay on the headset's eyes. On head-follow eyes the stick takes Beta 4's lock path, on the
+  headset's eyes 4.5.2's. Exits put the rig on the view shown (`Rig::preserveHead`).
+- **Wall contact** (`wall_contact`, on; sliders `wall_run_catch_hold_ms` and
+  `wall_run_catch_speed_cms`, both 0; `wall_contact.hpp`, [plan](plans/walls-1214.md)): one state
+  machine for SpidyVR's walls. The run catches on the left stick in any direction in the wall's
+  plane (fixes B1.1: stand_on_walls' stick had no part into the wall). A squeeze, an open palm or a
+  grip only brakes; the four frictions are summed and capped at the WALL BRAKE's 32 m/s²; he sticks
+  when the slide stops. The slide pose covers every slide with a slight lean; the wall run and crawl
+  bodies show with hand climbing off; the slide and SpidyVR's stride crossfade over 250 ms, the run
+  held 250 ms after the stick is let go of. IPC: WallStickAsk v3, WallStickLive v2.
+- **Point-jump perch** (`point_jump_perch`, on; `point_jump_perch.hpp`): the takeoff wait is 300 ms
+  (the Dec 8 logs: 33/33 ground launches hit Beta 4a's 80 ms; the game's takeoff came at +156 to
+  +234 ms). After a point jump, a still body on SpidyVR's surface hold (not a wall face) is handed to
+  the animation as a landing, so the game's perch owns it. A diag line per point jump names who took
+  him.
+- Tests: new `head_follow_anim`, `wall_contact` and `point_jump_perch` suites; `hybrid_owner_table`,
+  `defaults_off`, `core_tests`, `launcher_tests` and `unified_handoff` updated for revision 36. NA
+  HELP gains two rows (POINT-JUMP PERCH, HEAD FOLLOW) and the GRIP TO STICK row now says a squeeze
+  brakes (wording to be reviewed by the owner).
+- The version label is `0.8.8-na-beta4.6`, which still compares as official 0.8.8.
+
 **0.8.8-na-beta4.5.2 (December 7, after the owner approved committing the right-stick fix
 and asked that turning keep working during mid-air animations; branch `fix/088-na-right-stick`,
 on 4.5.1 `22b7cd7`):** a local test package (no GitHub Actions, CURRENT stays Beta 4.5).

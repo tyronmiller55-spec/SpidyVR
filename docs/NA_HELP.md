@@ -12,7 +12,7 @@ This build has every current feature on so you can try them. Topics are below. S
 
 ## JUMPS & POINT JUMP
 
-A jumps: the game's own jump. Hold A to charge it. A + B together (or hold B, then A) charges a POINT JUMP where you look. Tap for a hop, hold up to 1 s for a leap. A grip cancels the charge. On a wall a grip no longer cancels it: A+B jumps you off the wall grab. In SpidyVR's air, B alone dodges the way the left stick points (rest: back).
+A jumps: the game's own jump. Hold A to charge it. A + B together (or hold B, then A) charges a POINT JUMP where you look. Tap for a hop, hold up to 1 s for a leap. A grip cancels the charge. On a wall a grip no longer cancels it: A+B jumps you off the wall grab. In SpidyVR's air, B alone dodges the way the left stick points (rest: back). POINT-JUMP PERCH: land still on a perch and the game's own perch takes you.
 
 ## FLIPS (A TAPS)
 
@@ -56,7 +56,7 @@ Shoot a web on the ground or a perch to cancel the animation into SpidyVR. Not i
 
 ## HAND GRAB
 
-HAND GRAB: a palm on an enemy or prop holds it. Heavies and bosses resist throws unless stunned or webbed up (open). Shield guards and bosses tire your hand 3x faster; an open enemy is free. GRIP TO STICK: walls no longer stick you; you slide down them with friction. Squeeze a grip with your palm on the wall to stick, then crawl as usual. 50%.
+HAND GRAB: a palm on an enemy or prop holds it. Heavies and bosses resist throws unless stunned or webbed up (open). Shield guards and bosses tire your hand 3x faster; an open enemy is free. GRIP TO STICK: walls no longer stick you; you slide down them with friction. WALL CONTACT: a squeeze or palm only brakes; you stick once stopped. 50%.
 
 ## HANDSTAND
 
@@ -68,7 +68,7 @@ SHOWTIME: hold X + B for 200 ms to step outside Spider-Man. The right stick orbi
 
 ## CAMERA & STABILIZATION
 
-How much the animation moves your view: CAMERA MOTION, PITCH, ROLL, BOB. How smoothly: STABILIZATION and the LIGHT / HEAVY times. Lower = calmer.
+How much the animation moves your view: CAMERA MOTION, PITCH, ROLL, BOB. How smoothly: STABILIZATION and the LIGHT / HEAVY times. Lower = calmer. HEAD FOLLOW IN ANIMATIONS: in clips your view eases onto his animated head.
 
 ## HANDOFF TIMING
 
